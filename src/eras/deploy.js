@@ -26,17 +26,18 @@ export function fieldArmy(b, team, roster) {
 export function siegeDefence(b, team, C, wall, inside, extra) {
   const st = b.w.stage, rings = st.rings;
   const tag = (r, layer, wallPost) => { r.layer = layer; r.home = { x: r.cx, z: r.cz }; if (wallPost) r.wallPost = true; };
-  const wz = C.z0 + 1.2;
-  for (const [type, cols, x, name, o] of wall) tag(b.reg(team, type, cols, 2, x, wz, name, { wing: '城壁', ...(o || {}) }), 1, true);
+  // wall garrisons stand on the ring traces (nearest point to the post)
+  const R1 = rings[0];
+  for (const [type, cols, x, name, o] of wall) { const tp = st.tracePoint(R1, x, R1.zS); tag(b.reg(team, type, cols, 2, tp.x, tp.z, name, { wing: '城壁', ...(o || {}) }), 1, true); }
   for (const [type, cols, rows, x, dz, name, o] of inside) {
     const r = b.reg(team, type, cols, rows, x, C.z1 + dz, name, { wing: '城内', role: 'reserve', ...(o || {}) });
     tag(r, Math.max(1, st.zoneAt(r.cx, r.cz)), false);
   }
   if (extra && rings) {
     const R2 = rings[1], R3 = rings[2];
-    for (const [type, cols, x, name, o] of extra.wall2 || []) tag(b.reg(team, type, cols, 2, x, R2.zS + R2.T / 2, name, { wing: '二の丸', ...(o || {}) }), 2, true);
+    for (const [type, cols, x, name, o] of extra.wall2 || []) { const tp = st.tracePoint(R2, x, R2.zS); tag(b.reg(team, type, cols, 2, tp.x, tp.z, name, { wing: '二の丸', ...(o || {}) }), 2, true); }
     for (const [type, cols, rows, x, z, name, o] of extra.bailey || []) tag(b.reg(team, type, cols, rows, x, z, name, { wing: '二の丸', ...(o || {}) }), 2, false);
-    for (const [type, cols, x, name, o] of extra.citadelWall || []) tag(b.reg(team, type, cols, 2, x, R3.zS + R3.T / 2, name, { wing: '本丸', ...(o || {}) }), 3, true);
+    for (const [type, cols, x, name, o] of extra.citadelWall || []) { const tp = st.tracePoint(R3, x, R3.zS); tag(b.reg(team, type, cols, 2, tp.x, tp.z, name, { wing: '本丸', ...(o || {}) }), 3, true); }
     for (const [type, cols, rows, x, z, name, o] of extra.citadel || []) tag(b.reg(team, type, cols, rows, x, z, name, { wing: '本丸', ...(o || {}) }), 3, false);
     if (extra.wall2 || extra.bailey) b.officer(team, '二の丸', -20, R2.zS + 10, '二の丸将');
     if (extra.citadelWall || extra.citadel) b.officer(team, '本丸', 0, R3.zS + 6, '本丸将');

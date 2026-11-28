@@ -578,8 +578,14 @@ export class Command {
   }
   layerPost(reg, layer) {
     const st = this.w.stage, R = st.rings[layer - 1];
-    if (reg.wallPost) return { x: Math.max(-R.L + 10, Math.min(R.L - 10, reg.home ? reg.home.x : reg.cx)), z: R.zS + R.T / 2 };
-    return { x: Math.max(-R.L + 16, Math.min(R.L - 16, (reg.home ? reg.home.x : reg.cx) * 0.6)), z: R.zS + R.T + 12 };
+    // wall posts stand on the ring's trace, nearest the regiment's home
+    if (reg.wallPost) return st.tracePoint(R, reg.home ? reg.home.x : reg.cx, reg.home ? reg.home.z : reg.cz);
+    // ground posts: inside the ring, a little behind its south wall
+    const z = R.zS + R.T + 12;
+    const wdt = st.ringWidthAt(R, z);
+    let x = (reg.home ? reg.home.x : reg.cx) * 0.6;
+    if (wdt) x = Math.max(wdt[0] + 12, Math.min(wdt[1] - 12, x));
+    return { x, z };
   }
   // garrison of one fortress layer: man the wall post, volley from the
   // walls, fight only what has reached this layer — and when the layer is
@@ -608,7 +614,8 @@ export class Command {
       // would strand them on the wall tops — rally inside this ring
       if (reg.kind !== K_INF && !w.nav.findPath(reg.cx, reg.cz, reg.home.x, reg.home.z, 1)) {
         const R = st.rings[L - 1];
-        reg.home = { x: Math.max(-R.L / 2 + 14, Math.min(R.L / 2 - 14, reg.cx)), z: R.z1 - R.T - 14 };
+        const zm = (R.zS + R.zN) / 2, wdt = st.ringWidthAt(R, zm);
+        reg.home = { x: wdt ? Math.max(wdt[0] + 14, Math.min(wdt[1] - 14, reg.cx)) : reg.cx, z: zm };
       }
       w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
       return;
@@ -753,7 +760,7 @@ export class Command {
           if (d < bld) { bld = d; bl = l; }
         }
         if (bl) { entries.push({ x: bl.x, z: C.z0 }); ladderFound = true; }
-      } else if (gate.alive) entries.push({ x: -ring.L + 22, z: ring.zS - 2 });
+      } else if (gate.alive && ring.sally) entries.push({ x: ring.sally.x, z: ring.sally.z });
     }
     if (!entries.length) entries.push({ x: gate.cx, z: gate.z0 });
     // outer gate still shut and no ladder up: wait out of bowshot
@@ -764,8 +771,19 @@ export class Command {
       return;
     }
     let best = null, bd = 1e9;
-    for (const r of w.regs) {
+    // do not pile the whole army onto one regiment: a target already
+    // being charged by three friends is skipped while alternatives
+    // exist — six regiments converging on one crossing jam solid
+    const crowded = r => {
+      let n = 0;
+      for (const o of w.regs) if (o !== reg && o.team === army.team && o.alive > 0 && o.order === 'charge' && o.targetReg === r) n++;
+      return n >= 3;
+    };
+    for (const pass of [0, 1]) {
+      best = null; bd = 1e9;
+      for (const r of w.regs) {
       if (r.team === army.team || r.alive === 0) continue;
+      if (pass === 0 && crowded(r)) continue;
       if (st.zoneAt(r.cx, r.cz) > phase) continue;
       // troops that cannot climb never charge wall-top garrisons, and
       // while the phase gate stands they cannot reach the next zone at
@@ -775,7 +793,14 @@ export class Command {
       if (reg.kind !== K_INF && r.agents[0] && r.agents[0].y > 3) continue;
       let d = 1e9;
       for (const e of entries) d = Math.min(d, Math.hypot(r.cx - e.x, r.cz - e.z));
-      if (d < bd) { bd = d; best = r; }
+      // a shattered remnant squatting at the crossing must not fixate
+      // the whole assault: it is mopped up by the men streaming past,
+      // while formed bodies are charged properly. Remnants are only
+      // worth a charge when nothing formed is left in the phase zone.
+      const score = d - (r.alive >= 5 ? 30 : 0);
+      if (score < bd) { bd = score; best = r; }
+      }
+      if (best) break;
     }
     if (best) { reg.formation = 'normal'; w.orderCharge(reg, best); return; }
     // nobody reachable this phase: stage at the current gate (inside the
@@ -840,7 +865,13 @@ export class Command {
     const w = this.w, st = w.stage;
     if (st.kind === 'siege') {
       const C = st.city, S = st.S;
-      const spots = [-0.52, -0.04, 0.28, 0.73].map(f => Math.round(f * C.L) + 1);
+      // ladder spots spread along ring 1's south face (the only face
+      // ladders can stand against on the hill fortress)
+      const span = C.southSpan || [-C.L, C.L];
+      // (fractions keep every spot clear of gate 1's span: a ladder
+      // raised on the gate itself leaves its incline across the
+      // passage when the gate falls, and wedges the next ram)
+      const spots = [0.08, 0.22, 0.55, 0.85].map(f => Math.round(span[0] + f * (span[1] - span[0])) + 1);
       const engs = w.regs.filter(r => r.team === 0 && r.type === 'engineer' && w.auto[0]);
       engs.forEach((r, i) => {
         const xs = spots.filter((_, k) => k % engs.length === i);
