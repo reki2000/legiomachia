@@ -41,6 +41,7 @@ export class Stage {
     this.structs = []; this.gates = []; this.bridges = []; this.ladders = []; this.pontoons = []; this.stakes = [];
     this.stakeGrid = new Map();
     this.river = null; this.city = null; this.harbor = null;
+    this.rings = null;          // siege: concentric fortress rings, outer first [{L, zS, zN, T, H, gate}]
     this.canyon = false;        // sheer canyon walls (canyon / ambush / landslide)
     this.mudAreas = null;       // [{x, z, r, depth}] marsh: deep mud patches
     this.ice = false;           // frozen: the river surface is an ice sheet (F_ICE cells)
@@ -108,6 +109,14 @@ export class Stage {
       // the city sits on a levelled plateau
       const m = smoothstep(18, 4, Math.max(Math.abs(x) - C.L - 4, C.z0 - z, z - C.zb - 4, 0));
       h = h * (1 - m);
+      // the ditch before the outer wall: a shallow depression the ram and
+      // the assault columns must wallow through (the slowdown itself is
+      // stage.mudAt via the mud patches buildSiege lays along it)
+      if (C.ditchZ !== undefined && z < C.z0) {
+        const dz = (z - C.ditchZ) / 4.2;
+        const lat = smoothstep(C.L + 22, C.L + 6, Math.abs(x));
+        h -= 0.85 * Math.exp(-dz * dz) * lat;
+      }
     }
     return h;
   }
@@ -300,6 +309,17 @@ export class Stage {
   insideCity(x, z) {
     const C = this.city;
     return C && Math.abs(x) < C.L && z > C.z1 && z < C.zb;
+  }
+  // concentric-siege depth of a point: 0 = outside the fortress, 1 = inside
+  // ring 1 (the killing ground), 2 = inside ring 2 (the bailey), 3 = citadel
+  zoneAt(x, z) {
+    const R = this.rings;
+    if (!R) return 0;
+    for (let i = R.length - 1; i >= 0; i--) {
+      const r = R[i];
+      if (Math.abs(x) <= r.L + r.T && z >= r.zS && z <= r.zN + r.T) return i + 1;
+    }
+    return 0;
   }
 }
 
@@ -519,53 +539,119 @@ function buildHarbor(st) {
   }
 }
 
-// Siege family: a walled city (the old palisaded 'camp' stage was folded
-// into this — same ladders, gate and ram).
+// Siege family: a concentric fortress (the old single-ring walled city,
+// and the palisaded 'camp' folded into it, grew three rings). Three nested
+// rectangular rings with OFFSET south gates — breaching gate 1 only buys
+// the killing ground between the rings, under fire from ring 2; the
+// citadel (ring 3, lower wall, weaker gate) holds the keep at the north
+// end. Each inner ring has ONE sally stair on its outer face (west end):
+// the garrison's way up when it falls back, and a second, narrow breach
+// for infantry once the previous ring has fallen — the ram is still the
+// only way through a gate, and no stair exists on the outer face of
+// ring 1, where ladders and the ram do the work. A ditch band (shallow
+// depression + mud slow patches) fronts the outer wall.
 function buildSiege(st) {
   const S = st.S;
   const L = Math.round(120 * S / 2) * 2;
-  const depth = Math.round(110 * S / 2) * 2;
-  const C = st.city = { L, z0: 40, z1: 44, zb: 40 + depth, H: 7, T: 4, camp: false };
-  const H = C.H;
-  st.initRaster(-L - 20, C.z0 - 16, L + 20, C.zb + 16);
-  const wall = (x0, z0, x1, z1) => { st.setRect(x0, z0, x1, z1, H, F_WALL); st.structs.push({ type: 'wall', x0, z0, x1, z1, h: H, palisade: false }); };
-  // south wall (facing the attacker), drawn in two pieces so the gate can open a real hole
-  st.setRect(-L - 4, C.z0, L + 4, C.z1, H, F_WALL);
-  st.structs.push({ type: 'wall', x0: -L - 4, z0: C.z0, x1: -4, z1: C.z1, h: H, palisade: false });
-  st.structs.push({ type: 'wall', x0: 4, z0: C.z0, x1: L + 4, z1: C.z1, h: H, palisade: false });
-  wall(-L - 4, C.z0, -L, C.zb + 4);          // west
-  wall(L, C.z0, L + 4, C.zb + 4);            // east
-  wall(-L - 4, C.zb, L + 4, C.zb + 4);       // north
-  // towers along the south wall
-  const towerX = [-L, -8, 8, L];
-  for (let x = -L + 40; x < -12; x += 40) towerX.push(x);
-  for (let x = L - 40; x > 12; x -= 40) towerX.push(x);
-  for (const tx of towerX) {
-    st.setRect(tx - 4, C.z0 - 2, tx + 4, C.z1 + 2, H, F_TOWER);
-    st.structs.push({ type: 'tower', x0: tx - 4, z0: C.z0 - 2, x1: tx + 4, z1: C.z1 + 2, h: H + 4, palisade: false });
-  }
-  // gate (a solid block in the wall until it is broken)
-  const gp = 2600;
-  const g = { x0: -4, x1: 4, z0: C.z0, z1: C.z1, hp: gp, maxHp: gp, alive: true, cx: 0, cz: C.z0 };
-  st.setRect(g.x0, g.z0, g.x1, g.z1, H, F_GATE);
-  st.gates.push(g);
-  // stair ramps on the inner face of the south wall
-  const ramps = [-L + 10, -60 * S, 44 * S, L - 26];
-  for (const x0 of ramps) {
+  const z0 = 40, zb = z0 + Math.round(108 * S);
+  const C = st.city = { L, z0, z1: z0 + 4, zb, H: 7, T: 4, camp: false, ditchZ: z0 - 9 };
+  st.initRaster(-L - 24, z0 - 30, L + 24, zb + 20);
+  // the ditch slows like marsh mud (world.groundDrag reads stage.mudAt)
+  st.mudAreas = [];
+  for (let x = -L + 6; x <= L - 6; x += 15) st.mudAreas.push({ x, z: C.ditchZ, r: 11, depth: 0.5 });
+
+  const rings = [];
+  const mkRing = (RL, zS, zN, T, H, gateCx, gateW, gateHp) => {
+    const g = {
+      x0: gateCx - gateW / 2, x1: gateCx + gateW / 2, z0: zS, z1: zS + T,
+      hp: gateHp, maxHp: gateHp, alive: true, cx: gateCx, cz: zS, h: H, ring: rings.length,
+    };
+    const r = { L: RL, zS, zN, T, H, gate: g };
+    rings.push(r);
+    const wall = (x0, wz0, x1, wz1) => { st.setRect(x0, wz0, x1, wz1, H, F_WALL); st.structs.push({ type: 'wall', x0, z0: wz0, x1, z1: wz1, h: H, top: H, palisade: false }); };
+    // south wall: raster filled whole, rendered in two pieces so the gate opens a real hole
+    st.setRect(-RL - T, zS, RL + T, zS + T, H, F_WALL);
+    st.structs.push({ type: 'wall', x0: -RL - T, z0: zS, x1: g.x0, z1: zS + T, h: H, top: H, palisade: false, outerZ: zS });
+    st.structs.push({ type: 'wall', x0: g.x1, z0: zS, x1: RL + T, z1: zS + T, h: H, top: H, palisade: false, outerZ: zS });
+    wall(-RL - T, zS, -RL, zN + T);          // west
+    wall(RL, zS, RL + T, zN + T);            // east
+    wall(-RL - T, zN, RL + T, zN + T);       // north
+    st.setRect(g.x0, g.z0, g.x1, g.z1, H, F_GATE);
+    st.gates.push(g);
+    return r;
+  };
+  const tower = (cx, cz, size, r) => {
+    st.setRect(cx - size / 2, cz - size / 2, cx + size / 2, cz + size / 2, r.H, F_TOWER);
+    st.structs.push({ type: 'tower', x0: cx - size / 2, z0: cz - size / 2, x1: cx + size / 2, z1: cz + size / 2, h: r.H + 4, top: r.H + 0.05, palisade: false });
+  };
+  // a stair ramp running along x at rows z..z+4, rising west -> east
+  const ramp = (x0, z, h, len = 16) => {
     const xs = Math.round(x0 / 2) * 2;
-    st.setRect(xs, C.z1, xs + 16, C.z1 + 4, (x) => H * clamp((x - xs) / 16, 0, 1), F_RAMP);
-    st.structs.push({ type: 'ramp', x0: xs, z0: C.z1, x1: xs + 16, z1: C.z1 + 4, h: H });
+    st.setRect(xs, z, xs + len, z + 4, (x) => h * clamp((x - xs) / len, 0, 1), F_RAMP);
+    st.structs.push({ type: 'ramp', x0: xs, z0: z, x1: xs + len, z1: z + 4, h });
+  };
+  const house = (x0, hz0, w, d) => {
+    const h = randRange(3.5, 6);
+    st.setRect(x0, hz0, x0 + w, hz0 + d, h, F_HOUSE);
+    st.structs.push({ type: 'house', x0, z0: hz0, x1: x0 + w, z1: hz0 + d, h, roof: rand() });
+  };
+
+  const r1 = mkRing(L, z0, zb, 4, 7, -36 * S, 8, 2600);            // outer ring, gate west
+  const r2 = mkRing(L - Math.round(28 * S), z0 + Math.round(32 * S), zb - Math.round(24 * S), 4, 7, 38 * S, 8, 2400); // middle ring, gate east (bent approach)
+  const r3 = mkRing(Math.round(38 * S), z0 + Math.round(56 * S), zb - Math.round(27 * S), 3, 5.5, -13 * S, 6, 1300);  // citadel, weaker gate
+  st.rings = rings; C.rings = rings;
+  C.keepX = 0; C.keepZ = (r3.zS + r3.zN) / 2;
+  C.keepRect = { x0: -13 * S, z0: r3.zS + Math.round(7 * S), x1: 13 * S, z1: r3.zN - Math.round(3 * S) };
+
+  // towers: corners, gate flanks, and a spacing along the long walls
+  for (const r of [r1, r2]) {
+    const zc = r.zS + r.T / 2, zn = r.zN + r.T / 2;
+    for (const sx of [-1, 1]) { tower(sx * r.L, zc, 8, r); tower(sx * r.L, zn, 8, r); tower(sx * r.L, (zc + zn) / 2, 8, r); }
+    tower(r.gate.cx - (r.gate.x1 - r.gate.x0) / 2 - 10, zc, 8, r);
+    tower(r.gate.cx + (r.gate.x1 - r.gate.x0) / 2 + 10, zc, 8, r);
+    for (let x = -r.L + Math.round(44 * S); x < r.L - 20; x += Math.round(44 * S)) {
+      if (Math.abs(x - r.gate.cx) < 22) continue;
+      tower(x, zc, 8, r);
+    }
   }
-  // houses
-  for (let z = C.z1 + 16; z < C.zb - 12; z += 18) {
-    for (let x = -L + 10; x < L - 14; x += 18) {
-      if (Math.abs(x + 6) < 26 && z < C.z1 + 50) continue; // square behind the gate
-      if (Math.abs(x + 6) < 5) continue;                   // main street
-      if (rand() < 0.15) continue;
-      const w = randRange(9, 13), d = randRange(9, 13), h = randRange(3.5, 6);
-      const x0 = x + randRange(0, 2), z0 = z + randRange(0, 2);
-      st.setRect(x0, z0, x0 + w, z0 + d, h, F_HOUSE);
-      st.structs.push({ type: 'house', x0, z0, x1: x0 + w, z1: z0 + d, h, roof: rand() });
+  for (const sx of [-1, 1]) for (const zz of [r3.zS + 1.5, r3.zN + 1.5]) tower(sx * r3.L, zz, 6, r3);
+
+  // stairs: inner-face ramps on every ring's south wall; one sally stair
+  // on the outer face of rings 2 and 3 (west end)
+  ramp(-r1.L + 10, r1.zS + 4, r1.H); ramp(-14, r1.zS + 4, r1.H); ramp(r1.L - 28, r1.zS + 4, r1.H);
+  ramp(-r2.L + 6, r2.zS - 4, r2.H);                       // sally stair, ring 2
+  ramp(-r2.L + 10, r2.zS + 4, r2.H); ramp(2, r2.zS + 4, r2.H);
+  ramp(-r3.L + 2, r3.zS - 4, r3.H);                       // sally stair, citadel
+  ramp(-4, r3.zS + 3, r3.H);
+
+  // houses between the rings (they feed the firestorm variant): side
+  // bands of the killing ground, its south edge away from the ram's
+  // diagonal, the north band, and the bailey round the citadel. Gate
+  // approaches and the gate1 -> gate2 diagonal stay clear.
+  for (const sx of [-1, 1]) {
+    for (let z = r1.zS + 14; z < r1.zN - 16; z += 17) {
+      if (sx < 0 && z > r2.zS - 14 && z < r2.zS + 6) continue;      // sally stair landing
+      if (rand() < 0.25) continue;
+      house(sx > 0 ? r2.L + r2.T + 5 : -(r2.L + r2.T + 5) - 11, z + randRange(0, 2), randRange(9, 12), randRange(9, 12));
+    }
+  }
+  for (let x = -r1.L + 16; x < r1.L - 16; x += 19) {
+    if (Math.abs(x) < 58 * S) continue;                            // killing ground stays open
+    if (rand() < 0.35) continue;
+    house(x, r1.zS + r1.T + 8, randRange(9, 12), randRange(9, 11));
+  }
+  for (let x = -r1.L + 16; x < r1.L - 16; x += 19) {
+    if (rand() < 0.3) continue;
+    house(x, r2.zN + r2.T + 6, randRange(9, 12), randRange(9, 11));
+  }
+  for (const sx of [-1, 1]) {
+    for (let z = r3.zS - Math.round(14 * S); z < r3.zN - 14; z += 17) {
+      if (rand() < 0.3) continue;
+      house(sx > 0 ? r3.L + r3.T + 8 : -(r3.L + r3.T + 8) - 11, z + randRange(0, 2), randRange(9, 12), randRange(9, 12));
+    }
+    for (let x = sx > 0 ? 50 * S : -r2.L + 12; x < (sx > 0 ? r2.L - 14 : -48 * S); x += 19) {
+      if (rand() < 0.3) continue;
+      house(x, r2.zS + r2.T + 5, randRange(9, 12), randRange(9, 11));
     }
   }
 }
