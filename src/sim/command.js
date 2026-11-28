@@ -186,7 +186,7 @@ export class Command {
         const center = army.wings.find(x => x.role === 'line' && x.name.includes('中')) || army.wings[0];
         const back = this.w.stage.city && army.team === 1 ? 20 : 48;
         g.px = center.cx - fx * back; g.pz = center.cz - fz * back;
-        if (this.w.stage.city && army.team === 1) { g.px = 0; g.pz = this.w.stage.city.z1 + 25; }
+        if (this.w.stage.city && army.team === 1) { const C = this.w.stage.city; g.px = C.keepX || 0; g.pz = C.keepZ || C.z1 + 25; }
         g.faceTo = Math.atan2(fx, fz);
       }
     }
@@ -279,9 +279,12 @@ export class Command {
       const W = reg.kind === K_INF ? WEAPONS[reg.T.weapon] : null;
       if (type === 'engineer' || reg.kind === K_ENG) continue; // handled by stage tasks
       if (type === 'guard') { this.guardAI(army, reg); continue; }
+      // concentric fortress: layered garrisons run their own defence
+      // (wall posts, fire from the walls, fallback ring by ring)
+      if (st.rings && reg.layer && army.posture === 'defend') { this.layerDefence(army, reg); continue; }
       if (!wing.committed) { this.holdGround(reg); continue; }
       if (obj && obj.mode === 'capture' && army.posture === 'attack' && st.kind !== 'siege' && this.captureMove(army, reg, obj.point)) continue;
-      if (W && W.ranged && !W.ranged.ammo) { this.missileAI(army, reg); continue; }
+      if (W && W.ranged && !W.ranged.ammo) { if (army.posture === 'assault' && st.rings) this.assaultMissile(army, reg); else this.missileAI(army, reg); continue; }
       const defend = army.posture === 'defend';
       if (defend) {
         const e = this.nearestThreat(reg, st.city ? 30 : 50);
@@ -511,7 +514,132 @@ export class Command {
       w.orderMove(reg, best.x, (C.z0 + C.z1) / 2 + 0.3, Math.PI);
     }
   }
+  // ---- concentric fortress (siege): shared picture, refreshed ~1/s ----
+  // gateAlive per ring and the deepest fortress zone each army has reached
+  siegeState() {
+    const w = this.w, st = w.stage;
+    if (!st.rings) return null;
+    if (this._ss && w.time - this._ss.t < 1) return this._ss;
+    const maxZone = [0, 0];
+    for (const r of w.regs) {
+      if (r.alive === 0 || r.kind === K_ENG) continue;
+      const z = st.zoneAt(r.cx, r.cz);
+      if (z > maxZone[r.team]) maxZone[r.team] = z;
+    }
+    const ss = this._ss = { t: w.time, maxZone, gateAlive: st.gates.map(g => g.alive) };
+    return ss;
+  }
+  // the ring the attackers are currently breaking into (1..3), or 4 when
+  // every gate stands open / they are already inside the citadel
+  siegePhase(team) {
+    const ss = this.siegeState();
+    for (let i = 0; i < 3; i++) if (ss.gateAlive[i] && ss.maxZone[team] < i + 1) return i + 1;
+    return 4;
+  }
+  layerPost(reg, layer) {
+    const st = this.w.stage, R = st.rings[layer - 1];
+    if (reg.wallPost) return { x: Math.max(-R.L + 10, Math.min(R.L - 10, reg.home ? reg.home.x : reg.cx)), z: R.zS + R.T / 2 };
+    return { x: Math.max(-R.L + 16, Math.min(R.L - 16, (reg.home ? reg.home.x : reg.cx) * 0.6)), z: R.zS + R.T + 12 };
+  }
+  // garrison of one fortress layer: man the wall post, volley from the
+  // walls, fight only what has reached this layer — and when the layer is
+  // breached, fall back to the next ring in instead of dying in place
+  layerDefence(army, reg) {
+    const w = this.w, st = w.stage;
+    const ss = this.siegeState();
+    const foeZone = ss.maxZone[1 - army.team];
+    const L = reg.layer;
+    if (L < 3 && ((!ss.gateAlive[L - 1] && foeZone >= L) || foeZone > L || (reg.alive < reg.initial * 0.3 && foeZone >= L))) {
+      reg.layer = L + 1;
+      reg.home = this.layerPost(reg, L + 1);
+      w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
+      return;
+    }
+    // ranged wall troops volley at whatever is in range below
+    const W = reg.kind === K_INF ? WEAPONS[reg.T.weapon] : null;
+    if (W && W.ranged && !W.ranged.ammo) {
+      const e = w.nearestEnemyReg(reg);
+      if (e && Math.hypot(e.cx - reg.cx, e.cz - reg.cz) < W.ranged.range - 5) {
+        if (reg.order !== 'fire' || reg.targetReg !== e) w.orderFire(reg, e);
+        return;
+      }
+    }
+    // fight only enemies on my level that have reached my layer (or that
+    // pour through my broken gate)
+    const e = this.nearestThreat(reg, 30);
+    if (e && (st.zoneAt(e.cx, e.cz) >= st.zoneAt(reg.cx, reg.cz) || !ss.gateAlive[L - 1])) {
+      if (reg.order !== 'charge' || reg.targetReg !== e) w.orderCharge(reg, e);
+      return;
+    }
+    // melee wall troops on the outer ring keep minding the ladders
+    if (reg.wallPost && L === 1 && reg.kind === K_INF && !(W && W.ranged)) { this.wallDefence(reg); return; }
+    // otherwise hold the post
+    if (reg.home && Math.hypot(reg.cx - reg.home.x, reg.cz - reg.home.z) > 7) {
+      if (reg.order !== 'move') w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
+    } else if (reg.order === 'charge' && (!reg.targetReg || reg.targetReg.alive === 0)) w.orderHold(reg);
+  }
+  // attacker missile troops in the concentric fortress: shoot what is in
+  // range, otherwise advance to a firing position off the current ring's
+  // gate (the nav grid routes them through breaches already taken)
+  assaultMissile(army, reg) {
+    const w = this.w, st = w.stage;
+    const range = WEAPONS[reg.T.weapon].ranged.range;
+    const e = w.nearestEnemyReg(reg, r => (r.kind === K_INF ? 0.2 : r.kind === K_ENG ? -1.5 : 0));
+    if (!e) return;
+    const d = Math.hypot(e.cx - reg.cx, e.cz - reg.cz);
+    if (d < range - 5) { if (reg.order !== 'fire' || reg.targetReg !== e) w.orderFire(reg, e); return; }
+    const ring = st.rings[Math.min(this.siegePhase(army.team), 3) - 1];
+    const gx = ring.gate.cx + ((w.regs.indexOf(reg) % 5) - 2) * 9, gz = ring.gate.z0 - 26;
+    if (Math.hypot(reg.cx - gx, reg.cz - gz) > 10 && reg.order !== 'move') w.orderMove(reg, gx, gz, 0);
+  }
+  // concentric assault: sequential sub-objectives, ring by ring. Targets
+  // are restricted to defenders at or outside the ring being attacked —
+  // charging regiments sealed behind a later gate has no path and is the
+  // classic siege stall.
   assaultAI(army, reg) {
+    const w = this.w, st = w.stage, C = st.city;
+    if (!st.rings) { this.assaultLegacy(army, reg); return; }
+    const phase = this.siegePhase(army.team);
+    const ring = st.rings[Math.min(phase, 3) - 1];
+    const gate = ring.gate;
+    if (reg.kind !== K_INF && phase === 1 && gate.alive) {
+      // horse and elephants wait for the first gate, as before
+      if (reg.order !== 'move' && Math.hypot(reg.cx, reg.cz - (C.z0 - 45)) > 12) w.orderMove(reg, reg.cx * 0.5, C.z0 - 45 - rand() * 10, 0);
+      return;
+    }
+    if (reg.order === 'charge' && reg.targetReg && reg.targetReg.alive > 0 && !reg.noPath) return;
+    const laddersUp = phase === 1 && st.ladders.some(l => l.team === army.team && l.state === 'up');
+    let best = null, bd = 1e9;
+    for (const r of w.regs) {
+      if (r.team === army.team || r.alive === 0) continue;
+      if (st.zoneAt(r.cx, r.cz) > phase) continue;
+      // troops that cannot climb never charge wall-top garrisons
+      if (reg.kind !== K_INF && r.agents[0] && r.agents[0].y > 3) continue;
+      const d = Math.hypot(r.cx - gate.cx, r.cz - gate.z0);
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (best && laddersUp && gate.alive && reg.kind === K_INF && rand() < 0.4) {
+      // part of the infantry pours over the ladders at the wall garrison
+      const lads = st.ladders.filter(l => l.team === army.team && l.state === 'up');
+      const l = lads[Math.floor(rand() * lads.length)];
+      let b2 = null, bd2 = 1e9;
+      for (const r of w.regs) {
+        if (r.team === army.team || r.alive === 0 || st.zoneAt(r.cx, r.cz) > 1) continue;
+        const d = Math.hypot(r.cx - l.x, r.cz - C.z0);
+        if (d < bd2) { bd2 = d; b2 = r; }
+      }
+      if (b2) best = b2;
+    }
+    if (best) { reg.formation = 'normal'; w.orderCharge(reg, best); return; }
+    // nobody reachable this phase: stage at the current gate (inside the
+    // previous breach once we hold it) while the ram works
+    if (st.zoneAt(reg.cx, reg.cz) >= phase) return;
+    const sx = phase === 1 ? (reg.assaultX !== undefined ? reg.assaultX + 9 : reg.cx) : gate.cx + (reg.assaultX || 0) * 0.3;
+    const sz = phase === 1 ? C.z0 - 75 : gate.z0 - 14;
+    reg.formation = 'tight';
+    if (reg.order !== 'move' && Math.hypot(reg.cx - sx, reg.cz - sz) > 8) w.orderMove(reg, sx, sz, 0);
+  }
+  assaultLegacy(army, reg) {
     const w = this.w, st = w.stage, C = st.city;
     const gateOpen = !st.gates.every(g => g.alive);
     const ladders = st.ladders.filter(l => l.team === army.team && l.state === 'up');
@@ -565,7 +693,7 @@ export class Command {
     const w = this.w, st = w.stage;
     if (st.kind === 'siege') {
       const C = st.city, S = st.S;
-      const spots = [-0.58, -0.28, 0.25, 0.55].map(f => Math.round(f * C.L / 2) * 2 + 1);
+      const spots = [-0.52, -0.04, 0.28, 0.73].map(f => Math.round(f * C.L) + 1);
       const engs = w.regs.filter(r => r.team === 0 && r.type === 'engineer' && w.auto[0]);
       engs.forEach((r, i) => {
         const xs = spots.filter((_, k) => k % engs.length === i);

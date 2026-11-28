@@ -320,6 +320,10 @@ export class Engineering {
         return;
       }
       const gx = (g.x0 + g.x1) / 2, gz = g.z0 - 3.4;
+      // concentric fortress: when the gate being battered falls, the ram
+      // re-tasks to the next ring's gate — it must drive there first, not
+      // keep swinging at the new gate from the old one's ruins
+      if (a.mode === 'batter' && Math.hypot(gx - a.x, gz - a.z) > 2.5) a.mode = 'approach';
       if (a.mode === 'approach') {
         const d = Math.hypot(gx - a.x, gz - a.z);
         const p = w.steerTo(a, gx, gz, 1, dt) || [gx, gz];
