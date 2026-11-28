@@ -87,6 +87,17 @@ export function buildTerrain(scene, stage) {
     water.renderOrder = 1;
     group.add(water);
     group.userData.water = water;
+  } else if (stage.pond) {
+    // a valley pond (siege): one sheet at WL; the banks hide its edges
+    const Pd = stage.pond;
+    const wg = new THREE.PlaneGeometry(Pd.rx * 3.2, Pd.rz * 3.2, 1, 1);
+    wg.rotateX(-Math.PI / 2);
+    const wmat = new THREE.MeshLambertMaterial({ color: 0x3d6f8f, transparent: true, opacity: 0.78, flatShading: true });
+    const water = new THREE.Mesh(wg, wmat);
+    water.position.set(Pd.x, stage.WL, Pd.z);
+    water.renderOrder = 1;
+    group.add(water);
+    group.userData.water = water;
   } else if (stage.hasWater) {
     const wg = new THREE.PlaneGeometry(WORLD_HALF * 2, 60, 100, 6);
     wg.rotateX(-Math.PI / 2);
