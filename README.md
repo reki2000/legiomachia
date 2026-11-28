@@ -44,7 +44,7 @@ Removed values fall back, never silently to field: `stage=camp` → `siege`, `st
 | canyon 峡谷 | Cliffs close to a narrow neck; formations deepen. |
 | bridge 落橋 | Deep water, one wooden bridge the defenders demolish; two pontoon sites. |
 | harbor 港 | Landing from transports and ferry boats against a defended port town. |
-| siege 攻城 | Concentric fortress: ditch, three rings with offset gates, rams re-task gate to gate, ladders, onagers; garrisons fall back ring by ring to the keep. |
+| siege 攻城 | Hill fortress: three polygonal rings terraced up a spur (steep flanks, pond in the west valley), ditch across the one gentle approach, offset gates, rams re-task gate to gate, ladders, onagers; garrisons fall back ring by ring to the keep. |
 | marsh 沼地 | Mud slows by weight: engines and elephants crawl, light foot barely notices. |
 | village 村落 | Houses and fences around a square (the capture point in `capture`). |
 | ambush 峠の伏撃 | A marching column in the canyon, ambushers on both slopes. |
