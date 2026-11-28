@@ -367,11 +367,13 @@ function siege(b, st) {
   b.officer(1, '外壁', X(20), R1.zS + 8, '外壁将');
   b.officer(1, '二の丸', X(-20), R2.zS + 10, '二の丸将');
   b.officer(1, '本丸', 0, R3.zS + 6, '本丸将');
-  b.general(1, 0, C.z1 + 36, 4);
+  b.general(1, 0, C.keepRect.z0 - 2, 4);
   // Red: the besiegers — two rams for three gates (they re-task as each
-  // gate falls), onagers, ladders and the assault columns
-  b.reg(0, 'ram', 1, 1, X(-40), -30, '破城槌 I', { wing: '中央', fixed: true });
-  b.reg(0, 'ram', 1, 1, X(8), -36, '破城槌 II', { wing: '中央', fixed: true });
+  // gate falls), onagers, ladders and the assault columns. The rams
+  // start close behind the assault line: a long approach under wall
+  // fire kills their crews before they ever reach the gate.
+  b.reg(0, 'ram', 1, 1, X(-44), -4, '破城槌 I', { wing: '中央', fixed: true });
+  b.reg(0, 'ram', 1, 1, X(-2), -10, '破城槌 II', { wing: '中央', fixed: true });
   b.reg(0, 'sword', 16, 6, X(-42), -14, '第1大隊', { wing: '中央', q: 0.65 });
   b.reg(0, 'sword', 16, 6, 0, -18, '第2大隊', { wing: '中央', q: 0.65 });
   b.reg(0, 'sword', 16, 6, X(42), -14, '第3大隊', { wing: '中央', q: 0.65 });

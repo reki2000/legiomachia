@@ -43,7 +43,9 @@ export function siegeDefence(b, team, C, wall, inside, extra) {
   }
   b.officer(team, '城壁', 20, C.z1 + 8, '城壁将');
   b.officer(team, '城内', -20, C.z1 + 20, '城内将');
-  b.general(team, 0, C.z1 + 36, 4);
+  // the general starts inside the citadel: mounted, he could never
+  // path back in through the citadel gate once it matters
+  b.general(team, 0, C.keepRect ? C.keepRect.z0 - 2 : C.z1 + 36, 4);
 }
 export function siegeAttack(b, team, roster) {
   for (const [type, cols, rows, x, z, name, o] of roster) b.reg(team, type, cols, rows, x, z, name, o || {});

@@ -186,7 +186,7 @@ export class Command {
         const center = army.wings.find(x => x.role === 'line' && x.name.includes('中')) || army.wings[0];
         const back = this.w.stage.city && army.team === 1 ? 20 : 48;
         g.px = center.cx - fx * back; g.pz = center.cz - fz * back;
-        if (this.w.stage.city && army.team === 1) { const C = this.w.stage.city; g.px = C.keepX || 0; g.pz = C.keepZ || C.z1 + 25; }
+        if (this.w.stage.city && army.team === 1) { const C = this.w.stage.city; g.px = C.keepX || 0; g.pz = C.keepRect ? C.keepRect.z0 - 2 : C.keepZ || C.z1 + 25; }
         g.faceTo = Math.atan2(fx, fz);
       }
     }
@@ -526,7 +526,9 @@ export class Command {
       const z = st.zoneAt(r.cx, r.cz);
       if (z > maxZone[r.team]) maxZone[r.team] = z;
     }
-    const ss = this._ss = { t: w.time, maxZone, gateAlive: st.gates.map(g => g.alive) };
+    const ramAlive = [false, false];
+    for (const a of w.agents) if (a.kind === K_ENG && a.T.sub === 'ram' && a.state !== 3) ramAlive[a.team] = true;
+    const ss = this._ss = { t: w.time, maxZone, gateAlive: st.gates.map(g => g.alive), ramAlive };
     return ss;
   }
   // the ring the attackers are currently breaking into (1..3), or 4 when
@@ -555,10 +557,32 @@ export class Command {
       w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
       return;
     }
-    // ranged wall troops volley at whatever is in range below
+    // in transit to the fallback post: keep moving unless the enemy is
+    // already on top of the regiment (a fire order here would cancel the
+    // move and strand the garrison on the wrong ring)
+    if (reg.home && Math.hypot(reg.cx - reg.home.x, reg.cz - reg.home.z) > 7 && !this.nearestThreat(reg, 12)) {
+      if (reg.order !== 'move') w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
+      return;
+    }
+    // the spent-assault sally: the enemy never reached this layer and
+    // has no ram left to open the way — standing behind the wall forever
+    // would freeze the battle, so after a while the garrison comes out
+    // and finishes it (infantry paths out via the stairs and breaches)
+    if (foeZone < L && !ss.ramAlive[1 - army.team] && reg.kind === K_INF) {
+      reg.sallyT = (reg.sallyT || 0) + 1;
+      if (reg.sallyT > 45) {
+        const e = w.nearestEnemyReg(reg);
+        if (e && (reg.order !== 'charge' || reg.targetReg !== e)) { w.orderCharge(reg, e); return; }
+        if (e) return;
+      }
+    } else reg.sallyT = 0;
+    // ranged wall troops volley at whatever is in range below — at the
+    // men, not the roofed engines: a ram is the nearest regiment to the
+    // wall, and six volleyed crew kills would strand it (and the whole
+    // assault) in front of the gate
     const W = reg.kind === K_INF ? WEAPONS[reg.T.weapon] : null;
     if (W && W.ranged && !W.ranged.ammo) {
-      const e = w.nearestEnemyReg(reg);
+      const e = w.nearestEnemyReg(reg, r => (r.kind === K_INF ? 0.2 : r.kind === K_ENG ? -1.5 : 0));
       if (e && Math.hypot(e.cx - reg.cx, e.cz - reg.cz) < W.ranged.range - 5) {
         if (reg.order !== 'fire' || reg.targetReg !== e) w.orderFire(reg, e);
         return;
@@ -608,27 +632,43 @@ export class Command {
       return;
     }
     if (reg.order === 'charge' && reg.targetReg && reg.targetReg.alive > 0 && !reg.noPath) return;
-    const laddersUp = phase === 1 && st.ladders.some(l => l.team === army.team && l.state === 'up');
+    // entry points into the ring being attacked: only crossings that
+    // are actually open — the gate once it falls, the nearest raised
+    // ladder on ring 1, the sally stair on the inner rings. Targets are
+    // picked by distance to an entry: charging a garrison far along a
+    // wall from the crossing (e.g. the gatehouse crew while the gate is
+    // still shut) strands the regiment's men at the wall base
+    const entries = [];
+    if (!gate.alive) entries.push({ x: gate.cx, z: gate.z0 });
+    let ladderFound = false;
+    if (reg.kind === K_INF) {
+      if (phase === 1) {
+        let bl = null, bld = 1e9;
+        for (const l of st.ladders) {
+          if (l.team !== army.team || l.state !== 'up') continue;
+          const d = Math.hypot(l.x - reg.cx, C.z0 - reg.cz);
+          if (d < bld) { bld = d; bl = l; }
+        }
+        if (bl) { entries.push({ x: bl.x, z: C.z0 }); ladderFound = true; }
+      } else if (gate.alive) entries.push({ x: -ring.L + 22, z: ring.zS - 2 });
+    }
+    if (!entries.length) entries.push({ x: gate.cx, z: gate.z0 });
+    // outer gate still shut and no ladder up: wait out of bowshot
+    if (phase === 1 && gate.alive && reg.kind === K_INF && !ladderFound) {
+      const tx = reg.assaultX !== undefined ? reg.assaultX + 9 : reg.cx;
+      reg.formation = 'tight';
+      if (reg.order !== 'move' && Math.hypot(reg.cx - tx, reg.cz - (C.z0 - 75)) > 8) w.orderMove(reg, tx, C.z0 - 75, 0);
+      return;
+    }
     let best = null, bd = 1e9;
     for (const r of w.regs) {
       if (r.team === army.team || r.alive === 0) continue;
       if (st.zoneAt(r.cx, r.cz) > phase) continue;
       // troops that cannot climb never charge wall-top garrisons
       if (reg.kind !== K_INF && r.agents[0] && r.agents[0].y > 3) continue;
-      const d = Math.hypot(r.cx - gate.cx, r.cz - gate.z0);
+      let d = 1e9;
+      for (const e of entries) d = Math.min(d, Math.hypot(r.cx - e.x, r.cz - e.z));
       if (d < bd) { bd = d; best = r; }
-    }
-    if (best && laddersUp && gate.alive && reg.kind === K_INF && rand() < 0.4) {
-      // part of the infantry pours over the ladders at the wall garrison
-      const lads = st.ladders.filter(l => l.team === army.team && l.state === 'up');
-      const l = lads[Math.floor(rand() * lads.length)];
-      let b2 = null, bd2 = 1e9;
-      for (const r of w.regs) {
-        if (r.team === army.team || r.alive === 0 || st.zoneAt(r.cx, r.cz) > 1) continue;
-        const d = Math.hypot(r.cx - l.x, r.cz - C.z0);
-        if (d < bd2) { bd2 = d; b2 = r; }
-      }
-      if (b2) best = b2;
     }
     if (best) { reg.formation = 'normal'; w.orderCharge(reg, best); return; }
     // nobody reachable this phase: stage at the current gate (inside the
