@@ -78,11 +78,15 @@ function deploy(b, st, team) {
       b.armies[1].posture = 'defend';
       siegeDefence(b, team, C,
         [['jp_bow', 20, -60, '城壁弓兵 西'], ['jp_teppo', 14, 0, '城壁鉄砲隊'], ['jp_bow', 20, 60, '城壁弓兵 東'], ['jp_yari', 16, -30, '城壁槍兵 西'], ['jp_yari', 16, 30, '城壁槍兵 東']],
-        [['jp_samurai', 12, 5, -6, 16, '城内侍隊', { q: 0.8 }], ['jp_yari', 14, 5, 14, 30, '城内足軽', { q: 0.5 }]]);
-      // the tenshu rises behind the walls (render prop; the stage
+        [['jp_samurai', 12, 5, -6, 16, '城内侍隊', { q: 0.8 }], ['jp_yari', 14, 5, 14, 40, '二の丸足軽', { q: 0.5 }]],
+        { wall2: [['jp_teppo', 12, -30, '二の丸鉄砲隊'], ['jp_bow', 14, 40, '二の丸弓兵']],
+          bailey: [['jp_samurai', 10, 4, 0, st.rings[1].zS + 16, '二の丸侍隊', { q: 0.8 }]],
+          citadelWall: [['jp_bow', 12, -18, '本丸弓兵']],
+          citadel: [['jp_samurai', 10, 4, 22, st.rings[2].zS + 14, '旗本', { q: 0.85 }]] });
+      // the tenshu rises inside the citadel (render prop; the stage
       // renderer picks it up from the reskin key + this struct)
       st.reskin = 'castle';
-      st.structs.push({ type: 'tenshu', x0: -14, z0: C.zb - 34, x1: 14, z1: C.zb - 10, h: 17 });
+      st.structs.push({ type: 'tenshu', x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: 17 });
       // night raid: infiltrators inside open the gate at a set moment
       if (b.w.nightRaid) {
         b.w.stageEvents.at(150, 'nightraid', w => {
@@ -93,7 +97,7 @@ function deploy(b, st, team) {
     } else {
       b.armies[0].posture = 'assault';
       siegeAttack(b, team, [
-        ['ram', 1, 1, 0, -2, '破城槌', { fixed: true }],
+        ['ram', 1, 1, 0, -2, '破城槌', { fixed: true }], ['ram', 1, 1, -26, -8, '破城槌 II', { fixed: true }],
         ['jp_samurai', 14, 5, -40, -16, '侍隊 I', { q: 0.8 }], ['jp_samurai', 14, 5, 40, -16, '侍隊 II', { q: 0.8 }],
         ['jp_yari', 16, 6, 0, -22, '槍足軽', { q: 0.5 }],
         ['jp_teppo', 14, 3, -52, -4, '鉄砲隊', { q: 0.6 }], ['jp_bow', 16, 3, 52, -4, '弓隊', { q: 0.5 }],

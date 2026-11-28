@@ -70,9 +70,13 @@ function deployOttoman(b, st, team) {
       b.armies[1].posture = 'defend';
       siegeDefence(b, team, C,
         [['bz_greekfire', 12, -60, 'ギリシア火 西'], ['bz_theme', 18, 0, '城壁守備隊'], ['bz_greekfire', 12, 60, 'ギリシア火 東']],
-        [['cata', 6, 3, -12, 20, 'カタフラクト', { q: 0.8 }], ['bz_theme', 14, 5, 16, 34, '城内歩兵', { q: 0.65 }]]);
+        [['cata', 6, 3, -12, 20, 'カタフラクト', { q: 0.8 }], ['bz_theme', 14, 5, 16, 38, '城内歩兵', { q: 0.65 }]],
+        { wall2: [['bz_greekfire', 10, 30, '内壁ギリシア火']],
+          bailey: [['bz_theme', 12, 4, -20, st.rings[1].zS + 16, '内庭歩兵', { q: 0.65 }]],
+          citadelWall: [['bz_greekfire', 8, -16, '本丸ギリシア火']],
+          citadel: [['cata', 5, 2, 22, st.rings[2].zS + 14, '近衛騎兵', { q: 0.85 }]] });
       st.reskin = 'constantinople';
-      st.structs.push({ type: 'keep', x0: -13, z0: C.zb - 32, x1: 13, z1: C.zb - 8, h: 15 });
+      st.structs.push({ type: 'keep', x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: 15 });
     } else {
       b.armies[0].posture = 'assault';
       siegeAttack(b, team, [

@@ -136,9 +136,13 @@ function deployEU2(b, st, team) {
       b.armies[1].posture = 'defend';
       siegeDefence(b, team, C,
         [['eu_xbow_e', 18, -60, '城壁弩兵 西'], ['eu_xbow_e', 18, 60, '城壁弩兵 東'], ['eu_heavyinf', 16, 0, '城壁守備隊']],
-        [['eu_knight', 6, 3, -10, 18, '城内騎士', { q: 0.85 }], ['eu_heavyinf', 14, 5, 16, 32, '城内歩兵', { q: 0.7 }]]);
+        [['eu_knight', 6, 3, -10, 18, '城内騎士', { q: 0.85 }], ['eu_heavyinf', 14, 5, 16, 42, '二の丸歩兵', { q: 0.7 }]],
+        { wall2: [['eu_xbow_e', 14, -30, '内壁弩兵 西'], ['eu_xbow_e', 14, 44, '内壁弩兵 東']],
+          bailey: [['eu_heavyinf', 12, 4, 0, st.rings[1].zS + 16, '内庭歩兵', { q: 0.7 }]],
+          citadelWall: [['eu_xbow_e', 12, 0, '本丸弩兵']],
+          citadel: [['eu_knight', 5, 2, 22, st.rings[2].zS + 14, '近衛騎士', { q: 0.9 }]] });
       st.reskin = 'castle-eu';
-      st.structs.push({ type: 'keep', x0: -13, z0: C.zb - 32, x1: 13, z1: C.zb - 8, h: 15 });
+      st.structs.push({ type: 'keep', x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: 15 });
     } else {
       b.armies[0].posture = 'assault';
       siegeAttack(b, team, [
