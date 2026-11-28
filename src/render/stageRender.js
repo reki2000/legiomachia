@@ -60,6 +60,19 @@ export class StageRenderer {
           for (const [px, pz] of [[s.x0, s.z0], [s.x1 - 0.6, s.z0], [s.x0, s.z1 - 0.6], [s.x1 - 0.6, s.z1 - 0.6]]) add(px, H, pz, px + 0.6, H + 2.6, pz + 0.6, 0x5a3e24);
         } else if (s.type === 'tent') {
           (s.big ? tentsBig : tents).push([(s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.h, s.z1 - s.z0]);
+        } else if (s.type === 'wallseg') {
+          // a wall segment along an arbitrary trace edge: one rotated
+          // box (length padded so corners close), a band on top and
+          // crenellations along the outer edge
+          const top = s.top, mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2;
+          const dx = s.x1 - s.x0, dz = s.z1 - s.z0, len = Math.hypot(dx, dz);
+          const rot = Math.atan2(-dz, dx);
+          boxes.push([mx, (top - 2) / 2, mz, len + s.T, top + 2, s.T, c, rot]);
+          if (A.band) boxes.push([mx, top - 0.19, mz, len + s.T, 0.42, s.T + 0.2, A.band, rot]);
+          const ux = dx / len, uz = dz / len, ox = s.out[0] * (s.T / 2 - 0.25), oz = s.out[1] * (s.T / 2 - 0.25);
+          for (let t = 1; t < len - 0.6; t += 2.2) {
+            boxes.push([s.x0 + ux * t + ox, top + 0.55, s.z0 + uz * t + oz, 1.1, 1.1, 0.5, c, rot]);
+          }
         } else if (s.type === 'wall') {
           const top = s.top !== undefined ? s.top : H;
           add(s.x0, -2, s.z0, s.x1, top, s.z1, c);
@@ -86,8 +99,15 @@ export class StageRenderer {
             add(s.x1 - 0.6, top - 0.05, s.z0 + k * 2.2, s.x1, top + 1.75, s.z0 + k * 2.2 + 1.2, A.tower);
           }
         } else if (s.type === 'ramp') {
-          const rh = s.h !== undefined ? s.h : H;
-          for (let k = 0; k < 8; k++) add(s.x0 + k * 2, -1, s.z0, s.x0 + k * 2 + 2, rh * (k + 1) / 8, s.z1, 0x8a8070);
+          // a stair ramp along an arbitrary segment: eight steps from
+          // its base height to the wall top it serves
+          const top = s.h !== undefined ? s.h : H, base = s.base || 0;
+          const dx = s.x1 - s.x0, dz = s.z1 - s.z0, len = Math.hypot(dx, dz) || 1;
+          const rot = Math.atan2(-dz, dx), w = s.w || (s.z1 - s.z0) || 4;
+          for (let k = 0; k < 8; k++) {
+            const t = (k + 0.5) / 8, tk = base + (top - base) * (k + 1) / 8;
+            boxes.push([s.x0 + dx * t, (tk - 1) / 2, s.z0 + dz * t, len / 8 + 0.4, tk + 1, w, 0x8a8070, rot]);
+          }
         } else if (s.type === 'house') {
           const hc = A.house[Math.floor(rand() * A.house.length)];
           add(s.x0, -1, s.z0, s.x1, s.h, s.z1, hc);
@@ -96,14 +116,15 @@ export class StageRenderer {
       }
       // the gate: timber doors under an arch, hidden once broken
       for (const g of stage.gates) {
-        const gh = g.h !== undefined ? g.h : H;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0 - 0.3, gh - 1.2, 0.8), new THREE.MeshLambertMaterial({ color: A.gateDoor, flatShading: true }));
-        m.position.set((g.x0 + g.x1) / 2, (gh - 1.2) / 2, g.z0 + 0.6);
+        const gh = g.h !== undefined ? g.h : H, gb = g.base || 0;
+        const dh = gh - gb - 1.2;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0 - 0.3, dh, 0.8), new THREE.MeshLambertMaterial({ color: A.gateDoor, flatShading: true }));
+        m.position.set((g.x0 + g.x1) / 2, gb + dh / 2, g.z0 + 0.6);
         const lint = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0, 1.4, g.z1 - g.z0), new THREE.MeshLambertMaterial({ color: 0x8c8270, flatShading: true }));
         lint.position.set((g.x0 + g.x1) / 2, gh - 0.7, (g.z0 + g.z1) / 2);
         const bands = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0 - 0.2, 0.25, 0.9), new THREE.MeshLambertMaterial({ color: 0x3a3a40 }));
-        bands.position.set((g.x0 + g.x1) / 2, 1.5, g.z0 + 0.6);
-        const bands2 = bands.clone(); bands2.position.y = Math.min(4, gh - 1.6);
+        bands.position.set((g.x0 + g.x1) / 2, gb + 1.5, g.z0 + 0.6);
+        const bands2 = bands.clone(); bands2.position.y = gb + Math.min(4, dh - 0.4);
         // stone filling the wall thickness around the doors, so the wall looks solid until the gate falls
         const body = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0, gh + 2, g.z1 - g.z0), new THREE.MeshLambertMaterial({ color: C.camp ? 0x7a5a38 : (A.gateBody || 0x9a8f7a), flatShading: true }));
         body.position.set((g.x0 + g.x1) / 2, (gh - 2) / 2, (g.z0 + g.z1) / 2);
@@ -142,8 +163,10 @@ export class StageRenderer {
         const t = stage.structs.find(x => x.type === 'tenshu' || x.type === 'keep');
         if (t && A.keep) {
           const cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, w0 = t.x1 - t.x0, d0 = t.z1 - t.z0;
+          // the keep stands on the citadel terrace, not at sea level
+          const yb = stage.terrain(cx, cz);
           if (A.keep === 'tenshu') {
-            let y = 0;
+            let y = yb;
             for (let k = 0; k < 3; k++) {
               const wk = w0 * (1 - k * 0.22), dk = d0 * (1 - k * 0.22), hk = k === 2 ? 4.4 : 5;
               add(cx - wk / 2, y, cz - dk / 2, cx + wk / 2, y + hk, cz + dk / 2, 0xe8e2d2);
@@ -151,15 +174,15 @@ export class StageRenderer {
               y += hk;
             }
           } else if (A.keep === 'stone') {
-            add(cx - w0 / 2, 0, cz - d0 / 2, cx + w0 / 2, 11, cz + d0 / 2, A.wall[1]);
-            roofAt(cx, 11, cz, w0 * 0.72, 3.2, d0 * 0.72, 'gable');
-            for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cones.push([cx + dx * (w0 / 2 - 1.2), 11, cz + dz * (d0 / 2 - 1.2), 2.0, 3.6]);
+            add(cx - w0 / 2, yb, cz - d0 / 2, cx + w0 / 2, yb + 11, cz + d0 / 2, A.wall[1]);
+            roofAt(cx, yb + 11, cz, w0 * 0.72, 3.2, d0 * 0.72, 'gable');
+            for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cones.push([cx + dx * (w0 / 2 - 1.2), yb + 11, cz + dz * (d0 / 2 - 1.2), 2.0, 3.6]);
           } else if (A.keep === 'dome') {
-            add(cx - w0 / 2, 0, cz - d0 / 2, cx + w0 / 2, 7.5, cz + d0 / 2, A.wall[1]);
-            domes.push([cx, 7.5, cz, Math.min(w0, d0) * 0.6, 6.5]);
-            for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) domes.push([cx + dx * (w0 / 2 - 1.6), 7.5, cz + dz * (d0 / 2 - 1.6), 2.3, 2.3]);
+            add(cx - w0 / 2, yb, cz - d0 / 2, cx + w0 / 2, yb + 7.5, cz + d0 / 2, A.wall[1]);
+            domes.push([cx, yb + 7.5, cz, Math.min(w0, d0) * 0.6, 6.5]);
+            for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) domes.push([cx + dx * (w0 / 2 - 1.6), yb + 7.5, cz + dz * (d0 / 2 - 1.6), 2.3, 2.3]);
           } else if (A.keep === 'pyramid') {
-            let y = 0;
+            let y = yb;
             for (let k = 0; k < 3; k++) {
               const wk = w0 * (1 - k * 0.24), dk = d0 * (1 - k * 0.24);
               add(cx - wk / 2, y, cz - dk / 2, cx + wk / 2, y + 3.2, cz + dk / 2, A.wall[k % A.wall.length]);
@@ -548,10 +571,10 @@ export class StageRenderer {
     // rubble where the gate stood
     for (const gm of this.gateMeshes) {
       if (!gm.broken || !visible(gm.g.cx || 0, 1, gm.g.z0, 8)) continue;
-      const g = gm.g;
+      const g = gm.g, gb = g.base || 0;
       for (let i = 0; i < 6; i++) {
         const x = g.x0 - 1 + (i % 3) * 0.8 + (i > 2 ? g.x1 - g.x0 : 0), z = g.z0 + 0.5 + (i % 2);
-        box.seg(x, 0, z, x + 0.8, 0.5 + (i % 3) * 0.3, z + 0.5, 0, 1, 0, 1.2, 0.9, C_WOOD);
+        box.seg(x, gb, z, x + 0.8, gb + 0.5 + (i % 3) * 0.3, z + 0.5, 0, 1, 0, 1.2, 0.9, C_WOOD);
       }
     }
   }
