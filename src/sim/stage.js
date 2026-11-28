@@ -596,9 +596,9 @@ function buildSiege(st) {
     st.structs.push({ type: 'house', x0, z0: hz0, x1: x0 + w, z1: hz0 + d, h, roof: rand() });
   };
 
-  const r1 = mkRing(L, z0, zb, 4, 7, -36 * S, 8, 2600);            // outer ring, gate west
-  const r2 = mkRing(L - Math.round(28 * S), z0 + Math.round(32 * S), zb - Math.round(24 * S), 4, 7, 38 * S, 8, 2400); // middle ring, gate east (bent approach)
-  const r3 = mkRing(Math.round(38 * S), z0 + Math.round(56 * S), zb - Math.round(27 * S), 3, 5.5, -13 * S, 6, 1300);  // citadel, weaker gate
+  const r1 = mkRing(L, z0, zb, 4, 7, -36 * S, 8, 2000);            // outer ring, gate west
+  const r2 = mkRing(L - Math.round(28 * S), z0 + Math.round(32 * S), zb - Math.round(24 * S), 4, 7, 38 * S, 8, 1600); // middle ring, gate east (bent approach)
+  const r3 = mkRing(Math.round(38 * S), z0 + Math.round(56 * S), zb - Math.round(27 * S), 3, 5.5, -13 * S, 6, 900);  // citadel, weaker gate
   st.rings = rings; C.rings = rings;
   C.keepX = 0; C.keepZ = (r3.zS + r3.zN) / 2;
   C.keepRect = { x0: -13 * S, z0: r3.zS + Math.round(7 * S), x1: 13 * S, z1: r3.zN - Math.round(3 * S) };

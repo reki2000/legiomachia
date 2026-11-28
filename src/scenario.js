@@ -343,27 +343,27 @@ function siege(b, st) {
   b.armies[1].posture = 'defend';
   const wz1 = R1.zS + R1.T / 2, wz2 = R2.zS + R2.T / 2, wz3 = R3.zS + R3.T / 2;
   // Blue layer 1: the outer wall, and a reserve in the killing ground
-  tag(b.reg(1, 'archer', 20, 2, X(-84), wz1, '城壁弓兵 西', { wing: '外壁' }), 1, true);
-  tag(b.reg(1, 'archer', 20, 2, X(-56), wz1, '城壁弓兵 中西', { wing: '外壁' }), 1, true);
+  tag(b.reg(1, 'archer', 22, 2, X(-84), wz1, '城壁弓兵 西', { wing: '外壁' }), 1, true);
+  tag(b.reg(1, 'archer', 22, 2, X(-56), wz1, '城壁弓兵 中西', { wing: '外壁' }), 1, true);
   tag(b.reg(1, 'xbow', 16, 2, R1.gate.cx, wz1, '門楼弩兵', { wing: '外壁' }), 1, true);
-  tag(b.reg(1, 'archer', 20, 2, X(26), wz1, '城壁弓兵 中東', { wing: '外壁' }), 1, true);
-  tag(b.reg(1, 'archer', 20, 2, X(72), wz1, '城壁弓兵 東', { wing: '外壁' }), 1, true);
+  tag(b.reg(1, 'archer', 22, 2, X(26), wz1, '城壁弓兵 中東', { wing: '外壁' }), 1, true);
+  tag(b.reg(1, 'archer', 22, 2, X(72), wz1, '城壁弓兵 東', { wing: '外壁' }), 1, true);
   tag(b.reg(1, 'spear', 18, 2, X(-104), wz1, '城壁守備隊 西', { wing: '外壁', q: 0.55 }), 1, true);
   tag(b.reg(1, 'spear', 18, 2, X(98), wz1, '城壁守備隊 東', { wing: '外壁', q: 0.55 }), 1, true);
   tag(b.reg(1, 'pike', 12, 5, X(-30), R1.zS + 20, '門内ファランクス', { wing: '外壁', q: 0.65 }), 1);
   tag(b.reg(1, 'axe', 10, 5, X(24), R1.zS + 22, '斧兵', { wing: '外壁' }), 1);
   // Blue layer 2: the middle wall, and the bailey behind it
-  tag(b.reg(1, 'archer', 16, 2, X(-58), wz2, '二の丸弓兵 西', { wing: '二の丸' }), 2, true);
-  tag(b.reg(1, 'archer', 16, 2, 0, wz2, '二の丸弓兵 中', { wing: '二の丸' }), 2, true);
+  tag(b.reg(1, 'archer', 14, 2, X(-58), wz2, '二の丸弓兵 西', { wing: '二の丸' }), 2, true);
+  tag(b.reg(1, 'archer', 14, 2, 0, wz2, '二の丸弓兵 中', { wing: '二の丸' }), 2, true);
   tag(b.reg(1, 'xbow', 14, 2, R2.gate.cx, wz2, '二の丸弩兵', { wing: '二の丸' }), 2, true);
-  tag(b.reg(1, 'archer', 16, 2, X(68), wz2, '二の丸弓兵 東', { wing: '二の丸' }), 2, true);
+  tag(b.reg(1, 'archer', 14, 2, X(68), wz2, '二の丸弓兵 東', { wing: '二の丸' }), 2, true);
   tag(b.reg(1, 'spear', 14, 2, X(-84), wz2, '二の丸守備隊', { wing: '二の丸', q: 0.55 }), 2, true);
-  tag(b.reg(1, 'sword', 10, 4, 0, R2.zS + 16, '市民兵', { wing: '二の丸', q: 0.3 }), 2);
+  tag(b.reg(1, 'sword', 12, 4, 0, R2.zS + 16, '市民兵', { wing: '二の丸', q: 0.3 }), 2);
   tag(b.reg(1, 'ele', Math.max(2, Math.round(2 * b.sq)), 1, X(-28), R2.zS + 14, '戦象', { wing: '二の丸', fixed: true }), 2);
   // Blue layer 3: the citadel wall and the last stand at the keep
-  tag(b.reg(1, 'archer', 14, 2, X(-20), wz3, '本丸弓兵', { wing: '本丸' }), 3, true);
+  tag(b.reg(1, 'archer', 12, 2, X(-20), wz3, '本丸弓兵', { wing: '本丸' }), 3, true);
   tag(b.reg(1, 'spear', 12, 2, X(22), wz3, '本丸守備隊', { wing: '本丸', q: 0.55 }), 3, true);
-  tag(b.reg(1, 'sword', 10, 4, X(24), R3.zS + 14, '旗本', { wing: '本丸', q: 0.7 }), 3);
+  tag(b.reg(1, 'sword', 12, 4, X(24), R3.zS + 14, '旗本', { wing: '本丸', q: 0.7 }), 3);
   b.officer(1, '外壁', X(20), R1.zS + 8, '外壁将');
   b.officer(1, '二の丸', X(-20), R2.zS + 10, '二の丸将');
   b.officer(1, '本丸', 0, R3.zS + 6, '本丸将');
@@ -374,6 +374,7 @@ function siege(b, st) {
   // fire kills their crews before they ever reach the gate.
   b.reg(0, 'ram', 1, 1, X(-44), -4, '破城槌 I', { wing: '中央', fixed: true });
   b.reg(0, 'ram', 1, 1, X(-2), -10, '破城槌 II', { wing: '中央', fixed: true });
+  b.reg(0, 'ram', 1, 1, X(24), -16, '破城槌 III', { wing: '中央', fixed: true });
   b.reg(0, 'sword', 16, 6, X(-42), -14, '第1大隊', { wing: '中央', q: 0.65 });
   b.reg(0, 'sword', 16, 6, 0, -18, '第2大隊', { wing: '中央', q: 0.65 });
   b.reg(0, 'sword', 16, 6, X(42), -14, '第3大隊', { wing: '中央', q: 0.65 });
@@ -386,7 +387,7 @@ function siege(b, st) {
   b.reg(0, 'engineer', 10, 2, X(30), -28, '梯子隊 II', { wing: '左翼', q: 0.65 });
   b.reg(0, 'sword', 16, 6, X(-22), -40, '第5大隊', { wing: '予備', role: 'reserve', q: 0.7 });
   b.reg(0, 'sword', 16, 6, X(22), -40, '第6大隊', { wing: '予備', role: 'reserve', q: 0.7 });
-  b.reg(0, 'onager', 3, 1, 0, -48, '投石機隊', { wing: '中央', fixed: true });
+  b.reg(0, 'onager', 4, 1, 0, -48, '投石機隊', { wing: '中央', fixed: true });
   b.reg(0, 'cav', 8, 3, X(-120), -40, '騎兵', { wing: '予備', role: 'reserve' });
   b.reg(0, 'dog', 10, 2, X(120), -36, '軍用犬', { wing: '予備', role: 'reserve' });
   b.officer(0, '右翼', X(-70), -40, '右翼将');
