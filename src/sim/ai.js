@@ -345,6 +345,15 @@ export function thinkInf(w, a, dt) {
   }
 
   // ---------- missile weapons
+  // under marching orders, a shot through a wall is no shot: ignore
+  // targets the man cannot actually hit (a wall between) and keep
+  // following the regiment's route, or whole regiments stand inside
+  // a fortress volleying at the masonry while their anchor marches off
+  const blockedShot = W.ranged && reg.order === 'move' && !w.nav.trivial && (() => {
+    const tgt = t || a.shotT;
+    return tgt && isActive(tgt) && Math.hypot(tgt.x - a.x, tgt.z - a.z) > 6 && !w.nav.raycast(a.x, a.z, tgt.x, tgt.z, 0);
+  })();
+  if (blockedShot) { slotSeek(w, a, dt); return; }
   if (W.ranged && rangedThink(w, a, t, W, dt)) return;
 
   if (t) {
@@ -400,6 +409,10 @@ export function thinkInf(w, a, dt) {
 
   reg.slotPos(a.slot, tmpS);
   if (reg.order === 'charge' && reg.charging && a.restT <= 0) {
+    // men cut off from their slot by a wall (the anchor went through
+    // a breach or down a stair): follow the regiment's route instead
+    // of grinding straight into the wall face
+    if (!w.nav.trivial && reg.path && Math.hypot(tmpS.x - a.x, tmpS.z - a.z) > 6 && !w.nav.raycast(a.x, a.z, tmpS.x, tmpS.z, 0)) { slotSeek(w, a, dt); return; }
     const cx = reg.cdx, cz = reg.cdz;
     const rx = -cz, rz = cx;
     const e = (tmpS.x - a.x) * rx + (tmpS.z - a.z) * rz;

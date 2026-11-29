@@ -41,7 +41,7 @@ export class Objective {
     if (st.id === 'village' && st.villageSquare) ({ x, z, r } = st.villageSquare);
     else if (st.kind === 'river') { x = 0; z = st.riverZ(0) + st.river.half + 28; r = 28; }
     else if (st.kind === 'harbor') ({ x, z, r } = st.harbor.square);
-    else if (st.kind === 'siege') { const C = st.city; z = (C.z1 + C.zb) / 2; r = 24; }
+    else if (st.kind === 'siege') { const C = st.city; if (C.keepX !== undefined) { x = C.keepX; z = C.keepZ; r = 22; } else { z = (C.z1 + C.zb) / 2; r = 24; } }
     else if (st.id === 'forest') x = st.forestLaneX || 0;
     this.point = { x, z, r };
   }

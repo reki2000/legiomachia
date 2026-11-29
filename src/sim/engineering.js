@@ -17,7 +17,7 @@ export class Engineering {
     // cancel previous task of this unit
     for (const t of this.tasks) if (t.reg === reg) t.cancelled = true;
     for (const a of reg.agents) { if (a.job) this.release(a); }
-    if (spec.type === 'ram') { for (const a of reg.agents) if (a.kind === K_ENG) a.mode = 'approach'; return; }
+    if (spec.type === 'ram') { for (const a of reg.agents) if (a.kind === K_ENG) { a.mode = 'approach'; a.ramOff = (this.ramSeq = (this.ramSeq || 0) + 1) % 2 ? 2.4 : -2.4; } return; }
     if (spec.type === 'onager') { reg.targetReg = spec.target || null; return; }
     let task = null;
     if (spec.type === 'stakes') {
@@ -319,7 +319,13 @@ export class Engineering {
         if (a.mode === 'done') { const d = Math.hypot(a.px - a.x, a.pz - a.z); a.dh = Math.atan2(a.px - a.x, a.pz - a.z); a.dspd = d > 1 && crew ? T.max : 0; }
         return;
       }
-      const gx = (g.x0 + g.x1) / 2, gz = g.z0 - 3.4;
+      // each ram takes its own battering point along the gate face, so
+      // two rams on one gate do not queue for the same spot
+      const gx = (g.x0 + g.x1) / 2 + (a.ramOff || 0), gz = g.z0 - 3.4;
+      // concentric fortress: when the gate being battered falls, the ram
+      // re-tasks to the next ring's gate — it must drive there first, not
+      // keep swinging at the new gate from the old one's ruins
+      if (a.mode === 'batter' && Math.hypot(gx - a.x, gz - a.z) > 2.5) a.mode = 'approach';
       if (a.mode === 'approach') {
         const d = Math.hypot(gx - a.x, gz - a.z);
         const p = w.steerTo(a, gx, gz, 1, dt) || [gx, gz];
