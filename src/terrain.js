@@ -69,6 +69,7 @@ export function buildTerrain(scene, stage) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const mesh = new THREE.Mesh(geo, mat);
   group.add(mesh);
+  buildGroundPaint(group, stage);
 
   if (stage.harbor) {
     // open sea out to the horizon; the land hides the part under the beach and the town
@@ -115,6 +116,56 @@ export function buildTerrain(scene, stage) {
   buildScenery(group, stage);
   scene.add(group);
   return { group, ground: mesh };
+}
+
+// Ground paint (siege): terrain-conforming ribbons (the castle road,
+// hedge lines) and field patches, lifted a few cm off the ground with a
+// polygon offset so they never z-fight the height field.
+function buildGroundPaint(group, stage) {
+  const GP = stage.groundPaint;
+  if (!GP) return;
+  const mat = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const ribbonGeo = (pts, w) => {
+    const P = [];
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
+      for (let i = k ? 1 : 0; i <= n; i++) P.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+    }
+    const pos = new Float32Array(P.length * 6);
+    for (let i = 0; i < P.length; i++) {
+      const [x, z] = P[i];
+      const [qx, qz] = P[Math.max(0, i - 1)], [nx, nz] = P[Math.min(P.length - 1, i + 1)];
+      let dx = nx - qx, dz = nz - qz;
+      const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      const px = -dz * w / 2, pz = dx * w / 2;
+      pos.set([x + px, stage.terrain(x + px, z + pz) + 0.07, z + pz], i * 6);
+      pos.set([x - px, stage.terrain(x - px, z - pz) + 0.07, z - pz], i * 6 + 3);
+    }
+    const idx = [];
+    for (let i = 0; i + 1 < P.length; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  };
+  for (const r of GP.ribbons) {
+    const m = new THREE.Mesh(ribbonGeo(r.pts, r.w), mat(r.color));
+    m.renderOrder = 1;
+    group.add(m);
+  }
+  for (const p of GP.patches) {
+    const g = new THREE.PlaneGeometry(p.w, p.d, Math.max(2, Math.round(p.w / 7)), Math.max(2, Math.round(p.d / 7)));
+    g.rotateX(-Math.PI / 2); g.rotateY(p.rot);
+    const pa = g.attributes.position;
+    for (let i = 0; i < pa.count; i++) pa.setY(i, stage.terrain(p.cx + pa.getX(i), p.cz + pa.getZ(i)) + 0.06);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat(p.color));
+    m.position.set(p.cx, 0, p.cz);
+    m.renderOrder = 1;
+    group.add(m);
+  }
 }
 
 function buildScenery(group, stage) {

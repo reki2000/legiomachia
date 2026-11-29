@@ -74,6 +74,8 @@ export class Stage {
     this.rings = null;          // siege: concentric fortress rings, outer first [{poly, L, zS, zN, T, H, terr, top, gate, sally}]
     this.pond = null;           // siege: the western valley pond {x, z, rx, rz}
     this.corridors = null;      // siege: gate-to-gate assault corridors (gentler banks)
+    this.roadSegs = null;       // siege: the castle road — firm ground, mudAt exempts it
+    this.groundPaint = null;    // siege: render-only road ribbons / field patches (terrain.js)
     this.canyon = false;        // sheer canyon walls (canyon / ambush / landslide)
     this.mudAreas = null;       // [{x, z, r, depth}] marsh: deep mud patches
     this.ice = false;           // frozen: the river surface is an ice sheet (F_ICE cells)
@@ -305,6 +307,8 @@ export class Stage {
   // marsh mud: 0 = firm ground, up to ~1 in the middle of a patch
   mudAt(x, z) {
     if (!this.mudAreas) return 0;
+    // the castle road is metalled: no mud on it, ditch crossing included
+    if (this.roadSegs && segListDist(this.roadSegs, x, z) < 3.4) return 0;
     let d = 0;
     for (const m of this.mudAreas) {
       const dd = Math.hypot(x - m.x, z - m.z);
@@ -472,8 +476,10 @@ function buildMarsh(st) {
 function buildIce(st) {
   st.ice = true;
   const R = st.river;
-  for (let iz = 0; iz < st.rh; iz++) {
-    for (let ix = 0; ix < st.rw; ix++) {
+  const bx0 = Math.max(0, Math.floor((-R1.L - 16 - st.rx0) / st.res)), bx1 = Math.min(st.rw - 1, Math.ceil((R1.L + 16 - st.rx0) / st.res) - 1);
+  const bz0 = Math.max(0, Math.floor((R1.zS - 18 - st.rz0) / st.res)), bz1 = Math.min(st.rh - 1, Math.ceil((R1.zN + 12 - st.rz0) / st.res) - 1);
+  for (let iz = bz0; iz <= bz1; iz++) {
+    for (let ix = bx0; ix <= bx1; ix++) {
       const x = st.rx0 + (ix + 0.5) * st.res, z = st.rz0 + (iz + 0.5) * st.res;
       if (Math.abs(z - st.riverZ(x)) > R.half + 2) continue;
       let onBridge = false;
@@ -588,8 +594,10 @@ function buildHarbor(st) {
   const X = Math.round(H.townX + 30);
   st.initRaster(-X, H.zS - H.moleW - 6, X, H.townZ1 + 10);
   // the quay coping and the mole: crisp stone tops a little above the levelled ground
-  for (let iz = 0; iz < st.rh; iz++) {
-    for (let ix = 0; ix < st.rw; ix++) {
+  const bx0 = Math.max(0, Math.floor((-R1.L - 16 - st.rx0) / st.res)), bx1 = Math.min(st.rw - 1, Math.ceil((R1.L + 16 - st.rx0) / st.res) - 1);
+  const bz0 = Math.max(0, Math.floor((R1.zS - 18 - st.rz0) / st.res)), bz1 = Math.min(st.rh - 1, Math.ceil((R1.zN + 12 - st.rz0) / st.res) - 1);
+  for (let iz = bz0; iz <= bz1; iz++) {
+    for (let ix = bx0; ix <= bx1; ix++) {
       const x = st.rx0 + (ix + 0.5) * st.res, z = st.rz0 + (iz + 0.5) * st.res;
       if (z < H.zN + 4 && st.onMole(x, z)) st.floor[iz * st.rw + ix] = H.Q + 0.08;
     }
@@ -666,7 +674,7 @@ function buildSiege(st) {
   const S = st.S;
   const P = (x, z) => [x * S, 40 + (z - 40) * S];
   const TRACES = [
-    { T: 4, H: 7, terr: 6, gateCx: -36, gateW: 8, gateHp: 1500,
+    { T: 4, H: 7, terr: 6, gateCx: -36, gateW: 8, gateHp: 1850,
       poly: [[-84, 40], [52, 40], [96, 62], [110, 100], [70, 152], [-60, 156], [-108, 110], [-112, 70]] },
     { T: 4, H: 7, terr: 10, gateCx: 38, gateW: 8, gateHp: 550,
       poly: [[-48, 74], [58, 74], [88, 96], [90, 122], [52, 140], [-44, 142], [-80, 112], [-78, 88]] },
@@ -711,7 +719,18 @@ function buildSiege(st) {
     [g1.cx, g1.cz, g2.cx, g2.cz],
     [g2.cx, g2.cz, g3.cx, g3.cz],
   ];
-  st.initRaster(-Math.round(150 * S), 4, Math.round(150 * S), Math.round(R1.zN + 24 * S));
+  st.initRaster(-Math.round(150 * S), Math.round(40 - 250 * S), Math.round(150 * S), Math.round(R1.zN + 24 * S));
+
+  // the castle road: from the south plain up the one gentle approach to
+  // gate 1, with a spur into the castle town. Painted on the ground by
+  // terrain.js; in the sim it is firm ground (mudAt exempts it), so the
+  // ditch crossing on the road line is a causeway, not a wallow.
+  const ZX = v => 40 + (v - 40) * S;
+  const roadPts = [[-16, -260], [-27, -168], [-20, -108], [-33, -52], [-38, -8], [-36, 26], [-36, 44]].map(([x, z]) => [x * S, ZX(z)]);
+  const spurPts = [[-24, -140], [1, -140]].map(([x, z]) => [x * S, ZX(z)]);
+  st.roadSegs = [];
+  for (const pts of [roadPts, spurPts]) for (let k = 0; k + 1 < pts.length; k++) st.roadSegs.push([pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]]);
+  st.groundPaint = { ribbons: [{ pts: roadPts, w: 5.2, color: 0x8f7350 }, { pts: spurPts, w: 4, color: 0x8f7350 }], patches: [] };
 
   // the ditch slows like marsh mud (world.groundDrag reads stage.mudAt):
   // patches a ditch-width out from the southern chain
@@ -788,9 +807,71 @@ function buildSiege(st) {
   tryHouses(24, 1);
   tryHouses(10, 2);
 
-  // raster: stairs first, then the wall bands and gates along the traces
-  for (let iz = 0; iz < st.rh; iz++) {
-    for (let ix = 0; ix < st.rw; ix++) {
+  // --- the worked landscape below the walls. A castle town (faubourg)
+  // straddles the road where the slope levels out, SOUTH of the ground
+  // the besiegers deploy on: real houses (F_HOUSE obstacles, era-styled
+  // by the renderer, flammable in the firestorm like the ward houses),
+  // grouped round a small square at the end of the spur. A miller's hut
+  // stands on the pond's south-east shore, an orchard east of the town.
+  const outHouse = (x0, z0, w, d) => {
+    const wx0 = x0 * S, wz0 = ZX(z0), wx1 = (x0 + w) * S, wz1 = ZX(z0 + d);
+    const top = st.terrainExact((wx0 + wx1) / 2, (wz0 + wz1) / 2) + randRange(3.4, 5.4);
+    st.setRect(wx0, wz0, wx1, wz1, top, F_HOUSE);
+    st.structs.push({ type: 'house', x0: wx0, z0: wz0, x1: wx1, z1: wz1, h: top, roof: rand() });
+  };
+  outHouse(-2, -128, 10, 9); outHouse(12, -129, 9, 10);
+  outHouse(24, -146, 10, 9); outHouse(25, -132, 9, 9);
+  outHouse(0, -158, 11, 9); outHouse(16, -157, 9, 10);
+  outHouse(-16, -152, 9, 9); outHouse(-14, -124, 10, 9);
+  outHouse(34, -150, 10, 10); outHouse(-40, -162, 9, 9);
+  outHouse(-35, -118, 9, 9); outHouse(-2, -178, 10, 9);
+  outHouse(-138, 40, 9, 8); // the miller's hut at the pond shore
+  // orchard rows east of the town (solid trees, like the forest's)
+  st.trees = [];
+  for (const tx of [52, 60, 68]) for (const tz of [-156, -148, -140, -132]) {
+    const x = tx * S + randRange(-0.8, 0.8), z = ZX(tz) + randRange(-0.8, 0.8);
+    st.trees.push({ x, z, s: randRange(0.75, 1.1) });
+    st.setRect(x - 1, z - 1, x + 1, z + 1, st.terrainExact(x, z) + 3.2, F_HOUSE);
+  }
+  // fields: a patchwork on the gentle low ground south and south-east.
+  // Purely visual (ground paint + hedge lines) — no nav or speed effect.
+  // Nothing grows on the cleared apron under the walls, on the road, or
+  // through the town; plots keep to ground that is low and near-level.
+  const FIELD_COLORS = [0x77572f, 0x77572f, 0x5d7d33, 0x6d8a3c, 0xa3945f, 0xb3a06b]; // tilled, crop, fallow, stubble
+  const townBox = { x0: -48, z0: -190, x1: 80, z1: -112 }; // town + orchard reservation
+  for (let gz = -208; gz < -20; gz += 27) {
+    for (let gx = -150; gx < 138; gx += 33) {
+      if (rand() < 0.22) continue;
+      const w = randRange(23, 32), d = randRange(17, 24);
+      const px = gx + randRange(0, 4), pz = gz + randRange(0, 3);
+      if (px < townBox.x1 && px + w > townBox.x0 && pz < townBox.z1 && pz + d > townBox.z0) continue;
+      const cx = (px + w / 2) * S, cz = ZX(pz + d / 2);
+      if (st.ringDist(R1, cx, cz) < 36 * S) continue; // the glacis stays clear
+      let clear = segListDist(st.roadSegs, cx, cz) > (Math.min(w, d) / 2 + 9) * S;
+      for (const [qx, qz] of [[px, pz], [px + w, pz], [px, pz + d], [px + w, pz + d]]) {
+        if (segListDist(st.roadSegs, qx * S, ZX(qz)) < 4.5 * S) clear = false;
+      }
+      if (!clear) continue;
+      const hc = st.terrainExact(cx, cz);
+      if (hc > 2.4) continue;
+      if (Math.abs(st.terrainExact(cx + 8 * S, cz) - hc) > 1.7 || Math.abs(st.terrainExact(cx, cz + 8 * S) - hc) > 1.7) continue;
+      const rot = randRange(-0.05, 0.05), color = FIELD_COLORS[Math.floor(rand() * FIELD_COLORS.length)];
+      st.groundPaint.patches.push({ cx, cz, w: w * S, d: d * S, rot, color });
+      // hedge lines along the south edge (and sometimes the west)
+      const cs = Math.cos(rot), sn = Math.sin(rot), hw = w * S / 2, hd = d * S / 2;
+      const corner = (lx, lz) => [cx + lx * cs + lz * sn, cz - lx * sn + lz * cs]; // matches rotateY(rot) in the renderer
+      if (rand() < 0.55) st.groundPaint.ribbons.push({ pts: [corner(-hw, -hd), corner(hw, -hd)], w: 1.3, color: 0x44582c });
+      if (rand() < 0.3) st.groundPaint.ribbons.push({ pts: [corner(-hw, -hd), corner(-hw, hd)], w: 1.3, color: 0x44582c });
+    }
+  }
+
+  // raster: stairs first, then the wall bands and gates along the traces.
+  // Only the fortress bbox can hold ramps or wall bands; the rest of the
+  // (now much larger) raster stays terrain, so bound the loop to it.
+  const bx0 = Math.max(0, Math.floor((-R1.L - 16 - st.rx0) / st.res)), bx1 = Math.min(st.rw - 1, Math.ceil((R1.L + 16 - st.rx0) / st.res) - 1);
+  const bz0 = Math.max(0, Math.floor((R1.zS - 18 - st.rz0) / st.res)), bz1 = Math.min(st.rh - 1, Math.ceil((R1.zN + 12 - st.rz0) / st.res) - 1);
+  for (let iz = bz0; iz <= bz1; iz++) {
+    for (let ix = bx0; ix <= bx1; ix++) {
       const x = st.rx0 + (ix + 0.5) * st.res, z = st.rz0 + (iz + 0.5) * st.res;
       const i = iz * st.rw + ix;
       for (const rs of rampSpecs) {
