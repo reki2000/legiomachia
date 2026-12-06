@@ -6,7 +6,7 @@ import { Nav } from '../src/sim/nav.js';
 import { Engineering } from '../src/sim/engineering.js';
 import { Command } from '../src/sim/command.js';
 import { setStage } from '../src/terrain.js';
-import { buildScenario } from '../src/scenario.js';
+import { buildScenario } from '../src/scenario/scenario.js';
 const stageKind = process.argv[2] || 'field';
 const stage = buildStage(stageKind, 1); setStage(stage);
 const w = new World(stage, new Nav(stage)); w.proj = new Projectiles(); w.engineering = new Engineering(w); w.command = new Command(w);

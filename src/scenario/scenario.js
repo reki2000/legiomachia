@@ -1,11 +1,11 @@
 import { Builder } from './scenario-builder.js';
 // Army deployments for each stage.
-import { L } from './i18n.js';
-import { Landing } from './sim/landing.js';
-import { FireSystem } from './sim/fire.js';
-import { setupDynamics } from './sim/dynamics.js';
-import { randRange, setSeed } from './util.js';
-import { K_INF, K_CAV, K_ENG, K_DOG, K_ELE, K_CHR, TYPES, commanderLook, TEAM_FLAG } from './sim/defs.js';
+import { L } from '../i18n.js';
+import { Landing } from '../sim/landing.js';
+import { FireSystem } from '../sim/fire.js';
+import { setupDynamics } from '../sim/dynamics.js';
+import { randRange, setSeed } from '../util.js';
+import { K_INF, K_CAV, K_ENG, K_DOG, K_ELE, K_CHR, TYPES, commanderLook, TEAM_FLAG } from '../sim/defs.js';
 
 export const SIZES = { S: 0.4, M: 1, L: 2.2, XL: 5, XXL: 10 };
 

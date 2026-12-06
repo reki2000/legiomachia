@@ -11,17 +11,17 @@ import { buildStage, STAGE_NAMES, F_BRIDGE, F_WALL, F_TOWER, F_GATE } from './si
 import { Nav } from './sim/nav.js';
 import { Engineering } from './sim/engineering.js';
 import { Command } from './sim/command.js';
-import { buildScenario, SIZES } from './scenario.js';
-import { CameraRig } from './camera.js';
+import { buildScenario, SIZES } from './scenario/scenario.js';
+import { CameraRig } from './camera/camera.js';
 import { K_INF, K_ENG, TYPES, WEAPONS, TRAIT_NAMES } from './sim/defs.js';
 import { ERA_LIST, eraById, applyEraTables, composeEra } from './eras/index.js';
 import { RESKIN_ARCH } from './render/arch.js';
-import { Sound } from './sound.js';
+import { Sound } from './audio/sound.js';
 import { Weather, WEATHER } from './weather.js';
 import { Objective, MODES } from './sim/objective.js';
-import { Minimap } from './minimap.js';
+import { Minimap } from './ui/minimap.js';
 import { L, LANG, setLangPref } from './i18n.js';
-import { translateDom } from './i18n-dom.js';
+import { translateDom } from './ui/i18n-dom.js';
 translateDom();
 
 const $ = id => document.getElementById(id);

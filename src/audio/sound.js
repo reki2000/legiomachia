@@ -2,7 +2,7 @@
 // hoof rumble and arrow volleys, attenuated by distance to the camera.
 import { Music } from './music.js';
 import { trackFor } from './tracks.js';
-import { cosmeticRand } from './util.js'; // audio dressing only, never simulation
+import { cosmeticRand } from '../util.js'; // audio dressing only, never simulation
 
 export class Sound {
   constructor() {

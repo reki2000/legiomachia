@@ -1,10 +1,10 @@
 // Shared army assembly used by the default deployment and era overrides.
-import { L } from './i18n.js';
-import { Agent, Regiment } from './sim/world.js';
-import { Army, Wing } from './sim/command.js';
-import { randRange } from './util.js';
-import { W_BANNER, SH_NONE } from './anim/human.js';
-import { K_INF, K_CAV, K_ENG, K_DOG, K_ELE, K_CHR, TYPES, commanderLook, TEAM_FLAG } from './sim/defs.js';
+import { L } from '../i18n.js';
+import { Agent, Regiment } from '../sim/world.js';
+import { Army, Wing } from '../sim/command.js';
+import { randRange } from '../util.js';
+import { W_BANNER, SH_NONE } from '../anim/human.js';
+import { K_INF, K_CAV, K_ENG, K_DOG, K_ELE, K_CHR, TYPES, commanderLook, TEAM_FLAG } from '../sim/defs.js';
 
 const SPACING = {
   sword: [1.35, 1.55], axe: [1.45, 1.65], mace: [1.45, 1.65], spear: [1.3, 1.5], pike: [1.3, 1.45],

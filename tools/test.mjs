@@ -37,13 +37,13 @@ import { Nav } from '../src/sim/nav.js';
 import { Engineering } from '../src/sim/engineering.js';
 import { Command } from '../src/sim/command.js';
 import { Objective } from '../src/sim/objective.js';
-import { TRACKS } from '../src/tracks.js';
+import { TRACKS } from '../src/audio/tracks.js';
 // every BGM track needs a tempo: a missing bpm makes stepDur NaN and the
 // first AudioParam write throws inside startBattle (Carthage pack, 2026-12)
 const badTracks = Object.entries(TRACKS).filter(([, t]) => !(t.bpm > 0)).map(([k]) => k);
 if (badTracks.length) { console.log('FAIL: BGM tracks without bpm:', badTracks.join(', ')); process.exit(1); }
 import { setStage } from '../src/terrain.js';
-import { buildScenario, SIZES } from '../src/scenario.js';
+import { buildScenario, SIZES } from '../src/scenario/scenario.js';
 
 const CONFIG = { stage: 'field', size: 'S', seed: 7, mode: 'annihilate', secs: 90 };
 const TOLERANCE = 3;

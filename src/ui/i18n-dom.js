@@ -1,7 +1,7 @@
 // English for the static HUD text in index.html. translateDom() runs once at
 // startup (before main.js reads any panel's text); dynamic strings use L() at
 // their call sites instead. Keys are the trimmed Japanese text nodes / titles.
-import { EN } from './i18n.js';
+import { EN } from '../i18n.js';
 
 const MAP = {
   '古代会戦シミュレーター': 'Legiomachia',
