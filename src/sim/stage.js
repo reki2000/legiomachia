@@ -44,6 +44,7 @@ export const STAGE_NAMES = {
   marsh: L('沼地の戦い', 'Marsh'), village: L('村落戦', 'Village'), ambush: L('峠の伏撃', 'Mountain Ambush'), frozen: L('凍河の戦い', 'Frozen River'),
   flood: L('決壊洪水', 'Dam Burst'), firestorm: L('燃える都', 'Burning City'), landslide: L('崩れる峠', 'Landslide Pass'), naval: L('海戦接舷', 'Galley Boarding'),
   burnforest: L('火攻めの森', 'Forest Fire'),
+  coastal: L('海岸平野', 'Coastal Plain'),
 };
 // the families share behaviour (AI, engineering tasks, navigation); the id picks the variant
 export const STAGE_FAMILY = {
@@ -53,6 +54,7 @@ export const STAGE_FAMILY = {
   marsh: 'river', village: 'field', ambush: 'field', frozen: 'river',
   flood: 'river', firestorm: 'siege', landslide: 'field', naval: 'harbor',
   burnforest: 'field',
+  coastal: 'field',
 };
 
 export class Stage {
@@ -74,6 +76,7 @@ export class Stage {
     this.structs = []; this.gates = []; this.bridges = []; this.ladders = []; this.pontoons = []; this.stakes = [];
     this.stakeGrid = new Map();
     this.river = null; this.city = null; this.harbor = null;
+    this.coastal = null;        // coastal: open sandy shore, dunes & lagoon {shore, lagoon}
     this.rings = null;          // siege: concentric fortress rings, outer first [{poly, L, zS, zN, T, H, terr, top, gate, sally}]
     this.pond = null;           // siege: the western valley pond {x, z, rx, rz}
     this.corridors = null;      // siege: gate-to-gate assault corridors (gentler banks)
@@ -194,6 +197,7 @@ export class Stage {
   }
   terrainExact(x, z) {
     if (this.harbor) return this.harborHeight(x, z);
+    if (this.coastal) return this.coastalHeight(x, z);
     if (this.rings) return this.siegeHeight(x, z);
     let h = this.base(x, z);
     const R = this.river;
@@ -227,6 +231,32 @@ export class Stage {
         h -= 0.85 * Math.exp(-dz * dz) * lat;
       }
     }
+    return h;
+  }
+
+  // ---------------------------------------------------------------- coastal plain
+  // Long curved sandy shore to the south, low broken sand dunes behind the beach,
+  // a shallow tidal lagoon on the east flank, and an open grassy coastal plain inland.
+  coastalShoreZ(x) { return this.coastal.shore + 10 * Math.sin(x * 0.008 + 0.5) + 4 * Math.sin(x * 0.023 + 1.7); }
+  coastalHeight(x, z) {
+    const C = this.coastal, WL = this.WL;
+    const small = 0.45 * Math.sin(x * 0.017 + 0.3) * Math.cos(z * 0.015) + 0.2 * Math.sin(x * 0.043 + z * 0.037);
+    const hills = smoothstep(160 * this.S, 330 * this.S, z + 0.25 * Math.abs(x));
+    const big = 8 * Math.sin(x * 0.009 + 1.1) * Math.cos(z * 0.011 - 0.3) + 5 * Math.sin(x * 0.02 - z * 0.016) + 8;
+    const plain = 1.6 + small + hills * big;
+    const s = z - this.coastalShoreZ(x);
+    let h = s >= 0 ? WL + 0.12 + (plain - WL - 0.12) * smoothstep(0, 38, s) : Math.max(-5.8, WL + 0.12 + s * 0.085);
+    // broken coastal sand dunes behind the beach
+    if (s > 14 && s < 78) {
+      const band = Math.sin(clamp((s - 14) / 64, 0, 1) * Math.PI);
+      const ridge = 0.5 + 0.5 * Math.sin(x * 0.042 + 0.9) * Math.cos(x * 0.018 - 0.4);
+      const gap = smoothstep(14, 34, Math.abs(x + 25 * this.S)); // central breach through dunes
+      h += 3.1 * band * band * ridge * (0.25 + 0.75 * gap);
+    }
+    // shallow coastal lagoon on the eastern flank
+    const lg = C.lagoon;
+    const q = ((x - lg.x) / lg.rx) ** 2 + ((z - lg.z) / lg.rz) ** 2;
+    if (q < 1.8) h += (-1.55 - h) * smoothstep(1.5, 0.55, q);
     return h;
   }
 
@@ -465,6 +495,7 @@ export function buildStage(id, scale) {
   if (id === 'marsh') buildMarsh(st);
   if (id === 'frozen') buildIce(st);
   if (id === 'village') buildVillage(st);
+  if (id === 'coastal') buildCoastal(st);
   if (id === 'naval') {
     const H = st.harbor;
     st.galleys = [
@@ -502,6 +533,23 @@ function buildIce(st) {
       const i = iz * st.rw + ix;
       st.floor[i] = st.WL - 0.08; st.flags[i] = F_ICE;
     }
+  }
+}
+
+// Coastal plain: long sandy shore with beached ships, low dunes, and a shallow east lagoon.
+// Landing force starts ashore by the ships; defender holds the open plain inland.
+function buildCoastal(st) {
+  const S = st.S;
+  st.coastal = {
+    shore: Math.round(-135 * S),
+    lagoon: { x: Math.round(122 * S), z: Math.round(-18 * S), rx: Math.round(62 * S), rz: Math.round(34 * S) },
+  };
+  st.WL = -0.45; st.hasWater = true; st.needsNav = true;
+  // beached ships & boats lined up along the sandy shore
+  for (let x = -155 * S; x <= 145 * S; x += 36 * S) {
+    const bx = x + randRange(-5, 5);
+    const bz = st.coastalShoreZ(bx) - randRange(4, 10);
+    st.decor.push({ type: rand() < 0.72 ? 'ship' : 'boat', x: bx, z: bz, heading: randRange(-0.22, 0.22) });
   }
 }
 

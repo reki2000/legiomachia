@@ -116,6 +116,7 @@ export function buildScenario(world, stageKind, sizeKey = 'M', seed = 7) {
   else if (st.kind === 'harbor') { harbor(b, st); if (st.id === 'naval') navalMarines(b, st); }
   else if (st.kind === 'siege') siege(b, st);
   else if (st.id === 'ambush') ambush(b, st);
+  else if (st.id === 'coastal') coastal(b, st);
   else if (st.id === 'canyon' || st.id === 'landslide') field(b, { kx: 0.45, kz: 1.5, cm: 0.55, narrow: true });
   else if (st.id === 'hills') field(b, { hills: true });
   else field(b, {});
@@ -125,6 +126,53 @@ export function buildScenario(world, stageKind, sizeKey = 'M', seed = 7) {
   if (st.id === 'burnforest' || st.id === 'firestorm') world.fire = new FireSystem(world);
   setupDynamics(world);
   return world;
+}
+
+// ------------------------------------------------------------------ coastal plain
+// Landing force formed up ashore beside its beached ships; defender holds the open plain
+// behind the dunes with the eastern lagoon anchoring one flank.
+function coastal(b, st) {
+  const S = st.S, sh = st.coastal.shore;
+  const X = v => v * S;
+  const z0 = sh + 26 * S; // just inland of the beached ships
+  // Red: landing force arrayed along the beach and dune breach
+  b.reg(0, 'jav', 14, 3, X(-32), z0 + 18, L('軽装投槍兵 I', 'Velites I'), { wing: L('中央', 'Centre'), q: 0.45 });
+  b.reg(0, 'jav', 14, 3, X(18), z0 + 18, L('軽装投槍兵 II', 'Velites II'), { wing: L('中央', 'Centre'), q: 0.45 });
+  b.reg(0, 'sword', 16, 7, X(-60), z0 + 8, L('第1大隊', '1st Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'sword', 16, 7, X(-18), z0 + 8, L('第2大隊', '2nd Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'sword', 16, 7, X(24), z0 + 8, L('第3大隊', '3rd Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'spear', 16, 6, X(-104), z0 + 4, L('第4大隊', '4th Cohort'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.reg(0, 'spear', 16, 5, X(-40), z0 - 6, L('古参兵', 'Veterans'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.9 });
+  b.reg(0, 'archer', 20, 4, X(-24), z0 - 2, L('クレタ弓兵', 'Cretan Archers'), { wing: L('中央', 'Centre'), q: 0.6 });
+  b.reg(0, 'sling', 16, 3, X(16), z0 - 2, L('バレアレス投石兵', 'Balearic Slingers'), { wing: L('中央', 'Centre'), q: 0.6 });
+  b.reg(0, 'cav', 8, 3, X(-138), z0 + 4, L('騎兵 右翼', 'Cavalry Right Wing'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.reg(0, 'cav', 8, 3, X(68), z0 + 6, L('騎兵 左翼', 'Cavalry Left Wing'), { wing: L('左翼', 'Left wing'), q: 0.6 });
+  b.reg(0, 'dog', 8, 2, X(-116), z0 - 4, L('モロシアン犬', 'Molossian Hounds'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.officer(0, L('右翼', 'Right wing'), X(-100), z0 - 10, L('右翼将', 'Right wing commander'));
+  b.officer(0, L('中央', 'Centre'), X(-10), z0 - 12, L('中央将', 'Centre commander'));
+  b.officer(0, L('左翼', 'Left wing'), X(60), z0 - 10, L('左翼将', 'Left wing commander'));
+  b.officer(0, L('予備', 'Reserve'), X(-40), z0 - 16, L('予備将', 'Reserve commander'));
+  b.general(0, X(-10), z0 - 18, 6);
+
+  // Blue: defending army arrayed on the open coastal plain north of the dunes & lagoon
+  b.armies[1].posture = 'defend';
+  const z1 = 36 * S;
+  b.reg(1, 'ele', Math.max(3, Math.round(5 * b.sq)), 1, X(-20), z1 - 12, L('戦象隊', 'War Elephants'), { wing: L('中央', 'Centre'), fixed: true });
+  b.reg(1, 'pike', 18, 8, X(-50), z1 + 8, L('ファランクス I', 'Phalanx I'), { wing: L('中央', 'Centre'), q: 0.55 });
+  b.reg(1, 'pike', 18, 8, X(8), z1 + 8, L('ファランクス II', 'Phalanx II'), { wing: L('中央', 'Centre'), q: 0.55 });
+  b.reg(1, 'spear', 16, 7, X(-102), z1 + 6, L('重装槍兵', 'Heavy Spearmen'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.reg(1, 'axe', 14, 7, X(56), z1 + 14, L('蛮族斧兵', 'Barbarian Axemen'), { wing: L('左翼', 'Left wing'), q: 0.45 });
+  b.reg(1, 'archer', 20, 4, X(-34), z1 + 24, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre') });
+  b.reg(1, 'xbow', 16, 4, X(20), z1 + 24, L('弩兵隊', 'Crossbowmen'), { wing: L('中央', 'Centre') });
+  b.reg(1, 'chr', Math.max(4, Math.round(8 * b.sq)), 2, X(-138), z1, L('鎌戦車隊', 'Scythed Chariots'), { wing: L('右翼', 'Right wing'), fixed: true });
+  b.reg(1, 'hcav', 8, 3, X(-150), z1 + 18, L('弓騎兵', 'Horse Archers'), { wing: L('右翼', 'Right wing') });
+  b.reg(1, 'cata', 8, 3, X(92), z1 + 28, L('重装騎兵', 'Cataphracts'), { wing: L('左翼', 'Left wing'), q: 0.75 });
+  b.reg(1, 'sword', 14, 6, X(-18), z1 + 42, L('徴募兵', 'Levies'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.25 });
+  b.officer(1, L('右翼', 'Right wing'), X(-110), z1 + 26, L('右翼将', 'Right wing commander'));
+  b.officer(1, L('中央', 'Centre'), X(-18), z1 + 32, L('中央将', 'Centre commander'));
+  b.officer(1, L('左翼', 'Left wing'), X(72), z1 + 34, L('左翼将', 'Left wing commander'));
+  b.officer(1, L('予備', 'Reserve'), X(-18), z1 + 52, L('予備将', 'Reserve commander'));
+  b.general(1, X(-18), z1 + 58, 6);
 }
 
 // ------------------------------------------------------------------ ambush in the pass
