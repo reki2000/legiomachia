@@ -38,6 +38,9 @@ export class CameraRig {
     this.follow = null;
     this.shot = null; this.shotT = 0;
     this.events = [];
+    this.recentRouts = [];
+    this.firstClashT = null;
+    this.lastRoutWideT = -99;
     this._boundWorld = null;
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();
@@ -114,6 +117,9 @@ export class CameraRig {
     if (!world || this._boundWorld === world) return;
     this._boundWorld = world;
     this.events = [];
+    this.recentRouts = [];
+    this.firstClashT = null;
+    this.lastRoutWideT = -99;
     world.on((type, data) => this.onEvent(type, data, world));
   }
   onEvent(type, data, world) {
@@ -130,7 +136,35 @@ export class CameraRig {
       subject = data; reg = data.reg || null;
       x = data.x ?? data.cx ?? 0; z = data.z ?? data.cz ?? 0;
     }
+    if (type === 'rout') {
+      this.recentRouts.push({ x, z, t: world.time });
+      this.recentRouts = this.recentRouts.filter(r => world.time - r.t <= 16);
+      // Several neighbouring routs -> widen out to show the collapsing flank
+      if (this.recentRouts.length >= 2 && world.time - this.lastRoutWideT > 14) {
+        const near = this.recentRouts.filter(r => Math.hypot(r.x - x, r.z - z) < 130);
+        if (near.length >= 2) {
+          let sx = 0, sz = 0;
+          for (const r of near) { sx += r.x; sz += r.z; }
+          this.lastRoutWideT = world.time;
+          this.pushEvent('rout_cascade', {
+            x: sx / near.length, z: sz / near.length, reg, weight: 8.2, ttl: 9, interrupt: true,
+          }, world.time);
+        }
+      }
+    }
     this.pushEvent(type, { x, z, subject, reg, gate, weight: spec.weight, ttl: spec.ttl, interrupt: spec.interrupt }, world.time);
+  }
+  // Centroids of surviving regiments per team (for story-arc vistas and framing).
+  armyCentres(world) {
+    const out = [{ x: 0, z: 0, n: 0 }, { x: 0, z: 0, n: 0 }];
+    for (const r of world.regs) {
+      if (!r || r.alive <= 0) continue;
+      const c = out[r.team];
+      if (!c) continue;
+      c.x += r.cx * r.alive; c.z += r.cz * r.alive; c.n += r.alive;
+    }
+    for (const c of out) if (c.n > 0) { c.x /= c.n; c.z /= c.n; }
+    return out;
   }
   pushEvent(type, ev, now) {
     // Merge nearby duplicates of the same event type within 28 m
@@ -390,6 +424,37 @@ export class CameraRig {
     }
     // cinematic director
     this.shotT -= dt;
+    // Story arc: battle end -> winner vista; deploy -> vista over both formations
+    if (world.ended) {
+      if (!this.shot || this.shot.type !== 'winnerVista') {
+        const cnt = world.counts();
+        const winTeam = cnt[0] >= cnt[1] ? 0 : 1;
+        const ac = this.armyCentres(world);
+        const w = ac[winTeam].n > 0 ? ac[winTeam] : { x: 0, z: 0 };
+        this.shot = { anchor: true, type: 'winnerVista', winTeam, fx: w.x, fz: w.z, span: 65, importance: 12, t: 0, ang: camRand() * 6.28 };
+        this.shotT = 999;
+        this.cut = true;
+      }
+    } else if (world.phase === 'deploy') {
+      if (!this.shot || this.shot.type !== 'deployVista') {
+        const f = this.frameAll(world) || { x: 0, z: 0, dist: 140 };
+        this.shot = { anchor: true, type: 'deployVista', fx: f.x, fz: f.z, span: clamp(f.dist * 0.75, 70, 180), importance: 1, t: 0, ang: Math.PI * 0.65 };
+        this.shotT = 999;
+        this.cut = true;
+      }
+    } else {
+      if (this.shot && this.shot.type === 'deployVista') { this.shot = null; this.shotT = 0; }
+      // Detect first sustained engagement to move closer onto the frontline clash
+      if (this.firstClashT === null) {
+        let engRegs = 0;
+        for (const r of world.regs) if (r.alive > 0 && r.engaged) engRegs++;
+        if (engRegs >= 2) {
+          this.firstClashT = world.time;
+          if (this.shot && (this.shot.type === 'wide' || this.shot.type === 'vista')) this.shotT = Math.min(this.shotT, 0.5);
+        }
+      }
+    }
+    const inOpeningClash = this.firstClashT !== null && world.time - this.firstClashT < 18;
     // Periodically check commanders in danger and enqueue into the event priority queue
     this.dangerT = (this.dangerT || 0) - dt;
     if (this.dangerT <= 0) {
@@ -425,6 +490,14 @@ export class CameraRig {
           };
           this.shotT = 6.0;
           this.cut = true;
+        } else if (ev.type === 'rout_cascade') {
+          // Several neighbouring routs: widen out to frame the collapsing flank
+          this.shot = {
+            anchor: true, evType: 'rout_cascade', importance: ev.score,
+            type: 'wide', fx: ev.x, fz: ev.z, span: 95, side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28,
+          };
+          this.shotT = camRange(8, 11);
+          this.cut = true;
         } else {
           const a = this.resolveEventAgent(ev, world);
           if (a) {
@@ -455,11 +528,13 @@ export class CameraRig {
     if (!this.shot || (!this.shot.anchor && (!this.shot.a || this.shot.a.state === 4))) {
       const a = this.pickInteresting(world);
       if (!a) return;
-      const types = a.kind === K_INF ? ['chase', 'side', 'front', 'crane', 'high', 'side'] : ['chase', 'side', 'front', 'crane', 'low', 'high'];
-      this.shot = { a, importance: 2.5, type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28 };
+      const types = inOpeningClash
+        ? (a.kind === K_INF ? ['chase', 'side', 'front', 'low'] : ['chase', 'side', 'front', 'low'])
+        : (a.kind === K_INF ? ['chase', 'side', 'front', 'crane', 'high', 'side'] : ['chase', 'side', 'front', 'crane', 'low', 'high']);
+      this.shot = { a, importance: inOpeningClash ? 3.5 : 2.5, type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28 };
       this.shotT = camRange(5, 8);
-      // now and then pull right back to show the whole engagement
-      if (camRand() < 0.2) {
+      // now and then pull right back to show the whole engagement (suppressed during opening clash)
+      if (!inOpeningClash && camRand() < 0.2) {
         const r = a.reg;
         let er = null, ed = 1e9;
         if (r) for (const o of world.regs) {
@@ -502,18 +577,38 @@ export class CameraRig {
       this.apply(dt, 3.5);
       return;
     }
+    if (s.type === 'deployVista' || s.type === 'winnerVista') {
+      if (s.type === 'winnerVista') {
+        const ac = this.armyCentres(world);
+        const w = ac[s.winTeam];
+        if (w && w.n > 0) {
+          const e = 1 - Math.exp(-dt * 0.5);
+          s.fx += (w.x - s.fx) * e; s.fz += (w.z - s.fz) * e;
+        }
+      }
+      const R = s.type === 'deployVista' ? s.span * 0.95 : 58 + s.t * 1.2;
+      const ang = s.ang + s.t * (s.type === 'deployVista' ? 0.045 : 0.06);
+      const px = s.fx + Math.cos(ang) * R, pz = s.fz + Math.sin(ang) * R;
+      const baseY = Math.max(groundHeight(px, pz), groundHeight(s.fx, s.fz));
+      this.pos.set(px, baseY + (s.type === 'deployVista' ? 38 + s.span * 0.16 : 26 + s.t * 0.4), pz);
+      this.look.set(s.fx, groundHeight(s.fx, s.fz) + 2, s.fz);
+      if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
+      this.apply(dt, 2.5);
+      return;
+    }
     if (s.r && s.er && s.r.alive && s.er.alive) {
       // the two lines keep moving: let the framing follow them
       const k = 1 - Math.exp(-dt * 0.8);
       s.rx += (s.r.cx - s.rx) * k; s.rz += (s.r.cz - s.rz) * k; s.ex += (s.er.cx - s.ex) * k; s.ez += (s.er.cz - s.ez) * k;
       s.fx = (s.rx + s.ex) / 2; s.fz = (s.rz + s.ez) / 2;
     }
-    const ax = a.rag ? a.rag.x[0] : a.x, az = a.rag ? a.rag.x[2] : a.z;
+    const ax = a ? (a.rag ? a.rag.x[0] : a.x) : (s.fx || 0);
+    const az = a ? (a.rag ? a.rag.x[2] : a.z) : (s.fz || 0);
     const gy = groundHeight(ax, az);
-    const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
+    const fx = a ? Math.sin(a.heading) : 0, fz = a ? Math.cos(a.heading) : 1;
     const rx = -fz, rz = fx;
-    const h = a.kind === K_INF ? 1.6 : a.kind === K_ELE ? 4.5 : 2.4;
-    const sc = a.kind === K_INF ? 1 : a.kind === K_ELE ? 2.2 : 1.5;
+    const h = !a || a.kind === K_INF ? 1.6 : a.kind === K_ELE ? 4.5 : 2.4;
+    const sc = !a || a.kind === K_INF ? 1 : a.kind === K_ELE ? 2.2 : 1.5;
     switch (s.type) {
       case 'chase':
         // over the shoulder, high enough to see over the ranks
