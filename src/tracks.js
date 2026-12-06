@@ -193,7 +193,7 @@ const euSections = (lead, harm) => [
 ];
 
 export const TRACKS = {
-  carthage: { ...SHARED, drumScale: 0.9, echoWet: 0.6, frameDrum: true, phrases: { ...PHRASE }, sections: restSections('m1') },
+  carthage: { ...SHARED, bpm: 92, leadInstrument: 'pluck', drumScale: 0.9, echoWet: 0.6, frameDrum: true, phrases: { ...PHRASE }, sections: restSections('m1') },
   greece: { ...SHARED, bpm: 86, leadInstrument: 'pluck', drumScale: 0.7, echoWet: 0.65, phrases: { ...PHRASE }, sections: restSections('m1') },
   korea: { ...SHARED, bpm: 86, leadInstrument: 'flute', drumScale: 0.8, echoWet: 0.6, frameDrum: true, phrases: { ...PHRASE, ...PHRASE_CN }, sections: cnSections('cn1') },
   ottoman: { ...SHARED, bpm: 90, leadInstrument: 'chant', drumScale: 0.9, echoWet: 0.7, frameDrum: true, phrases: { ...PHRASE, ...PHRASE_CHANT }, sections: restSections('c1') },
