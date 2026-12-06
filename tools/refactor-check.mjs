@@ -203,3 +203,41 @@ if(existsSync(resolve(root,'src/ui/panels.js'))) {
     }
   } finally { rmSync(dir,{recursive:true,force:true}); }
 }
+
+// Replay each gesture against the original rig and compare after every input.
+{
+  const { CameraRig } = await import('../src/camera/camera.js');
+  const base = (await original('src/camera.js')).CameraRig;
+  function replay(Rig) {
+    const handlers = new Map();
+    const dom = { addEventListener(type, cb) { handlers.set(type, cb); } };
+    globalThis.window = dom;
+    try {
+      const rig = new Rig({ fov: 50 }, dom);
+      rig.mode = 'cine';
+      const states = [];
+      function send(type, props = {}) {
+        handlers.get(type)({ type, target: {}, preventDefault() {}, ...props });
+        states.push([rig.mode, rig.target.toArray(), rig.yaw, rig.pitch, rig.dist, [...rig.keys]]);
+      }
+      function touch(type, ...points) {
+        send(type, {changedTouches: points.map(([identifier, clientX, clientY]) => ({identifier, clientX, clientY}))});
+      }
+      send('keydown', {code: 'KeyW'});
+      send('blur');
+      send('mousedown', {button: 1});
+      send('mousemove', {movementX: 12, movementY: 4});
+      send('mouseup');
+      send('wheel', {deltaY: -20});
+      touch('touchstart', [1, 10, 20], [2, 40, 50]);
+      touch('touchmove', [1, 12, 25], [2, 50, 55]);
+      touch('touchmove', [2, 70, 45]);
+      touch('touchend', [2, 70, 45]);
+      touch('touchmove', [1, 18, 33]);
+      touch('touchend', [1, 18, 33]);
+      return states;
+    } finally { delete globalThis.window; }
+  }
+  assert.deepEqual(replay(CameraRig), replay(base));
+  console.log('PASS: camera input replay including pinch to pan');
+}

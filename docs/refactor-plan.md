@@ -40,3 +40,7 @@ One green commit and push per row. Each step runs the exact Japanese and English
 | D1 | [ ] | If quota permits, extract camera shot composition into `src/camera/shots.js`. | Defer if motion/PRNG ownership cannot be isolated mechanically. |
 | D2 | [ ] | If quota permits, extract mounted AI into `src/sim/ai/mounted.js`. | Mid-run oracles; defer if helper-sharing becomes broad. |
 | D3 | [ ] | If quota permits, extract siege defence into `src/sim/command/siege-defence.js`. | Triple-wall mid-run oracle; defer if layer-state coupling grows. |
+
+## Round 3
+
+- [x] C1. Extract camera input registration and compare keyboard, mouse and multi-touch state after each event.
