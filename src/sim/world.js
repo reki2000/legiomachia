@@ -15,13 +15,13 @@ import { PROJ } from './projectiles.js';
 import { computeMount, computeCrew } from './mounts.js';
 import { Agent, Regiment, isActive, S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE } from './agent.js';
 import * as AI from './ai.js';
+import { SpatialGrid } from './spatial-grid.js';
 import * as Combat from './combat.js';
 import { StageEvents } from './stageEvents.js';
 
 export { Agent, Regiment, isActive, S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE };
 
 const G = 9.8;
-const CELL = 2, HALF = 500, GN = (HALF * 2) / CELL;
 
 export class World {
   constructor(stage, nav) {
@@ -31,9 +31,9 @@ export class World {
     this.time = 0; this.stepN = 0;
     this.phase = 'deploy';
     this.ragList = [];
-    this.gridHead = new Int32Array(GN * GN);
-    this.gridNext = new Int32Array(8192);
-    this.qbuf = new Int32Array(16384);
+    this.grid = new SpatialGrid();
+    this.qbuf = this.grid.queryItems;
+    this.targetPhase = false;
     this.proj = null; this.fx = null;
     this.auto = [true, true];
     this.listeners = [];
@@ -46,6 +46,7 @@ export class World {
     this.engineering = null;  // siege works (engineering.js)
     this.pathBudget = 0;
     this.stakeTmp = [];
+    this.stakeCells = new Map(); this.stakeVersion = -1;
     this.debris = [];
     this.landing = null;      // men still at sea (harbour landing, landing.js)
     this.ended = false;
@@ -66,40 +67,19 @@ export class World {
     a.idx = this.agents.length;
     a.id = a.idx + 1;   // world-local: ai staggering/jitter keyed on a.id must replay per battle, not per process
     this.agents.push(a);
-    if (this.agents.length > this.gridNext.length) this.gridNext = new Int32Array(this.gridNext.length * 2);
+    this.grid.ensure(this.agents.length);
     a.y = groundHeight(a.x, a.z);
     a.prevX = a.x; a.prevZ = a.z;
+    const g = this.grid, i = a.idx;
+    g.x[i] = a.x; g.y[i] = a.y; g.z[i] = a.z; g.radius[i] = a.radius;
+    g.extent[i] = a.ext; g.team[i] = a.team; g.kind[i] = a.kind; g.state[i] = a.state;
     return a;
   }
   start() { if (this.phase === 'deploy') { this.phase = 'battle'; this.battleT0 = this.time; this.emit('start'); } }
 
   // ------------------------------------------------------------- grid
-  buildGrid() {
-    const head = this.gridHead, next = this.gridNext;
-    head.fill(-1);
-    const A = this.agents;
-    for (let i = 0; i < A.length; i++) {
-      const a = A[i];
-      if (a.state !== S_ALIVE && a.state !== S_GETUP) continue;
-      const cx = clamp(Math.floor((a.x + HALF) / CELL), 0, GN - 1);
-      const cz = clamp(Math.floor((a.z + HALF) / CELL), 0, GN - 1);
-      const c = cz * GN + cx;
-      next[i] = head[c]; head[c] = i;
-    }
-  }
-  query(x, z, R) {
-    const head = this.gridHead, next = this.gridNext, out = this.qbuf;
-    const x0 = clamp(Math.floor((x - R + HALF) / CELL), 0, GN - 1), x1 = clamp(Math.floor((x + R + HALF) / CELL), 0, GN - 1);
-    const z0 = clamp(Math.floor((z - R + HALF) / CELL), 0, GN - 1), z1 = clamp(Math.floor((z + R + HALF) / CELL), 0, GN - 1);
-    let n = 0;
-    for (let cz = z0; cz <= z1; cz++) {
-      for (let cx = x0; cx <= x1; cx++) {
-        let i = head[cz * GN + cx];
-        while (i >= 0 && n < out.length) { out[n++] = i; i = next[i]; }
-      }
-    }
-    return n;
-  }
+  buildGrid() { this.grid.build(this.agents); }
+  query(x, z, R) { return this.grid.query(x, z, R); }
 
   // ------------------------------------------------------------- orders
   // Orders from the player travel down the chain of command: a dead captain
@@ -189,6 +169,7 @@ export class World {
     for (const r of this.regs) if (r.order !== 'dead') AI.updateRegiment(this, r, dt);
     if (this.engineering) this.engineering.update(dt);
     if (this.landing) this.landing.update(dt);
+    this.targetPhase = true;
     const A = this.agents, sn = this.stepN;
     for (let i = 0; i < A.length; i++) {
       const a = A[i];
@@ -208,6 +189,7 @@ export class World {
         case K_ENG: if (this.engineering) this.engineering.thinkEngine(a, dt); break;
       }
     }
+    this.targetPhase = false;
     for (let i = 0; i < A.length; i++) {
       const a = A[i];
       if (a.state === S_ALIVE || a.state === S_GETUP) {
@@ -243,7 +225,7 @@ export class World {
   }
 
   // ------------------------------------------------------------- targeting helpers
-  isEnemy(a, t) { return t.team !== a.team && t.team >= 0 && isActive(t); }
+  isEnemy(a, t) { return t.team !== a.team && t.team >= 0 && (t.state === S_ALIVE || t.state === S_GETUP) && !t.riderless; }
   sameLevel(a, t) { return Math.abs(t.y - a.y) < 1.7; }
   distTo(a, t) {
     let tx = t.x, tz = t.z;
@@ -256,12 +238,14 @@ export class World {
   }
   // nearest enemy in melee range R; skips opponents already surrounded (cap)
   nearestEnemy(a, R, cap = 99) {
-    const n = this.query(a.x, a.z, R + 2.5);
+    const n = this.targetPhase ? this.grid.queryEnemies(a.x, a.z, R + 2.5, a.team) : this.query(a.x, a.z, R + 2.5);
     const A = this.agents, q = this.qbuf;
     let best = null, bs = 1e9;
     for (let k = 0; k < n; k++) {
       const t = A[q[k]];
       if (!this.isEnemy(a, t) || !this.sameLevel(a, t)) continue;
+      const dx = t.x - a.x, dz = t.z - a.z, bound = R + t.radius + t.ext + 1e-7;
+      if (dx * dx + dz * dz > bound * bound) continue;
       const d = this.distTo(a, t) - t.radius;
       if (d > R) continue;
       if (t.attackers >= cap && a.target !== t && d > 0.6) continue;
@@ -274,7 +258,9 @@ export class World {
     let best = null, bd = R;
     for (const t of reg.agents) {
       if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
-      const d = Math.hypot(t.x - a.x, t.z - a.z);
+      const dx = t.x - a.x, dz = t.z - a.z, limit = bd + 1e-7;
+      if (dx * dx + dz * dz > limit * limit) continue;
+      const d = Math.hypot(dx, dz);
       if (d < bd) { bd = d; best = t; }
     }
     return best;
@@ -288,7 +274,9 @@ export class World {
       if (Math.hypot(r.cx - a.x, r.cz - a.z) > R + 80) continue;
       for (const t of r.agents) {
         if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
-        const d = Math.hypot(t.x - a.x, t.z - a.z);
+        const dx = t.x - a.x, dz = t.z - a.z, limit = bd + 1e-7;
+        if (dx * dx + dz * dz > limit * limit) continue;
+        const d = Math.hypot(dx, dz);
         if (d < bd) { bd = d; best = t; }
       }
     }
@@ -364,7 +352,7 @@ export class World {
     if (l > maxA) { ax *= maxA / l; az *= maxA / l; }
     a.vx += ax; a.vz += az;
     if (this.stage.stakes.length && ((a.id + this.stepN) & 3) === 0) {
-      const S = this.stage.stakesNear(a.x, a.z, this.stakeTmp);
+      const S = this.stakesNear(a.x, a.z, this.stakeTmp);
       for (const s of S) if (Math.hypot(s.x - a.x, s.z - a.z) < 0.7) { a.vx *= 0.6; a.vz *= 0.6; break; }
     }
     a.x += a.vx * dt; a.z += a.vz * dt;
@@ -403,16 +391,17 @@ export class World {
   // keep bodies on walkable floors: blocked by walls, falling off edges, swimming
   constrain(a, voluntary, dt) {
     const st = this.stage;
-    let f = st.floorAt(a.x, a.z);
+    let f;
+    if (!voluntary && a.floorStep === this.stepN && a.floorVersion === st.version && a.floorX === a.x && a.floorZ === a.z) f = a.floorY;
+    else f = st.floorAt(a.x, a.z);
     const inf = a.kind === K_INF;
-    const lad = inf && ((st.flagAt(a.x, a.z) & F_LADDER) || (st.flagAt(a.prevX, a.prevZ) & F_LADDER));
+    const lad = inf && st.flags && ((st.flagAt(a.x, a.z) & F_LADDER) || (st.flagAt(a.prevX, a.prevZ) & F_LADDER));
     const lim = inf ? (lad ? 1.5 : 0.8) : a.kind === K_DOG ? 0.8 : 0.5;
-    const deep = h => st.hasWater && st.WL - h > 1.3;
-    const bad = h => h - a.y > lim || (voluntary && !a.swimming && deep(h));
-    if (bad(f)) {
+    const avoidWater = voluntary && !a.swimming && st.hasWater;
+    if (f - a.y > lim || avoidWater && st.WL - f > 1.3) {
       const fx = st.floorAt(a.x, a.prevZ), fz = st.floorAt(a.prevX, a.z);
-      if (!bad(fx)) { a.z = a.prevZ; a.vz *= 0.2; f = fx; }
-      else if (!bad(fz)) { a.x = a.prevX; a.vx *= 0.2; f = fz; }
+      if (!(fx - a.y > lim || avoidWater && st.WL - fx > 1.3)) { a.z = a.prevZ; a.vz *= 0.2; f = fx; }
+      else if (!(fz - a.y > lim || avoidWater && st.WL - fz > 1.3)) { a.x = a.prevX; a.vx *= 0.2; f = fz; }
       else { a.x = a.prevX; a.z = a.prevZ; a.vx *= 0.2; a.vz *= 0.2; f = st.floorAt(a.x, a.z); }
     }
     const drop = a.y - f;
@@ -425,7 +414,11 @@ export class World {
         else { this.fall(a, drop); return; }
       } else { this.fall(a, drop); return; }
     }
-    a.swimming = deep(f);
+    if (voluntary) {
+      a.floorStep = this.stepN; a.floorVersion = st.version;
+      a.floorX = a.x; a.floorZ = a.z; a.floorY = f;
+    }
+    a.swimming = st.hasWater && st.WL - f > 1.3;
     const ny = a.swimming ? st.WL - 1.3 : f;
     // a step up or down of the floor (wall edge, bridge end, ramp) would pop the body
     // by up to a metre in one frame: keep the old height as a visual offset that animInf eases out
@@ -452,8 +445,30 @@ export class World {
       this.emit('fall', a);
     } else this.killMount(a, a.vx, a.vz, 'fall');
   }
+  // Stakes are stationary. Cache the nine-cell candidate list, but test alive
+  // at use time; new engineering placements invalidate the cached neighbourhoods.
+  stakesNear(x, z, out) {
+    const st = this.stage;
+    if (st.stakes.length !== this.stakeVersion) {
+      this.stakeCells.clear(); this.stakeVersion = st.stakes.length;
+    }
+    const cx = Math.floor(x / 4), cz = Math.floor(z / 4);
+    const key = (cx + 1000) * 4096 + cz + 1000;
+    let candidates = this.stakeCells.get(key);
+    if (!candidates) {
+      candidates = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const bucket = st.stakeGrid.get(key + dx * 4096 + dz);
+        if (bucket) for (const stake of bucket) candidates.push(stake);
+      }
+      this.stakeCells.set(key, candidates);
+    }
+    out.length = 0;
+    for (const stake of candidates) if (stake.alive) out.push(stake);
+    return out;
+  }
   stakeHits(a) {
-    const S = this.stage.stakesNear(a.x, a.z, this.stakeTmp);
+    const S = this.stakesNear(a.x, a.z, this.stakeTmp);
     if (!S.length) return;
     const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
     for (const s of S) {
@@ -571,7 +586,8 @@ export class World {
 
   // ------------------------------------------------------------- collisions
   collide() {
-    const A = this.agents, q = this.qbuf;
+    const A = this.agents, q = this.qbuf, g = this.grid;
+    g.refreshPositions(A);
     for (let i = 0; i < A.length; i++) {
       const a = A[i];
       if (a.state !== S_ALIVE && a.state !== S_GETUP) continue;
@@ -585,7 +601,16 @@ export class World {
         const bBig = b.kind !== K_INF && b.kind !== K_DOG;
         if (!big && bBig) continue;
         if (big === bBig && j < i) continue;
+        // Conservative double-precision broad phase; the original solver and
+        // shared query-buffer visitation (including nested queries) stay intact.
+        if (Math.abs(a.y - g.y[j]) > 1.6000001) continue;
+        const dx = g.x[j] - a.x, dz = g.z[j] - a.z;
+        let bound = a.radius + g.radius[j] + a.ext + g.extent[j] + 1e-7;
+        if (a.team === b.team) bound += big && bBig ? 0.9 : big || bBig ? 0.35 : a.kind === K_INF && b.kind === K_INF ? 0.4 : 0.2;
+        if (dx * dx + dz * dz >= bound * bound) continue;
         this.resolvePair(a, b);
+        g.x[i] = a.x; g.y[i] = a.y; g.z[i] = a.z;
+        g.x[j] = b.x; g.y[j] = b.y; g.z[j] = b.z;
         if (a.state !== S_ALIVE && a.state !== S_GETUP) break;
       }
     }
