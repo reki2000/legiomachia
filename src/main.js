@@ -43,7 +43,7 @@ const eraBoth = eraById(params.get('era') || 'rome');
 const packA = params.get('era0') ? eraById(params.get('era0')) : eraBoth;
 const packB = params.get('era1') ? eraById(params.get('era1')) : eraBoth;
 $('sEra').value = eraBoth.id; $('sEra0').value = packA.id; $('sEra1').value = packB.id;
-$('stageTitle').textContent = '古代会戦シミュレーター ― ' + STAGE_NAMES[stageKind];
+$('stageTitle').innerHTML = '<span class="appName">古代会戦シミュレーター ― </span>' + STAGE_NAMES[stageKind];
 
 // ------------------------------------------------------------------ renderer
 const container = $('app');
@@ -230,6 +230,13 @@ function onWorldEvent(type, data) {
 // ------------------------------------------------------------------ UI
 $('bStart').onclick = () => startBattle();
 $('bPause').onclick = () => togglePause();
+// small screens: the control bar keeps start/pause and speed; everything else folds into a sheet
+// that 設定 opens above the bar (CSS hides .sec items unless #controls.open)
+$('bMore').onclick = () => {
+  const open = $('controls').classList.toggle('open');
+  $('bMore').setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+$('app').addEventListener('pointerdown', () => { $('controls').classList.remove('open'); $('bMore').setAttribute('aria-expanded', 'false'); });
 $('sSpeed').onchange = e => { timeScale = Number(e.target.value); slowmo = false; };
 $('sCam').onchange = e => setCam(e.target.value);
 // background music: on by default, starts with the first click / key press (browsers block audio before that)
@@ -309,7 +316,7 @@ $('help').dataset.full = $('help').innerHTML;
 const PANEL_DEFS = [['status', '状態'], ['controls', '操作'], ['tree', '編成'], ['selPanel', '選択'], ['soldier', '兵士'], ['minimapPanel', '地図'], ['perfHud', '性能']];
 let panelState = {};
 try { panelState = JSON.parse(localStorage.getItem('legioPanels') || '{}'); } catch (e) { panelState = {}; }
-if (!localStorage.getItem('legioPanels') && window.innerWidth <= 700) panelState.tree = 1;
+if (!localStorage.getItem('legioPanels') && (window.innerWidth <= 700 || window.innerHeight <= 500)) panelState.tree = 1;
 function applyPanels() {
   const L = $('launcher');
   L.innerHTML = '';
@@ -410,7 +417,7 @@ function showResults(res) {
   $('resTimeline').innerHTML = th + '</table>';
   $('results').hidden = false;
 }
-function togglePause() { paused = !paused; $('bPause').textContent = paused ? '再開 (Space)' : '一時停止 (Space)'; }
+function togglePause() { paused = !paused; $('bPause').innerHTML = (paused ? '再開' : '一時停止') + '<span class="kbd"> (Space)</span>'; }
 
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;

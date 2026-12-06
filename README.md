@@ -124,7 +124,7 @@ General → wing commanders → captains / standard bearers. Commanders support 
 | Minimap click / drag | Jump the free camera there |
 | Touch | 1-finger drag pans, pinch zooms/twists, tap selects |
 
-HUD panels (status, controls, army tree, selection, soldier card, minimap, perf HUD, help) each close with a × button and reopen from the slim launcher on the left edge; state persists in localStorage. Help starts minimized; on narrow/portrait screens the tree starts closed. Engineer task buttons auto-collapse while the camera is cinematic/overview. A perf overlay （性能表示） shows FPS, step/draw time and the adaptive quality level (Q0–Q3). The results panel shows outcome, per-army losses, 殊勲者， per-regiment survivors, a timeline (including buddy events), and rematch / share-URL buttons.
+HUD panels (status, controls, army tree, selection, soldier card, minimap, perf HUD, help) each close with a × button and reopen from the slim launcher on the left edge; state persists in localStorage. Help starts minimized; on phones (width ≤ 700 px or height ≤ 500 px) the tree starts closed, the control bar keeps only start/pause, speed and 設定 (which opens the setup and display options as a sheet), and the status, log, banner and minimap shrink. Engineer task buttons auto-collapse while the camera is cinematic/overview. A perf overlay （性能表示） shows FPS, step/draw time and the adaptive quality level (Q0–Q3). The results panel shows outcome, per-army losses, 殊勲者， per-regiment survivors, a timeline (including buddy events), and rematch / share-URL buttons.
 
 ## Background music
 

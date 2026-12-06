@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>古代会戦シミュレーター</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -21,7 +22,7 @@
       </div>
     </div>
     <div class="panel" id="controls">
-      <label>舞台
+      <label class="sec">舞台
         <select id="sStage">
           <option value="field">平原の会戦</option>
           <option value="hills">丘陵の会戦</option>
@@ -41,7 +42,7 @@
           <option value="burnforest">火攻めの森</option>
         </select>
       </label>
-      <label>天候
+      <label class="sec">天候
         <select id="sWeather">
           <option value="clear">晴れ</option>
           <option value="fog">霧</option>
@@ -51,7 +52,7 @@
           <option value="snow">雪</option>
         </select>
       </label>
-      <label>勝利条件
+      <label class="sec">勝利条件
         <select id="sMode">
           <option value="annihilate">殲滅戦</option>
           <option value="capture">拠点占領</option>
@@ -59,7 +60,7 @@
           <option value="escort">輜重護衛</option>
         </select>
       </label>
-      <label>規模
+      <label class="sec">規模
         <select id="sSize">
           <option value="S">小 (~800)</option>
           <option value="M" selected>中 (~2000)</option>
@@ -68,9 +69,9 @@
           <option value="XXL">超大 (~20000)</option>
         </select>
       </label>
-      <button id="bReset">再配置</button>
-      <button id="bStart" class="primary">開戦 (Enter)</button>
-      <button id="bPause">一時停止 (Space)</button>
+      <button id="bReset" class="sec">再配置</button>
+      <button id="bStart" class="primary">開戦<span class="kbd"> (Enter)</span></button>
+      <button id="bPause">一時停止<span class="kbd"> (Space)</span></button>
       <label>速度
         <select id="sSpeed">
           <option value="0.5">0.5x</option>
@@ -79,19 +80,20 @@
           <option value="4">4x</option>
         </select>
       </label>
-      <label>カメラ
+      <button id="bMore" type="button" aria-expanded="false" title="設定">設定 ▾</button>
+      <label class="sec">カメラ
         <select id="sCam">
           <option value="free">自由 (1)</option>
           <option value="cine">映画 (3)</option>
           <option value="overview">俯瞰 (4)</option>
         </select>
       </label>
-      <label>時代
+      <label class="sec">時代
         <select id="sEra"></select>
       </label>
-      <label><input type="checkbox" id="cBgm" checked /> BGM (M)</label>
-      <label><input type="checkbox" id="cPerf" /> 性能表示</label>
-      <details id="advFold">
+      <label class="sec"><input type="checkbox" id="cBgm" checked /> BGM (M)</label>
+      <label class="sec"><input type="checkbox" id="cPerf" /> 性能表示</label>
+      <details id="advFold" class="sec">
         <summary>詳細</summary>
         <span class="advInner">
           <label>シード <input type="number" id="sSeed" style="width:76px" /></label>
