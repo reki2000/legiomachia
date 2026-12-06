@@ -47,13 +47,15 @@ registerNameSet('europe1', {
   bEn: ['Round Table', 'Paladin', 'Dragon Knight', 'Table-Knight', 'Grail', 'Dragonslayer', 'Lionheart', 'Conqueror', 'Pious', 'Bold', 'Merciless', 'Just', 'Wise', 'Foolish', 'Wanderer', 'Returned', 'Martyr', 'Heretic', 'Pilgrim', 'Crusader', 'Mercenary Captain', 'Archer Captain', 'Grand Master', 'Knight-Monk', 'Templar', 'Hospitaller', 'Standard-Bearer', 'Shieldbearer', 'Squire', 'Groom', 'Smith', 'Priest', 'Monk', 'Hermit', 'Prophet', 'Poet', 'Minstrel', 'Merchant', 'Peasant', 'Hunter'],
 });
 
-function look(team, role) {
+function look(team, role, period = 'early') {
   const L = baseHumanLook(0, 'spear');
   if (team === 0) { L.tunic = jit(0x5a2e2e); L.armor = jit(0x7a7d84, 0.04); L.shield = jit(0x8a2a20); }
   else { L.tunic = jit(0x2e4a6a); L.armor = jit(0x8a8d94, 0.04); L.shield = jit(0x2a4a8a); }
   L.helm = 1; L.helmCol = jit(0x8f9098); L.crest = null;
   if (role && (role.includes('knight') || role.includes('huscarl') || role === 'officer' || role === 'general')) { L.crest = jit(team === 0 ? 0xd8b040 : 0xe8e0d0); }
   if (role && role.includes('berserk')) { L.helm = 0; L.hair = 2; }
+  const heavy = role === 'rider' || role === 'officer' || role === 'general' || role?.includes('knight') || role === 'eu_heavyinf';
+  L.helmProfile = period === 'early' ? 'nasal' : heavy ? 'great' : 'kettle';
   L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
   L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
@@ -172,7 +174,7 @@ deployEU2.handles = st => st.kind === 'field' || st.kind === 'siege';
 export const europeMid = {
   id: 'europe-mid', name: L('欧州・中世盛期', 'High Medieval Europe'),
   factions: [{ name: L('フランス軍', 'French'), names: 'europe0' }, { name: L('帝国軍', 'Imperial Army'), names: 'europe1' }],
-  types: TYPES_EU2, weapons: WEAPONS_EU2, shields: SH_EU, look,
+  types: TYPES_EU2, weapons: WEAPONS_EU2, shields: SH_EU, look: (team, role) => look(team, role, 'mid'),
   scenario: deployEU2, arch: 'eu2', reskin: { siege: 'castle-eu' }, track: 'europe-mid',
 };
 
@@ -230,7 +232,7 @@ deployEU3.handles = st => st.kind === 'field' || st.id === 'marsh';
 export const europeLate = {
   id: 'europe-late', name: L('欧州・中世後期', 'Late Medieval Europe'),
   factions: [{ name: L('イングランド軍', 'English'), names: 'europe0' }, { name: L('フランス軍', 'French'), names: 'europe1' }],
-  types: TYPES_EU3, weapons: WEAPONS_EU3, shields: SH_EU, look,
+  types: TYPES_EU3, weapons: WEAPONS_EU3, shields: SH_EU, look: (team, role) => look(team, role, 'late'),
   advancedArms: true,
   scenario: deployEU3, arch: 'eu3', reskin: {}, track: 'europe-late',
 };

@@ -74,7 +74,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   if (S.head && (lod === 0 || L.helm)) {
     const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
     const profile = L.helm ? (L.helmProfile || 'bowl') : (lod === 0 && L.headPlume ? 'feathers' : 'bare');
-    const crested = lod === 0 && L.crest && ['bowl', 'galea', 'corinthian'].includes(profile);
+    const crested = lod === 0 && L.crest && ['bowl', 'galea', 'corinthian', 'nasal', 'great', 'kettle'].includes(profile);
     S.head(profile + (crested ? '-crest' : ''), hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
   } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {

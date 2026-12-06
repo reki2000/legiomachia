@@ -42,6 +42,7 @@ function look(team, role) {
   else { L.tunic = jit(0x6a2a6a); L.armor = jit(0x9a8a4a, 0.05); L.shield = jit(0xd8b040); }
   L.helm = 3; L.helmCol = jit(team === 0 ? 0xd8d0c0 : 0x8a8a92); L.crest = null;
   if (role === 'officer' || role === 'general') L.crest = jit(0xd83030);
+  L.helmProfile = team === 0 && role !== 'rider' ? 'turban' : 'nasal';
   L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
   L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
