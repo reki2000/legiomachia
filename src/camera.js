@@ -39,6 +39,10 @@ export class CameraRig {
     this.shot = null; this.shotT = 0;
     this.events = [];
     this.recentRouts = [];
+    this.recentTypes = [];
+    this.recentRegs = [];
+    this.axisX = 0; this.axisZ = 1;
+    this.axisSide = 1;
     this.firstClashT = null;
     this.lastRoutWideT = -99;
     this._boundWorld = null;
@@ -118,6 +122,10 @@ export class CameraRig {
     this._boundWorld = world;
     this.events = [];
     this.recentRouts = [];
+    this.recentTypes = [];
+    this.recentRegs = [];
+    this.axisX = 0; this.axisZ = 1;
+    this.axisSide = 1;
     this.firstClashT = null;
     this.lastRoutWideT = -99;
     world.on((type, data) => this.onEvent(type, data, world));
@@ -165,6 +173,48 @@ export class CameraRig {
     }
     for (const c of out) if (c.n > 0) { c.x /= c.n; c.z /= c.n; }
     return out;
+  }
+  // Update the smoothed battle axis (team 0 -> team 1) to maintain the 180-degree rule.
+  updateBattleAxis(world, dt) {
+    const ac = this.armyCentres(world);
+    if (ac[0].n > 0 && ac[1].n > 0) {
+      let dx = ac[1].x - ac[0].x, dz = ac[1].z - ac[0].z;
+      const dl = Math.hypot(dx, dz);
+      if (dl > 5) {
+        dx /= dl; dz /= dl;
+        const e = 1 - Math.exp(-dt * 0.4);
+        this.axisX += (dx - this.axisX) * e;
+        this.axisZ += (dz - this.axisZ) * e;
+        const nl = Math.hypot(this.axisX, this.axisZ) || 1;
+        this.axisX /= nl; this.axisZ /= nl;
+      }
+    }
+  }
+  // Return +1 or -1 for s.side so the camera stays on this.axisSide of the battle axis.
+  consistentSide(a) {
+    const sx = -this.axisZ * this.axisSide, sz = this.axisX * this.axisSide;
+    if (!a) return this.axisSide;
+    const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
+    const rx = -fz, rz = fx;
+    return (sx * rx + sz * rz) >= 0 ? 1 : -1;
+  }
+  // Choose a shot type from pool avoiding recent repeats; when crossing the axis, use a high bridge shot.
+  pickShotType(pool, crossAxis = false) {
+    if (crossAxis) return camRand() < 0.5 ? 'high' : 'crane';
+    const last = this.recentTypes[this.recentTypes.length - 1];
+    const prev2 = this.recentTypes.slice(-2);
+    let fresh = pool.filter(t => !prev2.includes(t));
+    if (!fresh.length) fresh = pool.filter(t => t !== last);
+    if (!fresh.length) fresh = pool;
+    return fresh[Math.floor(camRand() * fresh.length)];
+  }
+  recordShot(type, reg) {
+    this.recentTypes.push(type);
+    if (this.recentTypes.length > 4) this.recentTypes.shift();
+    if (reg) {
+      this.recentRegs.push(reg);
+      if (this.recentRegs.length > 3) this.recentRegs.shift();
+    }
   }
   pushEvent(type, ev, now) {
     // Merge nearby duplicates of the same event type within 28 m
@@ -350,6 +400,7 @@ export class CameraRig {
       if (a.job) s += 1.5;
       if (a.kind === 5 && (a.mode === 'batter' || a.mode === 'approach')) s += 4;
       if (a.rank >= 2 && a.target) s += 3;
+      if (a.reg && this.recentRegs.includes(a.reg)) s -= 2.2;
       if (s > 0) cands.push([s + camRand() * 2, a]);
     }
     if (!cands.length) {
@@ -424,6 +475,7 @@ export class CameraRig {
     }
     // cinematic director
     this.shotT -= dt;
+    this.updateBattleAxis(world, dt);
     // Story arc: battle end -> winner vista; deploy -> vista over both formations
     if (world.ended) {
       if (!this.shot || this.shot.type !== 'winnerVista') {
@@ -506,10 +558,12 @@ export class CameraRig {
               : ev.type === 'ladder'
                 ? ['side', 'high', 'crane']
                 : ['side', 'high', 'crane', 'chase'];
+            const type = this.pickShotType(types);
             this.shot = {
               a, danger: ev.type === 'commander_danger', evType: ev.type, importance: ev.score,
-              type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28,
+              type, side: this.consistentSide(a), t: 0, ang: camRand() * 6.28,
             };
+            this.recordShot(type, a.reg);
             this.shotT = dwell;
             this.cut = true;
           } else {
@@ -531,10 +585,14 @@ export class CameraRig {
       const types = inOpeningClash
         ? (a.kind === K_INF ? ['chase', 'side', 'front', 'low'] : ['chase', 'side', 'front', 'low'])
         : (a.kind === K_INF ? ['chase', 'side', 'front', 'crane', 'high', 'side'] : ['chase', 'side', 'front', 'crane', 'low', 'high']);
-      this.shot = { a, importance: inOpeningClash ? 3.5 : 2.5, type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28 };
+      // Occasionally cross the battle axis, always bridging through a high/crane neutral shot
+      const crossAxis = !inOpeningClash && camRand() < 0.12;
+      if (crossAxis) this.axisSide = -this.axisSide;
+      const type = this.pickShotType(types, crossAxis);
+      this.shot = { a, importance: inOpeningClash ? 3.5 : 2.5, type, side: this.consistentSide(a), t: 0, ang: camRand() * 6.28 };
       this.shotT = camRange(5, 8);
       // now and then pull right back to show the whole engagement (suppressed during opening clash)
-      if (!inOpeningClash && camRand() < 0.2) {
+      if (!inOpeningClash && !crossAxis && camRand() < 0.2) {
         const r = a.reg;
         let er = null, ed = 1e9;
         if (r) for (const o of world.regs) {
@@ -544,14 +602,19 @@ export class CameraRig {
         }
         if (r && er) {
           const sh = this.shot;
-          sh.type = camRand() < 0.45 ? 'wide' : 'vista';
+          sh.type = this.pickShotType(['wide', 'vista']);
           sh.r = r; sh.er = er;
           sh.fx = (r.cx + er.cx) / 2; sh.fz = (r.cz + er.cz) / 2;     // middle of the clash
           sh.rx = r.cx; sh.rz = r.cz; sh.ex = er.cx; sh.ez = er.cz;
           sh.span = Math.max(40, Math.min(160, ed));                    // how far apart the two sides are
+          // Keep vista on the consistent side of the battle axis
+          const vx = er.cx - r.cx, vz = er.cz - r.cz;
+          const vside = (-vz * (-this.axisZ * this.axisSide) + vx * (this.axisX * this.axisSide)) >= 0 ? 1 : -1;
+          sh.side = vside;
           this.shotT = camRange(9, 13);
         }
       }
+      this.recordShot(this.shot.type, a.reg);
       this.cut = true;
     }
     const s = this.shot, a = s.a;
