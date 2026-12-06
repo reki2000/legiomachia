@@ -44,3 +44,4 @@ One green commit and push per row. Each step runs the exact Japanese and English
 ## Round 3
 
 - [x] C1. Extract camera input registration and compare keyboard, mouse and multi-touch state after each event.
+- [x] C2. Extract escort assignments and decisions.
