@@ -1,5 +1,5 @@
 // Event selection for the cinematic director; state is owned by CameraRig.
-import { isActive } from './sim/world.js';
+import { isActive } from '../sim/world.js';
 
 export class CameraEvents {
   pushEvent(type, ev, now) {

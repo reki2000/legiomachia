@@ -1,11 +1,11 @@
 import { CameraEvents } from './camera-events.js';
 // RTS camera with follow and an automatic "film director" mode.
 import * as THREE from 'three';
-import { clamp, lerp, wrapAngle } from './util.js';
-import { groundHeight, waterLevel } from './terrain.js';
-import { K_INF, K_CAV, K_ELE, K_CHR } from './sim/defs.js';
-import { F_WALL, F_TOWER, F_HOUSE } from './sim/stage.js';
-import { isActive } from './sim/world.js';
+import { clamp, lerp, wrapAngle } from '../util.js';
+import { groundHeight, waterLevel } from '../terrain.js';
+import { K_INF, K_CAV, K_ELE, K_CHR } from '../sim/defs.js';
+import { F_WALL, F_TOWER, F_HOUSE } from '../sim/stage.js';
+import { isActive } from '../sim/world.js';
 
 // Private PRNG for camera choices so the director never touches the sim rand() stream.
 let _camSeed = 0x51a7c0de;

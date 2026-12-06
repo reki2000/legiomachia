@@ -12,7 +12,7 @@ import { Nav } from './sim/nav.js';
 import { Engineering } from './sim/engineering.js';
 import { Command } from './sim/command.js';
 import { buildScenario, SIZES } from './scenario.js';
-import { CameraRig } from './camera.js';
+import { CameraRig } from './camera/camera.js';
 import { K_INF, K_ENG, TYPES, WEAPONS, TRAIT_NAMES } from './sim/defs.js';
 import { ERA_LIST, eraById, applyEraTables, composeEra } from './eras/index.js';
 import { RESKIN_ARCH } from './render/arch.js';

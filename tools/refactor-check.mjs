@@ -60,8 +60,8 @@ if(existsSync(resolve(root,'src/scenario-builder.js'))) {
   console.log('PASS: all 19 initial deployments match original worlds and random tails');
 }
 
-if(existsSync(resolve(root,'src/camera-events.js'))) {
-  const {CameraRig}=await import('../src/camera.js'),BaseRig=(await original('src/camera.js')).CameraRig;
+if(existsSync(resolve(root,'src/camera/camera-events.js'))) {
+  const {CameraRig}=await import('../src/camera/camera.js'),BaseRig=(await original('src/camera.js')).CameraRig;
   const subject={state:0,x:1,z:2},other={state:0,x:4,z:5},reg={agents:[subject,other]};
   function trace(proto) {
     const d=Object.create(proto);d.events=[];d.subjectCooldown=new Map();const out=[];
