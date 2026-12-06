@@ -1,4 +1,5 @@
 // Unit types, weapons, per-soldier stats and appearance.
+import { equipmentLook } from './equipment-looks.js';
 import {
   W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER,
   SH_NONE, SH_ROUND, SH_RECT, SH_SMALL,
@@ -168,7 +169,7 @@ export function setActiveLooks(a, b) { activeLooks = [a || null, b || null]; }
 export function humanLook(team, role) {
   const fn = activeLooks[team];
   if (fn) { const L = fn(team, role); if (L) return L; }
-  return baseHumanLook(team, role);
+  return equipmentLook(baseHumanLook(team, role), role);
 }
 export function baseHumanLook(team, role) {
   const L = {
