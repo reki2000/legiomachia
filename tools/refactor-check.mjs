@@ -278,6 +278,11 @@ if(existsSync(resolve(root,'src/ui/panels.js'))) {
           trace.push([type, camera.position.toArray(), rig.smoothLook.toArray(), camera.fov]);
         }
       }
+      world.landing = { boats: [{ x: 200, z: 120, cargo: [a] }] };
+      for (let i = 0; i < 6; i++) {
+        rig.nextStop(world, i === 0);
+        trace.push([{...rig.tour}, rig.tourT, rig.target.toArray(), rig.dist]);
+      }
       return trace;
     } finally { delete globalThis.window; }
   }
