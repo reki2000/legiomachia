@@ -15,8 +15,10 @@ Every step must pass `npm test`, `node tools/i18n-check.mjs`, `node tools/head-c
 | 5 | [x] | Extract deployment `Builder` and spacing constants into `src/scenario-builder.js`; keep scenario dispatch and deployment functions in `scenario.js`. | Low. Exact simulation snapshot; compare seeded initial deployments for all stages, including agent identity/order, looks, regiments and random tail. |
 | 6 | [x] | Extract camera event-queue/director-event methods into `src/camera-events.js`; leave input, POV, shot update and camera PRNG in `camera.js`. | Low–medium. Preserve method bodies, receiver and constructor initialization; compare duplicate merging, expiry, score/cooldown, subject resolution and tie ordering. |
 | 7 | [x] | Extract tree geometry creation and its local merge helper from `terrain.js` into `src/render/tree-geometries.js`; retain `makeTreeGeos` re-export. | Low. Compare position/normal buffers and indices against the original functions; confirm no seeded random draw on construction. |
-| 8 | [ ] | Extract collapsible panel setup from `main.js` into `src/ui/panels.js`, returning `ensurePanelButton` for tree redraws. | Low–medium. Keep the installation call at the original location and preserve DOM/storage operations; test close/reopen, persisted state and tree-button recreation with a small DOM fixture. |
+| 8 | [x] | Extract collapsible panel setup from `main.js` into `src/ui/panels.js`, returning `ensurePanelButton` for tree redraws. | Low–medium. Keep the installation call at the original location and preserve DOM/storage operations; test close/reopen, persisted state and tree-button recreation with a small DOM fixture. |
 
 These are mechanical responsibility splits, not rewrites. The large stage file is first because builder boundaries already exist and deterministic output can be compared without a browser. `command.js` and the static/dynamic renderer remain surveyed follow-ups: their shared mutable state deserves separate coverage before extracting siege AI or render closures. No dead-code deletion is planned without proof that all era/stage callers are covered.
 
-Progress: 7/8 steps completed and validated; no deferred steps.
+Additional oracle runner: `node tools/refactor-check.mjs` compares generated stages, initial deployments, camera events, tree buffers and panel DOM/storage traces against `4862d1d`.
+
+Progress: 8/8 steps completed and validated; no deferred steps.

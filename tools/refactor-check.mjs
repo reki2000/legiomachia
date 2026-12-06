@@ -8,10 +8,12 @@ import { resolve } from 'node:path';
 import { buildStage, STAGE_NAMES } from '../src/sim/stage.js';
 import { rand } from '../src/util.js';
 const root=fileURLToPath(new URL('..',import.meta.url));
+function originalSource(file) {
+  try { return execFileSync('git',['show',`4862d1d:${file}`],{encoding:'utf8'}); }
+  catch(e) { if(e.status===0 && typeof e.stdout==='string')return e.stdout;throw e; }
+}
 async function original(file) {
-  let source;
-  try { source=execFileSync('git',['show',`4862d1d:${file}`],{encoding:'utf8'}); }
-  catch(e) { if(e.status===0 && typeof e.stdout==='string')source=e.stdout;else throw e; }
+  let source=originalSource(file);
   source=source.replace(/from ['"]([^'"]+)['"]/g,(_,spec)=>`from '${spec.startsWith('.')?pathToFileURL(resolve(root,file,'..',spec)).href:import.meta.resolve(spec)}'`);
   return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 }
@@ -89,4 +91,47 @@ if(existsSync(resolve(root,'src/render/tree-geometries.js'))) {
     assert.equal(digest(after[key].index?.array),digest(before[key].index?.array),key+' indices');
   }
   console.log('PASS: original tree position/normal/UV/index buffers and untouched simulation random stream');
+}
+
+if(existsSync(resolve(root,'src/ui/panels.js'))) {
+  const {installPanels}=await import('../src/ui/panels.js'),{L}=await import('../src/i18n.js');
+  const main=originalSource('src/main.js'),block=main.slice(main.indexOf('const PANEL_DEFS ='),main.indexOf('// engineer task buttons'));
+  const oldInstall=new Function('L','$',block+'\nreturn { ensurePanelButton };');
+  const current=readFileSync(resolve(root,'src/main.js'),'utf8');
+  assert(current.indexOf('installPanels($)')<current.indexOf('function renderTree()'),'installation remains before tree redraws');
+  const globals=['window','document','localStorage'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]);
+  try {
+    function trace(install,width,saved) {
+      class Element {
+        constructor(){this.children=[];this.classes=new Set();this.classList={toggle:(name,on)=>{const yes=on===undefined?!this.classes.has(name):on;if(yes)this.classes.add(name);else this.classes.delete(name);return yes;}};}
+        set innerHTML(value){this.html=value;this.children=[];}
+        appendChild(child){this.children.push(child);return child;}
+        querySelector(){return this.children.find(c=>c.className==='pClose')||null;}
+      }
+      const nodes=new Map(['status','controls','tree','selPanel','soldier','minimapPanel','perfHud','launcher','hud','cPerf'].map(id=>[id,new Element()]));
+      nodes.get('cPerf').checked=true;
+      const store=new Map(saved===null?[]:[['legioPanels',saved]]),ops=[];
+      globalThis.window={innerWidth:width,innerHeight:800};
+      globalThis.document={createElement:()=>new Element()};
+      globalThis.localStorage={getItem:key=>{ops.push(['get',key]);return store.get(key)||null;},setItem:(key,value)=>{ops.push(['set',key,value]);store.set(key,value);}};
+      const panel=install(id=>nodes.get(id));
+      const snapshot=()=>({nodes:[...nodes].map(([id,e])=>[id,[...e.classes],e.hidden,e.children.map(c=>[c.className,c.textContent,c.title])]),store:[...store],ops:[...ops]});
+      const out=[snapshot()];
+      if(nodes.get('launcher').children.length)nodes.get('launcher').children[0].onclick();
+      out.push(snapshot());
+      nodes.get('tree').querySelector().onclick();out.push(snapshot());
+      nodes.get('launcher').children.find(b=>b.textContent===L('編成','Army')).onclick();out.push(snapshot());
+      nodes.get('tree').innerHTML='redrawn tree';panel.ensurePanelButton('tree');panel.ensurePanelButton('tree');
+      assert.equal(nodes.get('tree').children.length,1,'redraw installs exactly one close button');
+      panel.ensurePanelButton('missing');
+      nodes.get('perfHud').querySelector().onclick();assert(!nodes.get('hud').classes.has('perf-on'));
+      nodes.get('launcher').children.find(b=>b.textContent===L('性能','Perf')).onclick();assert(nodes.get('hud').classes.has('perf-on'));
+      out.push(snapshot());return out;
+    }
+    for(const [width,saved] of [[1200,null],[500,null],[1200,'{"tree":1}'],[1200,'{']])
+      assert.deepEqual(trace(installPanels,width,saved),trace($=>oldInstall(L,$),width,saved));
+  } finally {
+    for(const [key,descriptor] of globals)if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+  }
+  console.log('PASS: original panel DOM/storage traces, narrow defaults, close/reopen, perf offset and tree-button recreation');
 }
