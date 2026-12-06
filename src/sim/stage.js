@@ -492,10 +492,8 @@ function buildMarsh(st) {
 function buildIce(st) {
   st.ice = true;
   const R = st.river;
-  const bx0 = Math.max(0, Math.floor((-R1.L - 16 - st.rx0) / st.res)), bx1 = Math.min(st.rw - 1, Math.ceil((R1.L + 16 - st.rx0) / st.res) - 1);
-  const bz0 = Math.max(0, Math.floor((R1.zS - 18 - st.rz0) / st.res)), bz1 = Math.min(st.rh - 1, Math.ceil((R1.zN + 12 - st.rz0) / st.res) - 1);
-  for (let iz = bz0; iz <= bz1; iz++) {
-    for (let ix = bx0; ix <= bx1; ix++) {
+  for (let iz = 0; iz < st.rh; iz++) {
+    for (let ix = 0; ix < st.rw; ix++) {
       const x = st.rx0 + (ix + 0.5) * st.res, z = st.rz0 + (iz + 0.5) * st.res;
       if (Math.abs(z - st.riverZ(x)) > R.half + 2) continue;
       let onBridge = false;
