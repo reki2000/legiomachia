@@ -1,9 +1,32 @@
 // RTS camera with follow and an automatic "film director" mode.
 import * as THREE from 'three';
-import { clamp, lerp, rand, randRange, wrapAngle } from './util.js';
+import { clamp, lerp, wrapAngle } from './util.js';
 import { groundHeight, waterLevel } from './terrain.js';
 import { K_INF, K_CAV, K_ELE, K_CHR } from './sim/defs.js';
 import { isActive } from './sim/world.js';
+
+// Private PRNG for camera choices so the director never touches the sim rand() stream.
+let _camSeed = 0x51a7c0de;
+function camRand() {
+  _camSeed = (_camSeed * 1664525 + 1013904223) >>> 0;
+  return _camSeed / 4294967296;
+}
+function camRange(a, b) { return a + (b - a) * camRand(); }
+
+// Event weights and lifetimes for the cinematic priority queue.
+const EVENT_SPEC = {
+  gatebreak:        { weight: 10.0, ttl: 10, interrupt: true },
+  generaldeath:     { weight: 9.5,  ttl: 8,  interrupt: true },
+  commander_danger: { weight: 8.5,  ttl: 6,  interrupt: true },
+  officerdeath:     { weight: 7.5,  ttl: 7,  interrupt: true },
+  captaindeath:     { weight: 7.2,  ttl: 7,  interrupt: true },
+  standardlost:     { weight: 7.0,  ttl: 7,  interrupt: true },
+  ladder:           { weight: 6.8,  ttl: 8,  interrupt: true },
+  rout:             { weight: 6.5,  ttl: 9,  interrupt: false },
+  crash:            { weight: 5.5,  ttl: 6,  interrupt: false },
+  charge:           { weight: 5.0,  ttl: 7,  interrupt: false },
+  flee:             { weight: 3.5,  ttl: 5,  interrupt: false },
+};
 
 export class CameraRig {
   constructor(camera, dom) {
@@ -14,6 +37,8 @@ export class CameraRig {
     this.keys = new Set();
     this.follow = null;
     this.shot = null; this.shotT = 0;
+    this.events = [];
+    this._boundWorld = null;
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();
     this.smoothPos = new THREE.Vector3();
@@ -85,7 +110,94 @@ export class CameraRig {
     dom.addEventListener('touchend', onTouch, { passive: false });
     dom.addEventListener('touchcancel', onTouch, { passive: false });
   }
+  bindWorld(world) {
+    if (!world || this._boundWorld === world) return;
+    this._boundWorld = world;
+    this.events = [];
+    world.on((type, data) => this.onEvent(type, data, world));
+  }
+  onEvent(type, data, world) {
+    const spec = EVENT_SPEC[type];
+    if (!spec || !data) return;
+    let x = 0, z = 0, subject = null, reg = null, gate = null;
+    if (type === 'gatebreak') {
+      gate = data; x = data.cx; z = data.cz;
+    } else if (type === 'ladder') {
+      x = data.footX ?? data.cx ?? 0; z = data.footZ ?? data.cz ?? 0;
+    } else if (type === 'rout' || type === 'standardlost' || type === 'charge') {
+      reg = data; x = data.cx ?? 0; z = data.cz ?? 0;
+    } else {
+      subject = data; reg = data.reg || null;
+      x = data.x ?? data.cx ?? 0; z = data.z ?? data.cz ?? 0;
+    }
+    this.pushEvent(type, { x, z, subject, reg, gate, weight: spec.weight, ttl: spec.ttl, interrupt: spec.interrupt }, world.time);
+  }
+  pushEvent(type, ev, now) {
+    // Merge nearby duplicates of the same event type within 28 m
+    for (const q of this.events) {
+      if (q.type === type && Math.hypot(q.x - ev.x, q.z - ev.z) < 28) {
+        q.t = now;
+        q.count = (q.count || 1) + 1;
+        q.weight = Math.max(q.weight, ev.weight) + Math.min(2.0, 0.35);
+        if (ev.subject) q.subject = ev.subject;
+        if (ev.reg) q.reg = ev.reg;
+        if (ev.gate) q.gate = ev.gate;
+        q.x = (q.x + ev.x) * 0.5;
+        q.z = (q.z + ev.z) * 0.5;
+        return;
+      }
+    }
+    this.events.push({ type, ...ev, t: now, count: 1 });
+    if (this.events.length > 32) this.events.shift();
+  }
+  pruneEvents(now) {
+    for (let i = this.events.length - 1; i >= 0; i--) {
+      const e = this.events[i];
+      if (now - e.t > e.ttl) this.events.splice(i, 1);
+    }
+  }
+  eventScore(e, now) {
+    const age = Math.max(0, now - e.t);
+    const fresh = Math.max(0.15, 1 - age / e.ttl);
+    return e.weight * fresh;
+  }
+  popBestEvent(now) {
+    this.pruneEvents(now);
+    let bi = -1, bs = 0;
+    for (let i = 0; i < this.events.length; i++) {
+      const s = this.eventScore(this.events[i], now);
+      if (s > bs) { bs = s; bi = i; }
+    }
+    if (bi < 0) return null;
+    const ev = this.events.splice(bi, 1)[0];
+    ev.score = bs;
+    return ev;
+  }
+  peekBestEvent(now) {
+    this.pruneEvents(now);
+    let best = null, bs = 0;
+    for (const e of this.events) {
+      const s = this.eventScore(e, now);
+      if (s > bs) { bs = s; best = e; }
+    }
+    return best ? { ev: best, score: bs } : null;
+  }
+  // Pick a live agent associated with an event (subject, regiment member, or nearest active fighter).
+  resolveEventAgent(ev, world) {
+    if (ev.subject && ev.subject.state !== 4 && isActive(ev.subject)) return ev.subject;
+    if (ev.reg && ev.reg.members) {
+      for (const m of ev.reg.members) if (isActive(m)) return m;
+    }
+    let best = null, bd = 35;
+    for (const a of world.agents) {
+      if (!isActive(a)) continue;
+      const d = Math.hypot(a.x - ev.x, a.z - ev.z);
+      if (d < bd) { bd = d; best = a; }
+    }
+    return best;
+  }
   setMode(m, world) {
+    if (world) this.bindWorld(world);
     if (m === 'overview' && world) {
       // start over the busiest spot, looking north over the Legion's back
       this.tour = null; this.tourT = 0;
@@ -157,11 +269,11 @@ export class CameraRig {
     let pick = pool[0];
     // the first look before a landing goes to the boats
     if (jump) for (const sp of spots) if (sp.boats > (pick.boats || 0)) pick = sp;
-    if (!jump && pool.length > 1) { let r = rand() * pool.reduce((t, sp) => t + sp.n, 0); for (const sp of pool) { r -= sp.n; if (r <= 0) { pick = sp; break; } } }
+    if (!jump && pool.length > 1) { let r = camRand() * pool.reduce((t, sp) => t + sp.n, 0); for (const sp of pool) { r -= sp.n; if (r <= 0) { pick = sp; break; } } }
     seen.push({ x: pick.x, z: pick.z });
     if (seen.length > 3) seen.shift();
-    this.tour = { x: pick.x, z: pick.z, dist, yaw0: this.yaw, spin: (rand() < 0.5 ? -1 : 1) * 0.025 };
-    this.tourT = randRange(9, 13);
+    this.tour = { x: pick.x, z: pick.z, dist, yaw0: this.yaw, spin: (camRand() < 0.5 ? -1 : 1) * 0.025 };
+    this.tourT = camRange(9, 13);
     if (jump) { this.target.set(pick.x, 0, pick.z); this.dist = dist; }
   }
   followAgent(a) { this.follow = a; this.mode = 'follow'; }
@@ -204,17 +316,18 @@ export class CameraRig {
       if (a.job) s += 1.5;
       if (a.kind === 5 && (a.mode === 'batter' || a.mode === 'approach')) s += 4;
       if (a.rank >= 2 && a.target) s += 3;
-      if (s > 0) cands.push([s + rand() * 2, a]);
+      if (s > 0) cands.push([s + camRand() * 2, a]);
     }
     if (!cands.length) {
       const al = world.agents.filter(isActive);
-      return al.length ? al[Math.floor(rand() * al.length)] : null;
+      return al.length ? al[Math.floor(camRand() * al.length)] : null;
     }
     cands.sort((x, y) => y[0] - x[0]);
-    return cands[Math.floor(rand() * Math.min(12, cands.length))][1];
+    return cands[Math.floor(camRand() * Math.min(12, cands.length))][1];
   }
 
   update(dt, world) {
+    this.bindWorld(world);
     const k = this.keys;
     if (this.mode === 'overview') {
       // glide to the next crowd and turn slowly round it
@@ -277,41 +390,66 @@ export class CameraRig {
     }
     // cinematic director
     this.shotT -= dt;
-    // cut away at once when a commander gets into trouble
+    // Periodically check commanders in danger and enqueue into the event priority queue
     this.dangerT = (this.dangerT || 0) - dt;
     if (this.dangerT <= 0) {
-      this.dangerT = 1;
-      if (!(this.shot && this.shot.danger) && this.commanderInDanger(world)) this.shotT = 0;
-    }
-    if (this.shotT <= 0 || !this.shot || (!this.shot.boat && (!this.shot.a || this.shot.a.state === 4))) {
-      // a landing under way: boats pulling for the beach and men jumping out into the surf
-      // a general or a wing commander in danger comes before anything else
+      this.dangerT = 1.0;
       const cmd = this.commanderInDanger(world);
+      if (cmd) {
+        const spec = EVENT_SPEC.commander_danger;
+        this.pushEvent('commander_danger', { x: cmd.x, z: cmd.z, subject: cmd, reg: cmd.reg, weight: spec.weight, ttl: spec.ttl, interrupt: true }, world.time);
+      }
+    }
+    // Check whether a high-priority event should interrupt the current shot
+    const curElapsed = this.shot ? this.shot.t : 99;
+    const curImp = this.shot ? (this.shot.importance || 0) : 0;
+    const topEv = this.peekBestEvent(world.time);
+    const subjectGone = this.shot && !this.shot.boat && !this.shot.anchor && (!this.shot.a || this.shot.a.state === 4);
+    const canCutOrdinary = curElapsed >= 3.0;
+    const shouldInterrupt = topEv && topEv.ev.interrupt && (
+      (topEv.score >= 9.0 && curElapsed >= 1.2 && curImp < 9.0) ||
+      (curElapsed >= 2.0 && topEv.score > curImp + 2.2)
+    );
+    if (shouldInterrupt || subjectGone || (this.shotT <= 0 && canCutOrdinary) || !this.shot) {
+      const ev = this.popBestEvent(world.time);
       const L = world.landing;
       const boats = L ? L.boats.filter(b => b.state === 'out' || b.state === 'unload') : [];
       const fighting = world.regs.some(r => r.engaged);
-      if (cmd) {
-        const types = ['side', 'high', 'crane', 'chase'];
-        this.shot = { a: cmd, danger: true, type: types[Math.floor(rand() * types.length)], side: rand() < 0.5 ? 1 : -1, t: 0, ang: rand() * 6.28 };
-        this.shotT = randRange(6, 9);
-        this.cut = true;
-      } else if (boats.length && rand() < (fighting ? 0.12 : 0.35)) {
-        const b = boats[Math.floor(rand() * boats.length)];
+      if (ev) {
+        const a = this.resolveEventAgent(ev, world);
+        const dwell = clamp(4.2 + ev.score * 0.45, 4.5, 10.0);
+        if (a) {
+          const types = ev.type === 'rout' || ev.type === 'standardlost'
+            ? ['high', 'crane', 'side']
+            : ev.type === 'ladder'
+              ? ['side', 'high', 'crane']
+              : ['side', 'high', 'crane', 'chase'];
+          this.shot = {
+            a, danger: ev.type === 'commander_danger', evType: ev.type, importance: ev.score,
+            type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28,
+          };
+          this.shotT = dwell;
+          this.cut = true;
+        } else {
+          this.shot = null;
+        }
+      } else if (boats.length && camRand() < (fighting ? 0.12 : 0.35)) {
+        const b = boats[Math.floor(camRand() * boats.length)];
         const types = b.state === 'unload' ? ['beach', 'beach', 'boatHigh'] : ['boatChase', 'boatSide', 'boatHigh', 'boatFront'];
-        this.shot = { boat: b, type: types[Math.floor(rand() * types.length)], side: rand() < 0.5 ? 1 : -1, t: 0, ang: rand() * 6.28 };
-        this.shotT = randRange(6, 9);
+        this.shot = { boat: b, importance: 3.0, type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28 };
+        this.shotT = camRange(6, 9);
         this.cut = true;
       } else this.shot = null; // an ordinary shot, picked below
     }
     if (this.shot && this.shot.boat) { this.boatShot(dt, world); return; }
-    if (this.shotT <= 0 || !this.shot || !this.shot.a || this.shot.a.state === 4) {
+    if (!this.shot || (!this.shot.anchor && (!this.shot.a || this.shot.a.state === 4))) {
       const a = this.pickInteresting(world);
       if (!a) return;
       const types = a.kind === K_INF ? ['chase', 'side', 'front', 'crane', 'high', 'side'] : ['chase', 'side', 'front', 'crane', 'low', 'high'];
-      this.shot = { a, type: types[Math.floor(rand() * types.length)], side: rand() < 0.5 ? 1 : -1, t: 0, ang: rand() * 6.28 };
-      this.shotT = randRange(5, 8);
+      this.shot = { a, importance: 2.5, type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28 };
+      this.shotT = camRange(5, 8);
       // now and then pull right back to show the whole engagement
-      if (rand() < 0.2) {
+      if (camRand() < 0.2) {
         const r = a.reg;
         let er = null, ed = 1e9;
         if (r) for (const o of world.regs) {
@@ -321,12 +459,12 @@ export class CameraRig {
         }
         if (r && er) {
           const sh = this.shot;
-          sh.type = rand() < 0.45 ? 'wide' : 'vista';
+          sh.type = camRand() < 0.45 ? 'wide' : 'vista';
           sh.r = r; sh.er = er;
           sh.fx = (r.cx + er.cx) / 2; sh.fz = (r.cz + er.cz) / 2;     // middle of the clash
           sh.rx = r.cx; sh.rz = r.cz; sh.ex = er.cx; sh.ez = er.cz;
           sh.span = Math.max(40, Math.min(160, ed));                    // how far apart the two sides are
-          this.shotT = randRange(9, 13);
+          this.shotT = camRange(9, 13);
         }
       }
       this.cut = true;

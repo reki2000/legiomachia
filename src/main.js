@@ -146,6 +146,7 @@ world.on((type, data) => onWorldEvent(type, data));
 const simStep = world.agents.length > 6000 ? 1 / 30 : 1 / 60;
 
 const rig = new CameraRig(camera, renderer.domElement);
+rig.bindWorld(world);
 // before the battle the camera always looks down on the whole field; the chosen mode
 // (cinematic by default, ?cam=free or follow) takes over when the battle starts
 // 'follow' is no longer a selectable camera (removed from the selector and this
