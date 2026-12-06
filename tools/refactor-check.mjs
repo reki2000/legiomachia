@@ -43,3 +43,17 @@ for(const id of Object.keys(STAGE_NAMES))for(const scale of [.4,1]) {
   cases++;
 }
 console.log(`PASS: ${cases} original-stage oracles; exact data, raster, heights, flags, insertion order and random tails`);
+
+if(existsSync(resolve(root,'src/scenario-builder.js'))) {
+  const {World}=await import('../src/sim/world.js'),{setStage}=await import('../src/terrain.js');
+  const {buildScenario}=await import('../src/scenario.js'),baseScenario=(await original('src/scenario.js')).buildScenario;
+  function deploy(fn,id) {
+    const stage=buildStage(id,.4);setStage(stage);const w=new World(stage,{trivial:true});fn(w,id,'S',7);return w;
+  }
+  for(const id of Object.keys(STAGE_NAMES)) {
+    const before=deploy(baseScenario,id),tail=rand(),beforeHash=digest(before);
+    const after=deploy(buildScenario,id);assert.equal(rand(),tail,id+' deployment random tail');
+    assert.equal(digest(after),beforeHash,id+' complete initial world/agent/regiment/looks order');
+  }
+  console.log('PASS: all 19 initial deployments match original worlds and random tails');
+}
