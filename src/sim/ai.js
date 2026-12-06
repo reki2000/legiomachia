@@ -1,10 +1,11 @@
 // Behaviour of regiments and individual agents.
 import { clamp, lerp, approach, wrapAngle, rand, randRange } from '../util.js';
 import {
-  W_SPEAR, W_BOW, W_PIKE, W_JAV, W_SLING, W_XBOW, W_BANNER, W_HAMMER,
-  ACT_NONE, ACT_ATTACK, ACT_SHOOT, ACT_THROW, ACT_SLING, ACT_RELOAD, ACT_WORK,
+  W_SPEAR, W_BOW, W_PIKE, W_JAV, W_SLING, W_XBOW, W_BANNER, W_HAMMER, W_NONE, SH_NONE, swapHumanWeapon,
+  ACT_NONE, ACT_ATTACK, ACT_SHOOT, ACT_THROW, ACT_SLING, ACT_RELOAD, ACT_WORK, ACT_BLOCK,
 } from '../anim/human.js';
 import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, P_ARROW, P_JAV, P_STONE, P_BOLT } from './defs.js';
+import { thinkPersonality } from './personality.js';
 import { isActive, S_ALIVE, S_DOWN, S_DEAD, S_GONE } from './agent.js';
 
 const tmpS = { x: 0, z: 0, tx: 0, tz: 1 };
@@ -81,7 +82,11 @@ export function updateRegiment(w, reg, dt) {
   // rout & rally
   if (reg.order !== 'rout' && reg.initial >= 3 && reg.fleeFrac > 0.5) {
     reg.order = 'rout'; reg.path = null; reg.charging = false;
-    for (const a of reg.agents) { a.fleeing = true; a.morale = Math.min(a.morale, 0.1); }
+    for (const a of reg.agents) {
+      // A few shield-wall men cover the retreat while they still have strength.
+      if (a.behaviour === 'stalwart' && a.shield !== SH_NONE && a.nearEnemy && a.hp > a.maxHp * 0.15 && a.stamina > 0.12) continue;
+      a.fleeing = true; a.morale = Math.min(a.morale, 0.1);
+    }
     w.emit('rout', reg);
     // panic spreads to nearby units of the same army
     for (const r of w.regs) {
@@ -211,7 +216,7 @@ function updateVolley(w, reg, dt) {
   reg.volleyT = reg.T.weapon === W_SLING ? randRange(3.5, 5) : reg.T.weapon === W_XBOW ? randRange(4.5, 6) : randRange(5.5, 7.5);
   const tgts = tr.agents;
   for (const a of reg.agents) {
-    if (!isActive(a) || a.target || a.fleeing || a.job) continue;
+    if (!isActive(a) || a.target || a.fleeing || a.job || !WEAPONS[a.weapon].ranged) continue;
     a.shootDelay = randRange(0, 0.9);
     let t = null;
     for (let k = 0; k < 4 && !t; k++) {
@@ -239,7 +244,12 @@ function updateMorale(w, a, dt, rider) {
   else if (tr === 'veteran') target += 0.05;
   else if (tr === 'loyal' && reg.bearer && reg.bearer.state === S_ALIVE) target += 0.10;
   if (a.rageT > 0) { a.rageT -= dt; target = Math.max(target, 0.85); }
-  const fleeAt = a.kind === K_DOG && a.loyalDog ? 0.02 : tr === 'coward' ? 0.20 : tr === 'brave' ? 0.06 : tr === 'berserk' ? 0.03 : 0.12;
+  let fleeAt = a.kind === K_DOG && a.loyalDog ? 0.02 : tr === 'coward' ? 0.20 : tr === 'brave' ? 0.06 : tr === 'berserk' ? 0.03 : 0.12;
+  if (a.kind === K_INF) {
+    fleeAt += (a.traits.caution - 1) * 0.16;
+    if (a.behaviour === 'shirker') fleeAt = Math.max(fleeAt, 0.35);
+    else if (a.behaviour === 'stalwart' && a.shield !== SH_NONE && a.hp > a.maxHp * 0.15 && a.stamina > 0.12) fleeAt = Math.min(fleeAt, 0.025);
+  }
   const rate = target > a.morale ? (a.nearEnemy ? 0.015 : 0.05) : 0.03;
   a.morale += (target - a.morale) * Math.min(1, dt * rate * 3);
   if (!a.fleeing && a.morale < fleeAt && w.phase === 'battle' && !(tr === 'berserk' && a.nearEnemy)) {
@@ -256,7 +266,9 @@ function updateMorale(w, a, dt, rider) {
 function scanThreats(w, a) {
   // cheap periodic scan: enemies close by? terrifying elephants?
   const td = a.reg.threatD;
-  a.nearEnemy = td < 30 && !!w.nearestEnemy(a, a.fleeing ? 14 : 8);
+  const near = td < 30 ? w.nearestEnemy(a, a.fleeing ? 14 : 8) : null;
+  a.nearEnemy = !!near;
+  if (a.sidearm !== W_NONE) a.closeThreat = near;
   let fear = 0;
   for (const r of w.eleRegs[1 - a.team] || []) {
     if (r.alive > 0 && Math.hypot(r.cx - a.x, r.cz - a.z) < 25) { fear += 0.15; break; }
@@ -272,7 +284,9 @@ function scanThreats(w, a) {
 
 // ======================================================================= infantry
 export function thinkInf(w, a, dt) {
-  const reg = a.reg, st = a.st, W = WEAPONS[a.weapon];
+  const reg = a.reg, st = a.st, tr = a.traits;
+  let W = WEAPONS[a.weapon];
+  if (a.targetHold > 0) a.targetHold -= dt;
   a.faceH = NaN;
   a.attackCd -= dt;
   if (a.cryT > 0) a.cryT -= dt;
@@ -281,7 +295,20 @@ export function thinkInf(w, a, dt) {
 
   a.retarget -= dt;
   const rescan = a.retarget <= 0;
-  if (rescan) scanThreats(w, a);
+  if (rescan) {
+    a.retarget = 0.45 * tr.reaction;
+    scanThreats(w, a);
+    if (a.sidearm !== W_NONE && a.weapon !== W_BANNER) {
+      const ranged = WEAPONS[a.primaryWeapon].ranged;
+      const empty = ranged.ammo && a.ammo <= 0;
+      const threat = a.closeThreat;
+      const close = threat && isActive(threat) && w.distTo(a, threat) < (a.weapon === a.primaryWeapon ? 3.5 : 6);
+      const weapon = empty || close ? a.sidearm : a.primaryWeapon;
+      swapHumanWeapon(a, weapon);
+      W = WEAPONS[a.weapon];
+    }
+    if (a.behaviour !== 'steady' && !a.job && !a.swimming) thinkPersonality(w, a);
+  }
   updateMorale(w, a, dt);
 
   if (a.job && w.engineering && !a.fleeing) { if (w.engineering.thinkWorker(a, dt)) return; }
@@ -315,33 +342,51 @@ export function thinkInf(w, a, dt) {
     return;
   }
 
+  if ((a.reformUntil > w.time && !a.skirmish) ||
+      (a.behaviour === 'comrade' && a.coverUntil > w.time && (a.coverX - a.x) ** 2 + (a.coverZ - a.z) ** 2 > 1.44)) {
+    w.setTarget(a, null); slotSeek(w, a, dt); return;
+  }
+
   // ---------- target acquisition
   let t = a.target;
-  if (t && (!w.isEnemy(a, t) || (!W.ranged && !w.sameLevel(a, t)))) { w.setTarget(a, null); t = null; }
+  if (t && (!w.isEnemy(a, t) || (!W.ranged && !w.sameLevel(a, t)))) { w.setTarget(a, null); t = null; a.targetHold = 0; }
+  // Hold/move orders allow a short individual response, never an unlimited pursuit.
+  const keepSlot = rescan && !reg.charging && !a.skirmish && (reg.order === 'hold' || reg.order === 'move');
+  const leash2 = keepSlot ? (7 * tr.aggression / tr.discipline) ** 2 : 0;
+  if (keepSlot) {
+    reg.slotPos(a.slot, tmpS);
+    if (t && (t.x - tmpS.x) ** 2 + (t.z - tmpS.z) ** 2 > leash2 && w.distTo(a, t) > W.reach + a.radius + t.radius + 1) {
+      w.setTarget(a, null); t = null; a.targetHold = 0;
+    }
+  }
   if (rescan && reg.threatD > 45 && !reg.charging && !a.skirmish && !t && reg.order !== 'fire') {
     // nothing near the unit: no need to look for opponents yet
-    a.retarget = randRange(1, 1.6);
+    a.retarget = randRange(1, 1.6) * tr.reaction;
   } else if (rescan) {
-    a.retarget = randRange(0.3, 0.6);
+    a.retarget = randRange(0.3, 0.6) * tr.reaction;
     let R;
     if (a.restT > 0) R = 1.2;
     else if (a.skirmish) R = 9;
     else if (reg.order === 'charge') R = reg.charging ? 9 : 3;
     else if (reg.order === 'move') R = 2.5;
     else R = W.ranged ? 3 : 6;
+    R *= tr.aggression;
+    if (a.behaviour === 'hothead' && reg.charging) R *= 1.5;
     let nt = w.nearestEnemy(a, R, W.cap || 2);
     if (!nt && (reg.charging || a.skirmish) && a.restT <= 0) {
-      nt = reg.targetReg ? w.nearestInReg(a, reg.targetReg, 30) : null;
-      if (!nt) nt = w.nearestEnemyAnywhere(a, a.skirmish ? 60 : 30, true);
+      nt = reg.targetReg ? w.nearestInReg(a, reg.targetReg, (a.behaviour === 'hothead' ? 50 : 30) * tr.aggression) : null;
+      if (!nt) nt = w.nearestEnemyAnywhere(a, (a.skirmish ? 60 : a.behaviour === 'hothead' ? 50 : 30) * tr.aggression, true);
       // far targets must be reachable on foot
       if (nt && !w.nav.trivial && Math.hypot(nt.x - a.x, nt.z - a.z) > 4 && !w.nav.raycast(a.x, a.z, nt.x, nt.z, 0)) nt = null;
     }
-    if (t && nt && nt !== t && w.distTo(a, nt) > w.distTo(a, t) - 1.2) nt = t;
-    if (nt !== t) { w.setTarget(a, nt); t = nt; }
+    if (keepSlot && nt && (nt.x - tmpS.x) ** 2 + (nt.z - tmpS.z) ** 2 > leash2 && w.distTo(a, nt) > W.reach + a.radius + nt.radius + 1) nt = null;
+    if (t && (a.targetHold > 0 || (nt && nt !== t && w.distTo(a, nt) > w.distTo(a, t) - 1.2 * tr.commitment))) nt = t;
+    if (a.behaviour === 'veteran' && nt?.fleeing && w.distTo(a, nt) > W.reach + a.radius + nt.radius + 1) nt = null;
+    if (nt !== t) { w.setTarget(a, nt); t = nt; a.targetHold = t ? tr.commitment : 0; }
     // missile troops pick shots on their own
     if (W.ranged && !t && (reg.order !== 'fire' || a.shootDelay < 0)) a.shotT = w.nearestEnemyAnywhere(a, a.weapon === W_JAV ? W.ranged.range : 32, false);
     // front-rank rotation: a spent man steps back and a fresh one comes up
-    if (t && a.stamina < 0.2 && reg.slotMap && !a.skirmish && rand() < 0.3) rotateRank(w, a);
+    if (t && a.stamina < 0.2 * tr.endurance && reg.slotMap && !a.skirmish && rand() < 0.3) rotateRank(w, a);
   }
 
   // ---------- missile weapons
@@ -365,18 +410,20 @@ export function thinkInf(w, a, dt) {
     a.faceH = Math.atan2(ux, uz);
     const reach = W.reach + a.radius + t.radius;
     let spd = 0;
-    if (d > reach + 0.25) spd = d > 7 ? (a.T.run || 5) * a.eager : Math.min(a.T.run || 5, 1.0 + (d - reach) * 1.3);
-    else if (d < reach - 0.45) spd = W.closeDist ? -0.55 : -1.1;
+    const spacing = (tr.caution - 1) * 0.5;
+    if (d > reach + Math.min(0.29, 0.25 + spacing)) spd = d > 7 ? (a.T.run || 5) * a.eager : Math.min(a.T.run || 5, 1.0 + (d - reach) * 1.3);
+    else if (d < reach - 0.45 + spacing) spd = (W.closeDist ? -0.55 : -1.1) * tr.caution;
+    if (a.behaviour === 'stalwart' && reg.fleeFrac > 0.2 && spd > 0) spd = Math.min(spd, 0.3);
     let px = 0, pz = 0;
     if (d < reach + 1.5) {
-      const c = Math.sin(w.time * 0.8 + a.id) * 0.45;
+      const c = Math.sin(w.time * 0.8 + a.id) * (a.behaviour === 'duellist' ? 0.9 : 0.45);
       px = -uz * c; pz = ux * c;
     }
     let k = 1;
     if (st.action === ACT_ATTACK) k = st.actionT > 0.35 && st.actionT < 0.55 ? 0.8 : 0.25;
     if (st.flinch > 0.3) k *= 0.3;
     // wavering men hang back
-    if (a.morale < 0.3 && d > reach) k *= 0.4;
+    if (a.morale < 0.3 + (tr.caution - 1) * 0.2 && d > reach) k *= 0.4;
     let gx = ux * spd + px, gz = uz * spd + pz;
     if (d > 4 && !w.nav.trivial) {
       const p = w.steerTo(a, t.x, t.z, 0, dt);
@@ -386,11 +433,19 @@ export function thinkInf(w, a, dt) {
     const cdMul = 1.6 - 0.6 * a.stamina + (a.morale < 0.3 ? 0.6 : 0);
     if (d <= reach + 0.3 && a.attackCd <= 0 && st.action === ACT_NONE && st.flinch < 0.4 &&
       Math.abs(wrapAngle(a.heading - a.faceH)) < 0.7 && a.weapon !== W_BANNER) {
-      const dur = randRange(W.atk[0], W.atk[1]) * (1.15 - a.stamina * 0.15);
+      if (a.behaviour === 'duellist' && a.feintReady) {
+        a.feintReady = false; st.start(ACT_BLOCK, 0.35);
+        a.attackCd = 0.45; a.dvx -= ux * 0.8; a.dvz -= uz * 0.8;
+        return;
+      }
+      const bash = a.behaviour === 'veteran' && a.weapon !== W_PIKE && a.shield !== SH_NONE && w.time >= a.bashAt && d < 0.45 + a.radius + t.radius;
+      let dur = bash ? 0.6 : randRange(W.atk[0], W.atk[1]) * (1.15 - a.stamina * 0.15);
+      if (a.behaviour === 'duellist') { a.duelFast = !a.duelFast; dur *= a.duelFast ? 0.7 : 1.3; }
       { // swing kind from his personal mix: 0 overhead, 1 thrust, 2 shield-bash
         const st3 = a.stats.atkStyle, rr = rand();
         st.start(ACT_ATTACK, dur, rr < st3[0] ? 0 : rr < st3[0] + st3[1] ? 1 : (a.shield ? 2 : 0));
       }
+      if (bash) { st.actionKind = 2; a.bashAt = w.time + 6; }
       a.atkTarget = t;
       a.attackCd = (dur + randRange(0.25, 1.3)) * cdMul;
       a.stamina -= 0.025;
@@ -417,7 +472,10 @@ export function thinkInf(w, a, dt) {
     const rx = -cz, rz = cx;
     const e = (tmpS.x - a.x) * rx + (tmpS.z - a.z) * rz;
     const lag = (tmpS.x - a.x) * cx + (tmpS.z - a.z) * cz;
-    let s = (a.T.run || 5) * a.eager * (lag < -8 ? 0.8 : 1);
+    const lead = a.behaviour === 'hothead' ? 3 : a.behaviour === 'shirker' ? -3 : 0;
+    let s = (a.T.run || 5) * a.eager * (lag < -8 + lead ? 0.8 : 1);
+    if (lead > 0 && lag > -lead) s *= 1.22;
+    else if (lead < 0) s *= 0.72;
     // queue behind comrades who are already fighting instead of piling into them
     if (reg.engaged) {
       if (lag < 0.5) s = Math.min(s, Math.max(0, lag + 0.5) * 2);
@@ -439,6 +497,8 @@ function slotSeek(w, a, dt) {
   const reg = a.reg;
   reg.slotPos(a.slot, tmpS);
   let tx = tmpS.x, tz = tmpS.z;
+  if (a.behaviour === 'shirker') { tx -= reg.cdx * 3; tz -= reg.cdz * 3; }
+  else if (a.coverUntil > w.time) { tx = a.coverX; tz = a.coverZ; }
   let dx = tx - a.x, dz = tz - a.z;
   let d = Math.hypot(dx, dz);
   const nav = w.nav;
@@ -463,7 +523,7 @@ function slotSeek(w, a, dt) {
   const lim = d > 3 ? (a.T.run || 5) * a.eager : Math.max(a.T.march * 1.4, 1);
   const vl = Math.hypot(vx, vz);
   if (vl > lim) { vx *= lim / vl; vz *= lim / vl; }
-  if (d < 0.25 && reg.avx === 0 && reg.avz === 0) { vx = 0; vz = 0; }
+  if (d < 0.25 / (a.traits?.discipline || 1) && reg.avx === 0 && reg.avz === 0) { vx = 0; vz = 0; }
   a.dvx = vx; a.dvz = vz;
   if (d < 2.5) a.faceH = reg.facing;
 }
@@ -577,6 +637,9 @@ export function actionEvent(w, a, act) {
         }
       } else {
         w.resolveMelee(a, a.x, a.z, t, a.weapon, a.dmgMul, false);
+      }
+      if (a.behaviour === 'veteran' && !isActive(t)) {
+        a.reformUntil = w.time + 1.6; w.setTarget(a, null);
       }
     }
     return;

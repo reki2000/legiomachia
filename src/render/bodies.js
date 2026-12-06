@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {
   J, poseHuman, poseHumanFar, setBasisYaw, weaponHidden, SEAT_GROUND, SEAT_ROW,
-  W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER,
+  W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER,
   SH_ROUND, SH_RECT, SH_SMALL, SH_NONE, ACT_SHOOT, ACT_RELOAD,
 } from '../anim/human.js';
 import { Q, E, ANIMALS } from '../anim/quadruped.js';
@@ -155,6 +155,23 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       box.seg(ax, ay, az, ax + gx * 0.2, ay + gy * 0.2, az + gz * 0.2, rx, ry, rz, 0.09, 0.06, L.legs);
     }
   }
+  // A sheathed sidearm stays visible until drawn; the main missile weapon is
+  // represented on the back. Both reuse existing segment pools at close LOD.
+  if (lod === 0 && L.sidearmWeapon !== undefined) {
+    const rl = Math.hypot(rx, ry, rz) || 1;
+    if (weapon !== L.sidearmWeapon) {
+      const ax = px - rx / rl * 0.23, ay = py - ry / rl * 0.23, az = pz - rz / rl * 0.23;
+      const len = L.sidearmWeapon === W_DAGGER ? 0.30 : 0.52;
+      box.seg(ax, ay, az, ax - ux * len - fx * 0.12, ay - uy * len - fy * 0.12, az - uz * len - fz * 0.12,
+        rx, ry, rz, 0.065, 0.045, L.belt);
+      box.seg(ax, ay, az, ax + ux * 0.13, ay + uy * 0.13, az + uz * 0.13, rx, ry, rz, 0.035, 0.035, L.metal);
+    } else if (L.primaryWeapon === W_BOW || L.primaryWeapon === W_XBOW) {
+      const ax = nx - fx * 0.2, ay = ny - fy * 0.2, az = nz - fz * 0.2;
+      box.seg(ax + ux * 0.22, ay + uy * 0.22, az + uz * 0.22,
+        px - fx * 0.2 - ux * 0.18, py - fy * 0.2 - uy * 0.18, pz - fz * 0.2 - uz * 0.18,
+        rx, ry, rz, 0.045, 0.045, L.wood);
+    }
+  }
   // ---- weapon
   const wb = J.WBASE * 3, wt = J.WTIP * 3;
   if (!hideWeapon) {
@@ -167,7 +184,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       return [mx, my, mz];
     };
     switch (weapon) {
-      case W_SWORD:
+      case W_SWORD: case W_DAGGER:
         box.seg(j[wb], j[wb + 1], j[wb + 2], j[wt], j[wt + 1], j[wt + 2], rx, ry, rz, L.weaponVariant === 1 ? 0.075 : L.weaponVariant === 2 ? 0.035 : 0.05, 0.014, L.metal);
         break;
       case W_SPEAR: case W_PIKE: case W_JAV: {
