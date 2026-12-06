@@ -13,7 +13,7 @@ const MAP = {
   '落橋の渡河戦': 'River Crossing', '港の上陸戦': 'Harbour Landing', '攻城戦': 'Siege', '沼地の戦い': 'Marsh',
   '村落戦': 'Village', '峠の伏撃': 'Mountain Ambush', '凍河の戦い': 'Frozen River', '決壊洪水': 'Dam Burst',
   '燃える都': 'Burning City', '崩れる峠': 'Landslide Pass', '海戦接舷': 'Galley Boarding', '火攻めの森': 'Forest Fire',
-  '海岸平野': 'Coastal Plain',
+  '海岸平野': 'Coastal Plain', '関門の戦い': 'Walled Pass',
   '晴れ': 'Clear', '霧': 'Fog', '雨': 'Rain', '夕暮れ': 'Dusk', '夜': 'Night', '雪': 'Snow',
   '殲滅戦': 'Annihilation', '拠点占領': 'Capture', '増援': 'Reinforcements', '輜重護衛': 'Escort',
   '小 (~800)': 'Small (~800)', '中 (~2000)': 'Medium (~2000)', '大 (~4500)': 'Large (~4500)',

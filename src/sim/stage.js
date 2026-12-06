@@ -45,6 +45,7 @@ export const STAGE_NAMES = {
   flood: L('決壊洪水', 'Dam Burst'), firestorm: L('燃える都', 'Burning City'), landslide: L('崩れる峠', 'Landslide Pass'), naval: L('海戦接舷', 'Galley Boarding'),
   burnforest: L('火攻めの森', 'Forest Fire'),
   coastal: L('海岸平野', 'Coastal Plain'),
+  wallpass: L('関門の戦い', 'Walled Pass'),
 };
 // the families share behaviour (AI, engineering tasks, navigation); the id picks the variant
 export const STAGE_FAMILY = {
@@ -55,6 +56,7 @@ export const STAGE_FAMILY = {
   flood: 'river', firestorm: 'siege', landslide: 'field', naval: 'harbor',
   burnforest: 'field',
   coastal: 'field',
+  wallpass: 'siege',
 };
 
 export class Stage {
@@ -77,6 +79,7 @@ export class Stage {
     this.stakeGrid = new Map();
     this.river = null; this.city = null; this.harbor = null;
     this.coastal = null;        // coastal: open sandy shore, dunes & lagoon {shore, lagoon}
+    this.wallpass = null;       // wallpass: valley pass half-width closed by a cross-wall {halfW}
     this.rings = null;          // siege: concentric fortress rings, outer first [{poly, L, zS, zN, T, H, terr, top, gate, sally}]
     this.pond = null;           // siege: the western valley pond {x, z, rx, rz}
     this.corridors = null;      // siege: gate-to-gate assault corridors (gentler banks)
@@ -198,6 +201,7 @@ export class Stage {
   terrainExact(x, z) {
     if (this.harbor) return this.harborHeight(x, z);
     if (this.coastal) return this.coastalHeight(x, z);
+    if (this.wallpass) return this.wallpassHeight(x, z);
     if (this.rings) return this.siegeHeight(x, z);
     let h = this.base(x, z);
     const R = this.river;
@@ -232,6 +236,21 @@ export class Stage {
       }
     }
     return h;
+  }
+
+  // ---------------------------------------------------------------- walled valley pass
+  // Broad valley floor (~190 m wide at the cross-wall, widening north & south) flanked by
+  // high rocky mountain shoulders that anchor both ends of the cross-wall.
+  wallpassHalf(z) { return this.wallpass.halfW + 45 * smoothstep(30, 180, Math.abs(z - 18)) * this.S; }
+  wallpassHeight(x, z) {
+    let h = this.base(x, z) * 0.45;
+    const hw = this.wallpassHalf(z);
+    const d = Math.abs(x) - hw;
+    // steep rocky mountain shoulders closing the valley flanks past the nav step limit
+    h += smoothstep(0, 14, d) * (28 + 6 * Math.sin(z * 0.032 + x * 0.02));
+    // level the valley floor around the cross-wall so wall, gate, ramps and ladders sit cleanly at y=0
+    const m = smoothstep(36, 12, Math.abs(z - 18)) * smoothstep(hw + 6, hw - 8, Math.abs(x));
+    return h * (1 - m);
   }
 
   // ---------------------------------------------------------------- coastal plain
@@ -488,6 +507,7 @@ export function buildStage(id, scale) {
   const st = new Stage(id, scale);
   if (st.kind === 'river') buildRiver(st);
   else if (st.kind === 'harbor') buildHarbor(st);
+  else if (id === 'wallpass') buildWallpass(st);
   else if (st.kind === 'siege') buildSiege(st);
   if (id === 'hills') st.hilly = true;
   if (id !== 'field' && id !== 'forest' && id !== 'burnforest') st.sloped = true;
@@ -533,6 +553,49 @@ function buildIce(st) {
       const i = iz * st.rw + ix;
       st.floor[i] = st.WL - 0.08; st.flags[i] = F_ICE;
     }
+  }
+}
+
+// Walled pass: a broad mountain valley closed by a fortified cross-wall with one gate,
+// towers, inner ramps and garrison huts behind the line. Reuses siege wall/ladder/ram mechanics.
+function buildWallpass(st) {
+  const S = st.S;
+  const halfW = Math.round(92 * S);
+  const L = Math.round(108 * S); // anchored into both rocky valley shoulders
+  const z0 = 16, z1 = 20, T = 4, H = 7.5;
+  st.wallpass = { halfW };
+  st.needsNav = true;
+  st.sloped = true;
+  const C = st.city = {
+    L, z0, z1, zb: Math.round(120 * S), H, T, camp: false,
+    keepX: 0, keepZ: Math.round(66 * S),
+    wallLine: [{ x0: -halfW, z0, x1: halfW, z0, h: H, nx: 0, nz: -1, front: true }],
+  };
+  st.initRaster(-L - 20, z0 - 24, L + 20, C.zb + 24);
+  // cross-wall rasterized across the pass, split at the central gate
+  const g = { x0: -5, x1: 5, z0, z1, hp: 2200, maxHp: 2200, alive: true, cx: 0, cz: z0, h: H, base: 0 };
+  st.setRect(-L, z0, L, z1, H, F_WALL);
+  st.setRect(g.x0, g.z0, g.x1, g.z1, H, F_GATE);
+  st.gates.push(g);
+  st.structs.push({ type: 'wall', x0: -L, z0, x1: g.x0, z1, h: H, top: H, outerZ: z0, palisade: false });
+  st.structs.push({ type: 'wall', x0: g.x1, z0, x1: L, z1, h: H, top: H, outerZ: z0, palisade: false });
+  // 5 bastion towers along the cross-wall
+  const tw = 8;
+  for (const tx of [-Math.round(88 * S), -Math.round(48 * S), -11, 11, Math.round(48 * S), Math.round(88 * S)]) {
+    st.setRect(tx - tw / 2, z0 - 2, tx + tw / 2, z1 + 2, H, F_TOWER);
+    st.structs.push({ type: 'tower', x0: tx - tw / 2, z0: z0 - 2, x1: tx + tw / 2, z1: z1 + 2, h: H + 4, top: H + 0.05, palisade: false });
+  }
+  // 3 inner stair ramps behind the cross-wall
+  for (const rx of [-Math.round(70 * S), -Math.round(30 * S), Math.round(36 * S)]) {
+    st.setRect(rx, z1, rx + 16, z1 + 4, x => H * clamp((x - rx) / 16, 0, 1), F_RAMP);
+    st.structs.push({ type: 'ramp', x0: rx, z0: z1 + 2, x1: rx + 16, z1: z1 + 2, w: 4, base: 0, h: H });
+  }
+  // small garrison barracks behind the wall (kept clear of the central gate road)
+  for (const [bx, bz, bw, bd] of [[-46, 48, 16, 9], [30, 48, 16, 9], [-44, 68, 14, 9], [32, 68, 14, 9]]) {
+    const x0 = bx * S, z0b = bz * S, x1 = (bx + bw) * S, z1b = (bz + bd) * S;
+    const top = st.terrainExact((x0 + x1) / 2, (z0b + z1b) / 2) + 4.4;
+    st.setRect(x0, z0b, x1, z1b, top, F_HOUSE);
+    st.structs.push({ type: 'house', x0, z0: z0b, x1, z1: z1b, h: top, roof: rand() });
   }
 }
 

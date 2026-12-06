@@ -106,6 +106,9 @@ export function buildTerrain(scene, stage) {
         const dx = Math.abs(x - l - 4 * Math.sin(z * 0.08));
         road = Math.max(road, smoothstep(5.5, 2.2, dx) * smoothstep(140, 80, Math.abs(z)) * 0.75);
       }
+    } else if (stage.wallpass) {
+      const dx = Math.abs(x - Math.sin(z * 0.015) * 4 * smoothstep(24, 120, Math.abs(z - 18)));
+      road = Math.max(road, smoothstep(8, 3.8, dx) * smoothstep(260, 180, Math.abs(z)));
     } else if (stage.id === 'field' || stage.id === 'hills') {
       const rx = -38 + Math.sin(z * 0.011 + 0.4) * 18;
       road = Math.max(road, smoothstep(6.5, 3.0, Math.abs(x - rx)) * 0.55);

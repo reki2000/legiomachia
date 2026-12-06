@@ -114,6 +114,7 @@ export function buildScenario(world, stageKind, sizeKey = 'M', seed = 7) {
   if (eraHandled) { /* deployed by the era pack */ }
   else if (st.kind === 'river') river(b, st);
   else if (st.kind === 'harbor') { harbor(b, st); if (st.id === 'naval') navalMarines(b, st); }
+  else if (st.id === 'wallpass') wallpass(b, st);
   else if (st.kind === 'siege') siege(b, st);
   else if (st.id === 'ambush') ambush(b, st);
   else if (st.id === 'coastal') coastal(b, st);
@@ -379,6 +380,54 @@ function harbor(b, st) {
   b.general(0, -E - X(74), zf - Z(18), 6);
   // and all of them are still out at sea
   b.w.landing = new Landing(b.w);
+}
+
+// ------------------------------------------------------------------ walled pass
+// A mountain valley closed by a single fortified cross-wall: defenders hold the wall and
+// gatehouse; attackers must smash the gate or ladder the parapet.
+function wallpass(b, st) {
+  const C = st.city, S = st.S;
+  const X = v => v * S;
+  const wz = (C.z0 + C.z1) / 2;
+  b.armies[0].posture = 'assault';
+  b.armies[1].posture = 'defend';
+  // Blue: garrison on the cross-wall and reserves behind the gate
+  b.reg(1, 'archer', 14, 2, X(-68), wz, L('関壁弓兵 西', 'Wall Archers West'), { wing: L('関壁', 'Cross-wall') });
+  b.reg(1, 'archer', 14, 2, X(-32), wz, L('関壁弓兵 中西', 'Wall Archers Centre-West'), { wing: L('関壁', 'Cross-wall') });
+  b.reg(1, 'xbow', 12, 2, 0, wz, L('関門弩兵', 'Gate Crossbowmen'), { wing: L('関壁', 'Cross-wall') });
+  b.reg(1, 'archer', 14, 2, X(32), wz, L('関壁弓兵 中東', 'Wall Archers Centre-East'), { wing: L('関壁', 'Cross-wall') });
+  b.reg(1, 'archer', 14, 2, X(68), wz, L('関壁弓兵 東', 'Wall Archers East'), { wing: L('関壁', 'Cross-wall') });
+  b.reg(1, 'spear', 14, 2, X(-84), wz, L('関壁守備隊 西', 'Wall Garrison West'), { wing: L('関壁', 'Cross-wall'), q: 0.6 });
+  b.reg(1, 'spear', 14, 2, X(84), wz, L('関壁守備隊 東', 'Wall Garrison East'), { wing: L('関壁', 'Cross-wall'), q: 0.6 });
+  b.reg(1, 'pike', 14, 6, 0, C.z1 + 16, L('関門ファランクス', 'Gate Phalanx'), { wing: L('関内', 'Reserve'), q: 0.65 });
+  b.reg(1, 'axe', 12, 5, X(-24), C.z1 + 26, L('関内斧兵', 'Garrison Axemen'), { wing: L('関内', 'Reserve'), q: 0.55 });
+  b.reg(1, 'sword', 12, 5, X(24), C.z1 + 26, L('関内守備隊', 'Garrison Infantry'), { wing: L('関内', 'Reserve'), q: 0.55 });
+  b.reg(1, 'cata', 6, 2, 0, C.z1 + 42, L('遊撃騎兵', 'Reserve Cavalry'), { wing: L('関内', 'Reserve'), role: 'reserve', q: 0.75 });
+  b.officer(1, L('関壁', 'Cross-wall'), X(22), C.z1 + 8, L('関壁将', 'Wall commander'));
+  b.officer(1, L('関内', 'Reserve'), 0, C.z1 + 36, L('関内将', 'Garrison commander'));
+  b.general(1, 0, C.keepZ, 5);
+
+  // Red: assault force with rams, ladders, cohorts and onagers
+  b.reg(0, 'ram', 1, 1, -6, C.z0 - 26, L('破城槌 I', 'Battering Ram I'), { wing: L('中央', 'Centre'), fixed: true });
+  b.reg(0, 'ram', 1, 1, 6, C.z0 - 34, L('破城槌 II', 'Battering Ram II'), { wing: L('中央', 'Centre'), fixed: true });
+  b.reg(0, 'sword', 16, 6, X(-38), C.z0 - 36, L('第1大隊', '1st Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'sword', 16, 6, 0, C.z0 - 42, L('第2大隊', '2nd Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'sword', 16, 6, X(38), C.z0 - 36, L('第3大隊', '3rd Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'spear', 16, 5, X(-72), C.z0 - 38, L('第4大隊', '4th Cohort'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.reg(0, 'axe', 14, 5, X(72), C.z0 - 38, L('同盟斧兵', 'Allied Axemen'), { wing: L('左翼', 'Left wing'), q: 0.5 });
+  b.reg(0, 'archer', 20, 4, X(-36), C.z0 - 22, L('弓兵隊 右', 'Archers Right'), { wing: L('右翼', 'Right wing') });
+  b.reg(0, 'archer', 20, 4, X(36), C.z0 - 22, L('弓兵隊 左', 'Archers Left'), { wing: L('左翼', 'Left wing') });
+  b.reg(0, 'sling', 16, 3, 0, C.z0 - 20, L('投石兵', 'Slingers'), { wing: L('中央', 'Centre') });
+  b.reg(0, 'engineer', 10, 2, X(-32), C.z0 - 50, L('梯子隊 I', 'Ladder Crew I'), { wing: L('右翼', 'Right wing'), q: 0.65 });
+  b.reg(0, 'engineer', 10, 2, X(32), C.z0 - 50, L('梯子隊 II', 'Ladder Crew II'), { wing: L('左翼', 'Left wing'), q: 0.65 });
+  b.reg(0, 'sword', 16, 5, 0, C.z0 - 66, L('古参兵', 'Veterans'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.8 });
+  b.reg(0, 'onager', 3, 1, 0, C.z0 - 78, L('投石機隊', 'Onager Battery'), { wing: L('中央', 'Centre'), fixed: true });
+  b.reg(0, 'cav', 6, 2, X(-70), C.z0 - 66, L('騎兵', 'Cavalry'), { wing: L('予備', 'Reserve'), role: 'reserve' });
+  b.officer(0, L('右翼', 'Right wing'), X(-56), C.z0 - 58, L('右翼将', 'Right wing commander'));
+  b.officer(0, L('中央', 'Centre'), 0, C.z0 - 56, L('中央将', 'Centre commander'));
+  b.officer(0, L('左翼', 'Left wing'), X(56), C.z0 - 58, L('左翼将', 'Left wing commander'));
+  b.officer(0, L('予備', 'Reserve'), 0, C.z0 - 88, L('予備将', 'Reserve commander'));
+  b.general(0, 0, C.z0 - 98, 6);
 }
 
 // ------------------------------------------------------------------ siege
