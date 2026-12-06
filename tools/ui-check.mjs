@@ -495,14 +495,25 @@ try {
     pe.on('pageerror', e => pageErrors.push('en: ' + e.message));
     await pe.goto(`${BASE}/?size=S&stage=field`, { waitUntil: 'load', timeout: 120000 });
     await pe.waitForFunction(() => window.__battle, null, { timeout: 120000 }).catch(() => {});
-    const en = await pe.evaluate(() => ({ lang: document.documentElement.lang, fn: document.getElementById('fn0').textContent, stage: document.getElementById('stageTitle').textContent, sel: document.getElementById('sLang').value }));
-    if (en.lang === 'en' && /Legion/.test(en.fn) && /Open Field/.test(en.stage) && en.sel === 'auto') pass(`(h) en-US browser shows the English HUD (${en.stage} / ${en.fn})`);
+    const en = await pe.evaluate(() => ({ lang: document.documentElement.lang, fn: document.getElementById('fn0').textContent, stage: document.getElementById('stageTitle').textContent, on: (document.querySelector('#langSw button.on') || {}).dataset?.lang }));
+    if (en.lang === 'en' && /Legion/.test(en.fn) && /Open Field/.test(en.stage) && en.on === 'en') pass(`(h) en-US browser shows the English HUD (${en.stage} / ${en.fn})`);
     else fail(`(h) English HUD missing: ${JSON.stringify(en)}`);
     await pe.goto(`${BASE}/?size=S&stage=field&lang=ja`, { waitUntil: 'load', timeout: 120000 });
     await pe.waitForFunction(() => window.__battle, null, { timeout: 120000 }).catch(() => {});
     const ja = await pe.evaluate(() => document.getElementById('stageTitle').textContent);
     if (/平原の会戦/.test(ja)) pass('(h) ?lang=ja overrides an English browser');
     else fail(`(h) ?lang=ja ignored: ${ja}`);
+    // the JP/EN switch reloads in English and puts lang=en in the URL; speed/cam menus land in the URL too
+    await pe.click('#langSw button[data-lang="en"]');
+    await pe.waitForFunction(() => window.__battle && document.documentElement.lang === 'en', null, { timeout: 120000 }).catch(() => {});
+    const sw = await pe.evaluate(() => ({ url: location.search, stage: document.getElementById('stageTitle').textContent }));
+    if (/lang=en/.test(sw.url) && /Open Field/.test(sw.stage)) pass('(h) JP/EN switch → English, lang=en in the URL');
+    else fail(`(h) JP/EN switch: ${JSON.stringify(sw)}`);
+    await pe.selectOption('#sSpeed', '2').catch(() => {});
+    await pe.evaluate(() => { const c = document.getElementById('sCam'); c.value = 'overview'; c.dispatchEvent(new Event('change')); });
+    const q = await pe.evaluate(() => location.search);
+    if (/speed=2/.test(q) && /cam=overview/.test(q)) pass('(h) speed / camera menus are reflected in the URL');
+    else fail(`(h) menu choices not in the URL: ${q}`);
     await ctxEn.close().catch(() => {});
   }
 

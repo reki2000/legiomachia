@@ -19,7 +19,7 @@ import { Sound } from './sound.js';
 import { Weather, WEATHER } from './weather.js';
 import { Objective, MODES } from './sim/objective.js';
 import { Minimap } from './minimap.js';
-import { L, getLangPref, setLangPref } from './i18n.js';
+import { L, LANG, setLangPref } from './i18n.js';
 import { translateDom } from './i18n-dom.js';
 translateDom();
 
@@ -233,8 +233,15 @@ function onWorldEvent(type, data) {
 // ------------------------------------------------------------------ UI
 $('bStart').onclick = () => startBattle();
 $('bPause').onclick = () => togglePause();
-$('sLang').value = getLangPref();
-$('sLang').onchange = () => setLangPref($('sLang').value);
+// JP / EN switch (top right): the active language is marked; picking the other saves it and reloads
+for (const b of document.querySelectorAll('#langSw button')) {
+  b.classList.toggle('on', b.dataset.lang === LANG);
+  b.setAttribute('aria-pressed', b.dataset.lang === LANG ? 'true' : 'false');
+  b.onclick = () => { if (b.dataset.lang !== LANG) setLangPref(b.dataset.lang); };
+}
+// menu choices that apply without a reload still go into the URL, so a copied
+// address reproduces what is on screen
+const setParam = (k, v) => { const u = new URL(location.href); u.searchParams.set(k, v); history.replaceState(null, '', u); };
 // small screens: the control bar keeps start/pause and speed; everything else folds into a sheet
 // that 設定 opens above the bar (CSS hides .sec items unless #controls.open)
 $('bMore').onclick = () => {
@@ -242,8 +249,9 @@ $('bMore').onclick = () => {
   $('bMore').setAttribute('aria-expanded', open ? 'true' : 'false');
 };
 $('app').addEventListener('pointerdown', () => { $('controls').classList.remove('open'); $('bMore').setAttribute('aria-expanded', 'false'); });
-$('sSpeed').onchange = e => { timeScale = Number(e.target.value); slowmo = false; };
-$('sCam').onchange = e => setCam(e.target.value);
+$('sSpeed').onchange = e => { timeScale = Number(e.target.value); slowmo = false; setParam('speed', e.target.value); };
+if (['0.5', '1', '2', '4'].includes(params.get('speed'))) { $('sSpeed').value = params.get('speed'); timeScale = Number(params.get('speed')); }
+$('sCam').onchange = e => { setCam(e.target.value); setParam('cam', e.target.value); };
 // background music: on by default, starts with the first click / key press (browsers block audio before that)
 {
   let saved = null;
@@ -267,6 +275,9 @@ function buildShareURL() {
   u.searchParams.set('diff', diffVal);
   u.searchParams.set('era', $('sEra').value);
   if ($('sEra0').value !== $('sEra').value || $('sEra1').value !== $('sEra').value) { u.searchParams.set('era0', $('sEra0').value); u.searchParams.set('era1', $('sEra1').value); }
+  else { u.searchParams.delete('era0'); u.searchParams.delete('era1'); }
+  const sp = $('sSpeed').value; if (sp !== '1') u.searchParams.set('speed', sp); else u.searchParams.delete('speed');
+  u.searchParams.set('lang', LANG);
   return u.toString();
 }
 const reload = () => { location.href = buildShareURL(); };

@@ -40,10 +40,10 @@ export const EN = LANG === 'en';
 // pick the string (or any value) for the current language; en falls back to ja
 export function L(ja, en) { return EN && en !== undefined ? en : ja; }
 
-// save 'ja' | 'en' | 'auto' and reload; a ?lang= param is dropped so the choice applies
+// save 'ja' | 'en' and reload with ?lang= set, so the URL carries the choice
 export function setLangPref(pref) {
-  try { localStorage.setItem(KEY, pref); } catch (e) { /* private mode: URL param below still works */ }
+  try { localStorage.setItem(KEY, pref); } catch (e) { /* private mode: the URL param still works */ }
   const url = new URL(location.href);
-  url.searchParams.delete('lang');
+  url.searchParams.set('lang', pref);
   location.href = url.toString();
 }
