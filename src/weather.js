@@ -6,36 +6,37 @@ import { cosmeticRand } from './util.js'; // rain/star placement is visual only
 // env: speed = movement multiplier, acc = missile accuracy, vis = how far men notice the enemy
 export const WEATHER = {
   clear: {
-    name: '晴れ', top: 0x5f86c0, bottom: 0xc9c2ac, fog: 0xc9c2ac, near: 180, far: 950,
+    name: L('晴れ', 'Clear'), top: 0x5f86c0, bottom: 0xc9c2ac, fog: 0xc9c2ac, near: 180, far: 950,
     hemiSky: 0xdfe8ff, hemiGround: 0x6a5a3a, hemi: 1.35, sun: 2.0, sunColor: 0xfff0d0, sunPos: [-120, 160, 80],
     rain: 0, stars: 0, env: { speed: 1, acc: 1, vis: 1 },
   },
   fog: {
-    name: '霧', top: 0x9aa4ac, bottom: 0xc8cdcf, fog: 0xc8cdcf, near: 15, far: 230,
+    name: L('霧', 'Fog'), top: 0x9aa4ac, bottom: 0xc8cdcf, fog: 0xc8cdcf, near: 15, far: 230,
     hemiSky: 0xe8eef0, hemiGround: 0x7a7a70, hemi: 1.45, sun: 0.9, sunColor: 0xfff4e0, sunPos: [-120, 160, 80],
     rain: 0, stars: 0, env: { speed: 1, acc: 0.85, vis: 0.55 },
   },
   rain: {
-    name: '雨', top: 0x59636e, bottom: 0x8c949a, fog: 0x8c949a, near: 40, far: 420,
+    name: L('雨', 'Rain'), top: 0x59636e, bottom: 0x8c949a, fog: 0x8c949a, near: 40, far: 420,
     hemiSky: 0xc8d4e0, hemiGround: 0x4a4a3c, hemi: 1.1, sun: 0.6, sunColor: 0xdde6ee, sunPos: [-120, 160, 80],
     rain: 1, stars: 0, env: { speed: 0.92, acc: 0.7, vis: 0.8 },
   },
   dusk: {
-    name: '夕暮れ', top: 0x3a4a7a, bottom: 0xe08850, fog: 0xd89060, near: 150, far: 800,
+    name: L('夕暮れ', 'Dusk'), top: 0x3a4a7a, bottom: 0xe08850, fog: 0xd89060, near: 150, far: 800,
     hemiSky: 0xffc8a0, hemiGround: 0x4a3a2a, hemi: 0.95, sun: 1.8, sunColor: 0xff9a50, sunPos: [-200, 45, 60],
     rain: 0, stars: 0.25, env: { speed: 1, acc: 1, vis: 0.9 },
   },
   night: {
-    name: '夜', top: 0x050912, bottom: 0x1c2840, fog: 0x141d30, near: 30, far: 400,
+    name: L('夜', 'Night'), top: 0x050912, bottom: 0x1c2840, fog: 0x141d30, near: 30, far: 400,
     hemiSky: 0x6a80c0, hemiGround: 0x1a1a2a, hemi: 0.8, sun: 0.7, sunColor: 0x8aa0e0, sunPos: [100, 140, -60],
     rain: 0, stars: 1, env: { speed: 1, acc: 0.85, vis: 0.6 },
   },
   snow: {
-    name: '雪', top: 0x8fa3b8, bottom: 0xd8dde2, fog: 0xd8dde2, near: 60, far: 500,
+    name: L('雪', 'Snow'), top: 0x8fa3b8, bottom: 0xd8dde2, fog: 0xd8dde2, near: 60, far: 500,
     hemiSky: 0xe8eef4, hemiGround: 0x8a9098, hemi: 1.25, sun: 1.1, sunColor: 0xeef2ff, sunPos: [-80, 120, 40],
     rain: 0.7, stars: 0, snow: 1, env: { speed: 0.95, acc: 0.85, vis: 0.75 },
   },
 };
+import { L } from './i18n.js';
 
 const NUM = ['near', 'far', 'hemi', 'sun', 'rain', 'stars'];
 const COL = ['top', 'bottom', 'fog', 'hemiSky', 'hemiGround', 'sunColor'];

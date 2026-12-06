@@ -152,3 +152,52 @@ button:disabled { opacity: 0.45; cursor: default; }
   #soldier { top: 64px; bottom: auto; max-height: 48vh; font-size: 11px; }
   #launcher { top: 64px; }
 }
+
+/* ---- frameless HUD ----
+   No boxed windows: text sits straight on the battlefield over soft edge
+   fades, controls are plain text with an underline for hover/active state,
+   and colour is kept for the two armies and the one primary action. */
+:root { --fade: rgba(8, 7, 6, 0.62); --ink: #f2ede2; --muted: #c9c0ae; --accent: #e8c870; }
+html, body { font-feature-settings: "tnum"; }
+.panel { background: none; border: 0; border-radius: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55); }
+#status { background: radial-gradient(farthest-side at 0 0, var(--fade), rgba(8, 7, 6, 0.3) 55%, transparent); padding: 12px 56px 26px 16px; }
+#status .title { color: var(--ink); font-weight: 600; letter-spacing: 0.02em; font-size: 15px; }
+#status .appName { display: none; }
+#status #stats { display: none; }
+#hud.perf-on #status #stats { display: block; }
+#objective { color: var(--accent); font-size: 13px; }
+#controls { background: linear-gradient(to top, var(--fade), rgba(8, 7, 6, 0.3) 70%, transparent); border: 0; padding: 0 12px; gap: 14px; }
+button, select { background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; color: var(--ink); padding: 4px 2px; text-shadow: inherit; }
+select { appearance: none; -webkit-appearance: none; background: transparent; border-bottom: 1px dotted rgba(255, 255, 255, 0.35); }
+select option { background: #1b1712; color: var(--ink); }
+button:hover, select:hover, button:focus-visible, select:focus-visible { border-color: var(--accent); outline: none; }
+button.primary { background: none; color: #f08a6a; font-weight: 600; }
+button.primary:disabled { display: none; }
+label { color: var(--muted); }
+label select { color: var(--ink); }
+.orders button { border-bottom-color: rgba(255, 255, 255, 0.12); }
+#tree, #selPanel { background: linear-gradient(to right, var(--fade), rgba(8, 7, 6, 0.25) 80%, transparent); }
+#soldier { background: linear-gradient(to left, var(--fade), rgba(8, 7, 6, 0.25) 80%, transparent); }
+#tree .reg.sel { background: none; color: var(--accent); }
+#tree .reg:hover, #tree .wing:hover, #tree .army:hover { background: none; text-decoration: underline; }
+#minimapPanel { background: none; }
+#minimap { border-radius: 50%; opacity: 0.85; }
+#results { background: rgba(10, 9, 7, 0.86); border: 0; }
+#help { background: linear-gradient(to left, var(--fade), transparent); }
+#help.min { background: none; }
+#launcher button { writing-mode: horizontal-tb; border: 0; background: none; font-size: 12px; padding: 2px 6px; opacity: 0.7; text-align: left; }
+#launcher button:hover { opacity: 1; }
+/* close buttons only appear where a pointer can hover the panel */
+.pClose { opacity: 0; border: 0; transition: opacity 0.2s; }
+.panel:hover > .pClose { opacity: 0.6; }
+@media (pointer: coarse) { .pClose { opacity: 0.45; } }
+#log { font-size: 14px; }
+#log div:nth-last-child(n+4) { display: none; }
+/* every screen size: the bar keeps start/pause, speed and 設定; setup and display
+   options open as a sheet above it (left column on wide screens) */
+#bMore { display: inline-block; }
+#controls > .sec { display: none; }
+#controls.open { z-index: 60; flex-wrap: wrap; white-space: normal; overflow-x: hidden; overflow-y: auto; max-height: 75vh; align-content: flex-end; padding-top: 14px; background: rgba(10, 9, 7, 0.92); }
+#controls.open > .sec { display: flex; order: -1; flex: 1 1 100%; justify-content: space-between; align-items: center; gap: 8px; }
+#controls.open > #advFold { display: block; }
+@media (min-width: 701px) and (min-height: 501px) { #controls.open { right: auto; width: 400px; } }

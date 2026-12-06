@@ -224,7 +224,7 @@ try {
     executablePath: exe,
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'],
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, locale: 'ja-JP' });
   const cdp = makeCdp(page);
   page.on('pageerror', e => pageErrors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') pageErrors.push('console: ' + m.text()); });
@@ -296,7 +296,7 @@ try {
     else fail(`(e) applyQuality mismatch at Q${qInfo.quality}: pixelRatio ${qInfo.pixelRatio}, poseSkip ${qInfo.poseSkip}, expected ${wantPr}/${QUAL_SKIP[qInfo.quality]}`);
 
     // ------------------------------------------------ (f) phone page: layout + touch
-    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ja-JP' });
     const p2 = await ctx2.newPage();
     const cdp2 = makeCdp(p2);
     p2.on('pageerror', e => pageErrors.push('phone: ' + e.message));
@@ -455,7 +455,7 @@ try {
     else fail(`(g) ?era=japan faction names: ${JSON.stringify(fn)}`);
 
     // panel collapse on the phone viewport: close everything, reopen from the launcher
-    const p4 = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+    const p4 = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ja-JP' })).newPage();
     p4.on('pageerror', e => pageErrors.push('panels: ' + e.message));
     await p4.goto(`${BASE}/?size=S&stage=field`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     const okP = await p4.waitForFunction(() => window.__battle, null, { timeout: 120000 }).then(() => true).catch(() => false);
@@ -486,6 +486,24 @@ try {
       else fail('(g) panel state did not persist across reload');
     }
     await p4.close().catch(() => {});
+  }
+
+  // (h) language: an English browser gets the English HUD; ?lang=ja overrides it
+  {
+    const ctxEn = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'en-US' });
+    const pe = await ctxEn.newPage();
+    pe.on('pageerror', e => pageErrors.push('en: ' + e.message));
+    await pe.goto(`${BASE}/?size=S&stage=field`, { waitUntil: 'load', timeout: 120000 });
+    await pe.waitForFunction(() => window.__battle, null, { timeout: 120000 }).catch(() => {});
+    const en = await pe.evaluate(() => ({ lang: document.documentElement.lang, fn: document.getElementById('fn0').textContent, stage: document.getElementById('stageTitle').textContent, sel: document.getElementById('sLang').value }));
+    if (en.lang === 'en' && /Legion/.test(en.fn) && /Open Field/.test(en.stage) && en.sel === 'auto') pass(`(h) en-US browser shows the English HUD (${en.stage} / ${en.fn})`);
+    else fail(`(h) English HUD missing: ${JSON.stringify(en)}`);
+    await pe.goto(`${BASE}/?size=S&stage=field&lang=ja`, { waitUntil: 'load', timeout: 120000 });
+    await pe.waitForFunction(() => window.__battle, null, { timeout: 120000 }).catch(() => {});
+    const ja = await pe.evaluate(() => document.getElementById('stageTitle').textContent);
+    if (/平原の会戦/.test(ja)) pass('(h) ?lang=ja overrides an English browser');
+    else fail(`(h) ?lang=ja ignored: ${ja}`);
+    await ctxEn.close().catch(() => {});
   }
 
   if (pageErrors.length) fail(`pageerrors/console errors (${pageErrors.length}):\n  ` + pageErrors.slice(0, 5).join('\n  '));

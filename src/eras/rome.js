@@ -3,14 +3,15 @@
 // no unit overlays, the standard scenario, no stage reskins, and the
 // family BGM tracks. Keeping this pack a no-op is what guarantees the
 // ancient snapshot (tools/baseline.json) never moves when packs change.
+import { L } from '../i18n.js';
 import { deployRome } from './deploy_rome.js';
 
 export const rome = {
   id: 'rome',
-  name: '古代ローマ',
+  name: L('古代ローマ', "Ancient Rome"),
   factions: [
-    { name: '軍団', names: 'rome0' },
-    { name: '東方王国', names: 'rome1' },
+    { name: L('軍団', "Legion"), names: 'rome0' },
+    { name: L('東方王国', "Eastern Kingdom"), names: 'rome1' },
   ],
   types: {},        // overlays/additions onto defs.TYPES (none)
   weapons: {},      // overlays/additions onto defs.WEAPONS (none)

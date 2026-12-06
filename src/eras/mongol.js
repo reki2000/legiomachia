@@ -9,14 +9,18 @@ import { K_CAV, K_ENG, registerNameSet } from '../sim/defs.js';
 import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';
+import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('mongol0', {
   bMode: 'epithet',
   nick: [['隻眼', 'eyepatch'], ['禿頭', 'bald'], ['蒼き狼', null], ['鉄蹄', null], ['疾風', null], ['鷹', null], ['嵐', null], ['千里馬', null], ['沈黙', null], ['笑顔', null], ['傷痕', null], ['早馬', null], ['長髪', null], ['老兵', null], ['若者', null], ['赤毛', 'redhair']],
+  nickEn: ['One-Eye', 'Bald', 'Blue Wolf', 'Iron-Hoof', 'Gale', 'Hawk', 'Storm', 'Swift Steed', 'Silent', 'Smiling', 'Scarred', 'Fast Rider', 'Longhair', 'Veteran', 'Young', 'Redhair'],
   a: ['テムジン', 'ジェベ', 'スブタイ', 'ムカリ', 'ボオルチュ', 'カサル', 'カチウン', 'ベルグタイ', 'ジャムカ', 'トオリル', 'バトゥ', 'モンケ', 'フビライ', 'グユク', 'オゴデイ', 'チャガタイ', 'ジョチ', 'トルイ', 'ソルコクタニ', 'バヤン', 'アジュ', 'アリクブカ', 'カイドゥ', 'ノガイ', 'トクタ', 'ウズベク', 'ティムール', 'バーブル', 'アクサイ', 'カラコルム', 'サマルカンド', 'ブハラ', 'ホラズム', 'カシュガル', 'タングート', 'キプチャク', 'ブルガル', 'アラン', 'ケレイト', 'ナイマン', 'メルキト'],
+  aEn: ['Temujin', 'Jebe', 'Subutai', 'Muqali', 'Bo\'orchu', 'Qasar', 'Qachiun', 'Belgutei', 'Jamukha', 'Toghrul', 'Batu', 'Mongke', 'Kublai', 'Guyuk', 'Ogedei', 'Chagatai', 'Jochi', 'Tolui', 'Sorghaghtani', 'Bayan', 'Aju', 'Ariq Boke', 'Kaidu', 'Nogai', 'Toqta', 'Oz Beg', 'Timur', 'Babur', 'Aqsai', 'Karakorum', 'Samarkand', 'Bukhara', 'Khwarazm', 'Kashgar', 'Tangut', 'Kipchak', 'Bulgar', 'Alan', 'Kerait', 'Naiman', 'Merkit'],
   b: ['疾風', '鉄蹄', '鷹', '狼', '嵐', '矢', '鞭', '雷', '蒼き狼', '白馬', '黒馬', '赤馬', '早馬', '長駆', '千里', '百里', '追撃者', '包囲者', '征服者', '大汗', '将軍', '先鋒', '殿軍', '斥候', '射手', '槍手', '剣士', '勇者', '智者', '沈黙', '笑顔', '傷痕', '隻眼', '禿頭', '長髪', '辮髪', '老兵', '若者', '帰還者', '放浪者'],
+  bEn: ['Gale', 'Iron-Hoof', 'Hawk', 'Wolf', 'Storm', 'Arrow', 'Whip', 'Thunder', 'Blue Wolf', 'White Horse', 'Black Horse', 'Red Horse', 'Fast Rider', 'Far-Rider', 'Thousand-League', 'Hundred-League', 'Pursuer', 'Encircler', 'Conqueror', 'Great Khan', 'Noyan', 'Vanguard', 'Rearguard', 'Scout', 'Bowman', 'Lancer', 'Swordsman', 'Baatur', 'Wise', 'Silent', 'Smiling', 'Scarred', 'One-Eye', 'Bald', 'Longhair', 'Braided', 'Veteran', 'Young', 'Returned', 'Wanderer'],
 });
 
 function look(team, role) {
@@ -29,22 +33,22 @@ function look(team, role) {
   return L;
 }
 const TYPES_MG = {
-  mg_harcher: { kind: K_CAV, name: '弓騎兵', animal: 'horse', rider: W_BOW, hcav: true, hp: 185, riderHp: 110, max: 13.5, march: 3.6, accel: 4.6, turn: 2.2, radius: 0.62, ext: 0.62, mass: 580, chargeDist: 130, disc: 0.7, feigned: true },
-  mg_lightcav: { kind: K_CAV, name: '軽騎兵', animal: 'horse', rider: W_BOW, hcav: true, hp: 150, riderHp: 95, max: 14, march: 3.8, accel: 4.8, turn: 2.4, radius: 0.6, ext: 0.6, mass: 540, chargeDist: 140, disc: 0.6, feigned: true },
-  mg_lancer: { kind: K_CAV, name: '槍騎兵', animal: 'horse', rider: W_SPEAR, hp: 210, riderHp: 125, max: 12.5, march: 3.4, accel: 4.2, turn: 2.0, radius: 0.63, ext: 0.63, mass: 640, chargeDist: 150, disc: 0.7 },
-  mg_heavy: { kind: K_CAV, name: '重騎兵', animal: 'horse', rider: W_SWORD, barding: true, hp: 310, riderHp: 160, max: 11, march: 3.2, accel: 3.6, turn: 1.8, radius: 0.65, ext: 0.64, mass: 800, chargeDist: 130, disc: 0.8 },
-  mg_engineer: { kind: K_ENG, name: '攻城技術者', sub: 'onager', hp: 600, max: 0.7, march: 0.7, accel: 0.5, turn: 0.5, radius: 1.5, ext: 1.1, mass: 3000, crew: 5, range: 300, disc: 1 },
+  mg_harcher: { kind: K_CAV, name: L('弓騎兵', 'Horse archer'), animal: 'horse', rider: W_BOW, hcav: true, hp: 185, riderHp: 110, max: 13.5, march: 3.6, accel: 4.6, turn: 2.2, radius: 0.62, ext: 0.62, mass: 580, chargeDist: 130, disc: 0.7, feigned: true },
+  mg_lightcav: { kind: K_CAV, name: L('軽騎兵', 'Light horse archer'), animal: 'horse', rider: W_BOW, hcav: true, hp: 150, riderHp: 95, max: 14, march: 3.8, accel: 4.8, turn: 2.4, radius: 0.6, ext: 0.6, mass: 540, chargeDist: 140, disc: 0.6, feigned: true },
+  mg_lancer: { kind: K_CAV, name: L('槍騎兵', 'Mongol lancer'), animal: 'horse', rider: W_SPEAR, hp: 210, riderHp: 125, max: 12.5, march: 3.4, accel: 4.2, turn: 2.0, radius: 0.63, ext: 0.63, mass: 640, chargeDist: 150, disc: 0.7 },
+  mg_heavy: { kind: K_CAV, name: L('重騎兵', 'Heavy cavalry'), animal: 'horse', rider: W_SWORD, barding: true, hp: 310, riderHp: 160, max: 11, march: 3.2, accel: 3.6, turn: 1.8, radius: 0.65, ext: 0.64, mass: 800, chargeDist: 130, disc: 0.8 },
+  mg_engineer: { kind: K_ENG, name: L('攻城技術者', 'Siege engine'), sub: 'onager', hp: 600, max: 0.7, march: 0.7, accel: 0.5, turn: 0.5, radius: 1.5, ext: 1.1, mass: 3000, crew: 5, range: 300, disc: 1 },
 };
 const SH_MG = { mg_harcher: SH_NONE, mg_lightcav: SH_NONE, mg_lancer: SH_ROUND, mg_heavy: SH_ROUND };
 const ROSTER_MG = [
-  ['mg_harcher', 10, 4, -60, -50, '弓騎兵 右', { wing: '右翼', q: 0.7 }],
-  ['mg_harcher', 10, 4, 60, -50, '弓騎兵 左', { wing: '左翼', q: 0.7 }],
-  ['mg_harcher', 10, 4, 0, -62, '弓騎兵 中央', { wing: '中央', q: 0.7 }],
-  ['mg_lightcav', 10, 3, -125, -64, '軽騎兵 右', { wing: '右翼', q: 0.6 }],
-  ['mg_lightcav', 10, 3, 125, -64, '軽騎兵 左', { wing: '左翼', q: 0.6 }],
-  ['mg_lancer', 9, 3, -30, -70, '槍騎兵 右', { wing: '右翼', q: 0.7 }],
-  ['mg_lancer', 9, 3, 30, -70, '槍騎兵 左', { wing: '左翼', q: 0.7 }],
-  ['mg_heavy', 8, 3, 0, -84, '重騎兵', { wing: '予備', role: 'reserve', q: 0.8 }],
+  ['mg_harcher', 10, 4, -60, -50, L('弓騎兵 右', 'Horse archers right'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
+  ['mg_harcher', 10, 4, 60, -50, L('弓騎兵 左', 'Horse archers left'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
+  ['mg_harcher', 10, 4, 0, -62, L('弓騎兵 中央', 'Horse archers centre'), { wing: L('中央', 'Centre'), q: 0.7 }],
+  ['mg_lightcav', 10, 3, -125, -64, L('軽騎兵 右', 'Light cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
+  ['mg_lightcav', 10, 3, 125, -64, L('軽騎兵 左', 'Light cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
+  ['mg_lancer', 9, 3, -30, -70, L('槍騎兵 右', 'Lancers right'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
+  ['mg_lancer', 9, 3, 30, -70, L('槍騎兵 左', 'Lancers left'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
+  ['mg_heavy', 8, 3, 0, -84, L('重騎兵', 'Heavy cavalry'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.8 }],
 ];
 function deployMongol(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_MG); return true; }
@@ -74,8 +78,8 @@ function kamikaze(b, st) {
 }
 
 export const mongol = {
-  id: 'mongol', name: 'モンゴル',
-  factions: [{ name: 'モンゴル軍', names: 'mongol0' }, { name: '草原連合', names: 'mongol0' }],
+  id: 'mongol', name: L('モンゴル', 'Mongols'),
+  factions: [{ name: L('モンゴル軍', 'Mongols'), names: 'mongol0' }, { name: L('草原連合', 'Steppe Coalition'), names: 'mongol0' }],
   types: TYPES_MG, weapons: {}, shields: SH_MG, look,
   scenario: deployMongol, stageHook: kamikaze, arch: 'mongol', reskin: {}, track: 'mongol',
 };

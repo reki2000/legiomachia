@@ -31,6 +31,7 @@ npm run build      # static build in dist/
 | `seed` | number; same stage/size/mode/era/seed reproduces the same battle (determinism, below) |
 | `diff` | `easy` `normal` (default) `hard` — enemy command only (reaction interval, reserve timing, aura strength), never unit stats; panel-less, URL only |
 | `autostart` | seconds until the battle starts |
+| `lang` | `ja` `en` — UI language (default: the saved choice, else the browser; other languages fall back to English) |
 
 Removed values fall back, never silently to field: `stage=camp` → `siege`, `stage=ford` / `river` → `bridge`, `mode=retreat` → `annihilate`, `cam=follow` → `cine`.
 
@@ -124,7 +125,9 @@ General → wing commanders → captains / standard bearers. Commanders support 
 | Minimap click / drag | Jump the free camera there |
 | Touch | 1-finger drag pans, pinch zooms/twists, tap selects |
 
-HUD panels (status, controls, army tree, selection, soldier card, minimap, perf HUD, help) each close with a × button and reopen from the slim launcher on the left edge; state persists in localStorage. Help starts minimized; on phones (width ≤ 700 px or height ≤ 500 px) the tree starts closed, the control bar keeps only start/pause, speed and 設定 (which opens the setup and display options as a sheet), and the status, log, banner and minimap shrink. Engineer task buttons auto-collapse while the camera is cinematic/overview. A perf overlay （性能表示） shows FPS, step/draw time and the adaptive quality level (Q0–Q3). The results panel shows outcome, per-army losses, 殊勲者， per-regiment survivors, a timeline (including buddy events), and rematch / share-URL buttons.
+HUD panels (status, controls, army tree, selection, soldier card, minimap, perf HUD, help) each close with a × button and reopen from the slim launcher on the left edge; state persists in localStorage. The HUD is frameless: text over soft edge fades, plain text controls. The control bar keeps only start/pause, speed and 設定, which opens the setup and display options (stage, weather, mode, size, camera, era, 言語 / Language, BGM, perf) as a sheet. Help starts minimized; on phones (width ≤ 700 px or height ≤ 500 px) the tree starts closed and the status, log, banner and minimap shrink.
+
+Japanese and English: strings are `L(ja, en)` pairs (`src/i18n.js`); name pools carry index-parallel `aEn` / `bEn` / `nickEn`, so the language never changes the seeded simulation (`node tools/i18n-check.mjs`; `LEGIO_LANG=en npm test`). Engineer task buttons auto-collapse while the camera is cinematic/overview. A perf overlay （性能表示） shows FPS, step/draw time and the adaptive quality level (Q0–Q3). The results panel shows outcome, per-army losses, 殊勲者， per-regiment survivors, a timeline (including buddy events), and rematch / share-URL buttons.
 
 ## Background music
 

@@ -218,7 +218,7 @@ export class Command {
       }
       const g = army.general;
       if (g && isActive(g)) {
-        const center = army.wings.find(x => x.role === 'line' && x.name.includes('中')) || army.wings[0];
+        const center = army.wings.find(x => x.role === 'line' && /中|centre|center/i.test(x.name)) || army.wings[0];
         const back = this.w.stage.city && army.team === 1 ? 20 : 48;
         g.px = center.cx - fx * back; g.pz = center.cz - fz * back;
         if (this.w.stage.city && army.team === 1) { const C = this.w.stage.city; g.px = C.keepX || 0; g.pz = C.keepRect ? C.keepRect.z0 - 2 : C.keepZ || C.z1 + 25; }

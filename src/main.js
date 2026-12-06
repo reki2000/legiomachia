@@ -19,6 +19,9 @@ import { Sound } from './sound.js';
 import { Weather, WEATHER } from './weather.js';
 import { Objective, MODES } from './sim/objective.js';
 import { Minimap } from './minimap.js';
+import { L, getLangPref, setLangPref } from './i18n.js';
+import { translateDom } from './i18n-dom.js';
+translateDom();
 
 const $ = id => document.getElementById(id);
 
@@ -43,7 +46,7 @@ const eraBoth = eraById(params.get('era') || 'rome');
 const packA = params.get('era0') ? eraById(params.get('era0')) : eraBoth;
 const packB = params.get('era1') ? eraById(params.get('era1')) : eraBoth;
 $('sEra').value = eraBoth.id; $('sEra0').value = packA.id; $('sEra1').value = packB.id;
-$('stageTitle').innerHTML = '<span class="appName">古代会戦シミュレーター ― </span>' + STAGE_NAMES[stageKind];
+$('stageTitle').innerHTML = '<span class="appName">' + L('古代会戦シミュレーター ― ', 'Legiomachia — ') + '</span>' + STAGE_NAMES[stageKind];
 
 // ------------------------------------------------------------------ renderer
 const container = $('app');
@@ -188,7 +191,7 @@ function log(text) {
   while (logEl.children.length > 5) logEl.removeChild(logEl.firstChild);
   setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 1200); }, 5000);
 }
-const teamName = t => (t === 0 ? '軍団' : '東方王国');
+const teamName = t => (world.factionNames || L(['軍団', '東方王国'], ['Legion', 'Eastern Kingdom']))[t];
 // battle timeline for the results screen: { t: elapsed seconds, text }
 const timeline = [];
 let lastIgniteT = -1e9;
@@ -196,40 +199,42 @@ function noteTimeline(text) { timeline.push({ t: world.elapsed(), text }); if (t
 function onWorldEvent(type, data) {
   sound.event(type, data, camera);
   switch (type) {
-    case 'start': banner('開 戦'); break;
-    case 'gatebreak': banner('城門突破', 3); noteTimeline('城門突破'); break;
-    case 'reinforce': { const s = `${teamName(data.team)}の増援が到着: ${data.names.join('、')}`; log(s); noteTimeline(s); banner('増援到着', 2.5); break; }
-    case 'bridge': log(`${data.name}が落とされた`); break;
-    case 'pontoon': log('舟橋が架かった'); break;
-    case 'ladder': log('城壁に梯子が掛けられた'); break;
-    case 'ladderfall': log('梯子が押し倒された'); break;
-    case 'generaldeath': { const s = `${teamName(data.team)}の総大将 ${data.crew[0].name} 討死`; banner(s, 4); noteTimeline(s); break; }
-    case 'officerdeath': { const s = `${teamName(data.team)} ${data.reg.name} ${data.crew[0].name} 討死`; log(s); noteTimeline(s); break; }
-    case 'captaindeath': if (data.team === 0) { const s = `${data.reg.name}の隊長 ${data.name} 戦死`; log(s); noteTimeline(s); } break;
-    case 'standardlost': { const s = `${data.name}の軍旗が倒れた`; log(s); noteTimeline(s); break; }
-    case 'standardraised': { const s = `${data.name}の軍旗が再び掲げられた`; log(s); noteTimeline(s); break; }
-    case 'rout': { const s = `${teamName(data.team)} ${data.name} 潰走`; log(s); noteTimeline(s); break; }
-    case 'rally': { const s = `${teamName(data.team)} ${data.name} 再集結`; log(s); noteTimeline(s); break; }
-    case 'reserve': { const s = `${teamName(data.army.team)} ${data.name}が投入された`; log(s); noteTimeline(s); break; }
-    case 'floodwarn': banner('上流の堰が決壊しそうだ', 3); log('上流の堰が決壊しそうだ'); noteTimeline('上流の堰が決壊しそうだ'); break;
-    case 'flood': banner('洪水発生', 4); noteTimeline('洪水発生'); break;
-    case 'quake': banner('地震', 2.5); noteTimeline('地震'); break;
-    case 'rockfall': banner('落石! 隘路が塞がれた', 3.5); noteTimeline('落石! 隘路が塞がれた'); break;
-    case 'rubbleclear': log('瓦礫が除去され隘路が開通'); noteTimeline('瓦礫が除去され隘路が開通'); break;
-    case 'icecrack': log('氷が割れた'); noteTimeline('氷が割れた'); break;
-    case 'galley': banner('敵ガレー船が接舷', 3); noteTimeline('敵ガレー船が接舷'); break;
+    case 'start': banner(L('開 戦', 'BATTLE')); break;
+    case 'gatebreak': { const s = L('城門突破', 'Gate breached'); banner(s, 3); noteTimeline(s); } break;
+    case 'reinforce': { const s = L(`${teamName(data.team)}の増援が到着: ${data.names.join('、')}`, `${teamName(data.team)} reinforcements arrive: ${data.names.join(', ')}`); log(s); noteTimeline(s); banner(L('増援到着', 'Reinforcements'), 2.5); break; }
+    case 'bridge': log(L(`${data.name}が落とされた`, `${data.name} is down`)); break;
+    case 'pontoon': log(L('舟橋が架かった', 'A pontoon bridge is across')); break;
+    case 'ladder': log(L('城壁に梯子が掛けられた', 'Ladders against the wall')); break;
+    case 'ladderfall': log(L('梯子が押し倒された', 'A ladder is pushed over')); break;
+    case 'generaldeath': { const s = L(`${teamName(data.team)}の総大将 ${data.crew[0].name} 討死`, `${teamName(data.team)} general ${data.crew[0].name} is slain`); banner(s, 4); noteTimeline(s); break; }
+    case 'officerdeath': { const s = L(`${teamName(data.team)} ${data.reg.name} ${data.crew[0].name} 討死`, `${teamName(data.team)} ${data.reg.name}: ${data.crew[0].name} is slain`); log(s); noteTimeline(s); break; }
+    case 'captaindeath': if (data.team === 0) { const s = L(`${data.reg.name}の隊長 ${data.name} 戦死`, `${data.reg.name} captain ${data.name} falls`); log(s); noteTimeline(s); } break;
+    case 'standardlost': { const s = L(`${data.name}の軍旗が倒れた`, `${data.name}: the standard falls`); log(s); noteTimeline(s); break; }
+    case 'standardraised': { const s = L(`${data.name}の軍旗が再び掲げられた`, `${data.name}: the standard is raised again`); log(s); noteTimeline(s); break; }
+    case 'rout': { const s = L(`${teamName(data.team)} ${data.name} 潰走`, `${teamName(data.team)} ${data.name} routs`); log(s); noteTimeline(s); break; }
+    case 'rally': { const s = L(`${teamName(data.team)} ${data.name} 再集結`, `${teamName(data.team)} ${data.name} rallies`); log(s); noteTimeline(s); break; }
+    case 'reserve': { const s = L(`${teamName(data.army.team)} ${data.name}が投入された`, `${teamName(data.army.team)} commits ${data.name}`); log(s); noteTimeline(s); break; }
+    case 'floodwarn': { const s = L('上流の堰が決壊しそうだ', 'The dam upstream is about to burst'); banner(s, 3); log(s); noteTimeline(s); } break;
+    case 'flood': { const s = L('洪水発生', 'Flood!'); banner(s, 4); noteTimeline(s); } break;
+    case 'quake': { const s = L('地震', 'Earthquake'); banner(s, 2.5); noteTimeline(s); } break;
+    case 'rockfall': { const s = L('落石! 隘路が塞がれた', 'Rockfall! The pass is blocked'); banner(s, 3.5); noteTimeline(s); } break;
+    case 'rubbleclear': { const s = L('瓦礫が除去され隘路が開通', 'The rubble is cleared, the pass is open'); log(s); noteTimeline(s); } break;
+    case 'icecrack': { const s = L('氷が割れた', 'The ice cracks'); log(s); noteTimeline(s); } break;
+    case 'galley': { const s = L('敵ガレー船が接舷', 'Enemy galley alongside'); banner(s, 3); noteTimeline(s); } break;
     case 'ignite':
       // timeline only, throttled: a spreading fire would flood the list
-      if (world.elapsed() - lastIgniteT >= 10) { lastIgniteT = world.elapsed(); noteTimeline('火災が発生した'); }
+      if (world.elapsed() - lastIgniteT >= 10) { lastIgniteT = world.elapsed(); noteTimeline(L('火災が発生した', 'Fire breaks out')); }
       break;
-    case 'escortexit': log('輜重車が到着'); noteTimeline('輜重車が到着'); break;
-    case 'escortlost': log('輜重車が失われた'); noteTimeline('輜重車が失われた'); break;
+    case 'escortexit': { const s = L('輜重車が到着', 'A wagon gets through'); log(s); noteTimeline(s); } break;
+    case 'escortlost': { const s = L('輜重車が失われた', 'A wagon is lost'); log(s); noteTimeline(s); } break;
   }
 }
 
 // ------------------------------------------------------------------ UI
 $('bStart').onclick = () => startBattle();
 $('bPause').onclick = () => togglePause();
+$('sLang').value = getLangPref();
+$('sLang').onchange = () => setLangPref($('sLang').value);
 // small screens: the control bar keeps start/pause and speed; everything else folds into a sheet
 // that 設定 opens above the bar (CSS hides .sec items unless #controls.open)
 $('bMore').onclick = () => {
@@ -278,7 +283,7 @@ $('cPerf').onchange = e => { $('perfHud').hidden = !e.target.checked; $('hud').c
 // (minimap, help, selection, perf HUD) are positioned from it, so any change in
 // the bar's height (coarse-pointer padding, font metrics, wrapping) moves them
 // with it instead of letting the bar slide underneath them
-const syncBar = () => document.documentElement.style.setProperty('--bar', $('controls').offsetHeight + 'px');
+const syncBar = () => { if (!$('controls').classList.contains('open')) document.documentElement.style.setProperty('--bar', $('controls').offsetHeight + 'px'); };
 new ResizeObserver(syncBar).observe($('controls'));
 syncBar();
 $('bCloseResults').onclick = () => { $('results').hidden = true; };
@@ -289,18 +294,18 @@ $('bCopy').onclick = async () => {
   catch (e) {
     const ta = document.createElement('textarea');
     ta.value = url; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } catch (err) { window.prompt('この戦いのURL', url); }
+    try { document.execCommand('copy'); } catch (err) { window.prompt(L('この戦いのURL', 'Link to this battle'), url); }
     ta.remove();
   }
-  $('bCopy').textContent = 'コピー済み';
-  setTimeout(() => { $('bCopy').textContent = 'この戦いのURLをコピー'; }, 2000);
+  $('bCopy').textContent = L('コピー済み', 'Copied');
+  setTimeout(() => { $('bCopy').textContent = L('この戦いのURLをコピー', 'Copy link to this battle'); }, 2000);
 };
 $('help').dataset.full = $('help').innerHTML;
 {
   const toggle = () => {
     const h = $('help');
     const min = h.classList.toggle('min');
-    h.innerHTML = min ? '<span id="helpToggle">[操作説明]</span>' : h.dataset.full;
+    h.innerHTML = min ? '<span id="helpToggle">' + L('[操作説明]', '[controls]') + '</span>' : h.dataset.full;
     $('helpToggle').onclick = toggle;
   };
   $('helpToggle').onclick = toggle;
@@ -313,7 +318,7 @@ $('help').dataset.full = $('help').innerHTML;
 // localStorage. On a first run in a narrow/portrait viewport the army
 // tree starts closed (help starts minimized via its own toggle above)
 // so the battlefield stays visible.
-const PANEL_DEFS = [['status', '状態'], ['controls', '操作'], ['tree', '編成'], ['selPanel', '選択'], ['soldier', '兵士'], ['minimapPanel', '地図'], ['perfHud', '性能']];
+const PANEL_DEFS = L([['status', '状態'], ['controls', '操作'], ['tree', '編成'], ['selPanel', '選択'], ['soldier', '兵士'], ['minimapPanel', '地図'], ['perfHud', '性能']], [['status', 'Status'], ['controls', 'Controls'], ['tree', 'Army'], ['selPanel', 'Selection'], ['soldier', 'Soldier'], ['minimapPanel', 'Map'], ['perfHud', 'Perf']]);
 let panelState = {};
 try { panelState = JSON.parse(localStorage.getItem('legioPanels') || '{}'); } catch (e) { panelState = {}; }
 if (!localStorage.getItem('legioPanels') && (window.innerWidth <= 700 || window.innerHeight <= 500)) panelState.tree = 1;
@@ -340,7 +345,7 @@ function ensurePanelButton(id) {
   const el = $(id);
   if (!el || el.querySelector(':scope > .pClose')) return;
   const b = document.createElement('button');
-  b.className = 'pClose'; b.textContent = '×'; b.title = '閉じる';
+  b.className = 'pClose'; b.textContent = '×'; b.title = L('閉じる', 'Close');
   b.onclick = () => { panelState[id] = 1; savePanels(); applyPanels(); };
   el.appendChild(b);
 }
@@ -353,7 +358,7 @@ let engOpen = false;
 function engAuto() {
   const auto = (rig.mode === 'cine' || rig.mode === 'overview') && !engOpen;
   $('engOrders').classList.toggle('collapsed', auto);
-  $('engToggle').textContent = auto ? '工兵タスク ▸' : '工兵タスク ▾';
+  $('engToggle').textContent = auto ? L('工兵タスク ▸', 'Engineer tasks ▸') : L('工兵タスク ▾', 'Engineer tasks ▾');
 }
 $('engToggle').onclick = () => { engOpen = $('engOrders').classList.contains('collapsed'); engAuto(); };
 document.querySelectorAll('#selPanel button[data-o]').forEach(b => { b.onclick = () => issueOrder(b.dataset.o); });
@@ -378,24 +383,24 @@ function showResults(res) {
   const c = world.counts();
   const obj = world.objective;
   $('resTitle').textContent = res.text;
-  let meta = `勝者: ${teamName(res.winner)} ・ 経過 ${fmtTime(world.elapsed())} ・ シード ${seedVal} ・ 難易度 ${diffVal}`;
+  let meta = L(`勝者: ${teamName(res.winner)} ・ 経過 ${fmtTime(world.elapsed())} ・ シード ${seedVal} ・ 難易度 ${diffVal}`, `Winner: ${teamName(res.winner)} · time ${fmtTime(world.elapsed())} · seed ${seedVal} · difficulty ${diffVal}`);
   if (obj) {
-    if (obj.escaped) meta += ` ・ 離脱 ${obj.escaped}名`;
+    if (obj.escaped) meta += L(` ・ 離脱 ${obj.escaped}名`, ` · ${obj.escaped} escaped`);
     const wg = obj.wagons;
-    if (wg && !Array.isArray(wg) && (wg.arrived || wg.lost)) meta += ` ・ 輜重車 到着 ${wg.arrived || 0} / 喪失 ${wg.lost || 0}`;
-    else if (obj.wagonEscaped || obj.wagonLost) meta += ` ・ 輜重車 到着 ${obj.wagonEscaped || 0} / 喪失 ${obj.wagonLost || 0}`;
+    if (wg && !Array.isArray(wg) && (wg.arrived || wg.lost)) meta += L(` ・ 輜重車 到着 ${wg.arrived || 0} / 喪失 ${wg.lost || 0}`, ` · wagons through ${wg.arrived || 0} / lost ${wg.lost || 0}`);
+    else if (obj.wagonEscaped || obj.wagonLost) meta += L(` ・ 輜重車 到着 ${obj.wagonEscaped || 0} / 喪失 ${obj.wagonLost || 0}`, ` · wagons through ${obj.wagonEscaped || 0} / lost ${obj.wagonLost || 0}`);
   }
   $('resMeta').textContent = meta;
   const sc = startCounts || c;
   $('resArmies').innerHTML = [0, 1].map(t =>
-    `<div><span class="${t === 0 ? 'red' : 'blue'}">■ ${teamName(t)}</span> 開始時 ${sc[t]} ・ 残存 ${c[t]} ・ 損失 ${Math.max(0, sc[t] - c[t])}</div>`).join('')
-    + '<div class="small">※増援・輜重車など途中から加わった兵は開始時に含まれません</div>';
+    `<div><span class="${t === 0 ? 'red' : 'blue'}">■ ${teamName(t)}</span> ${L(`開始時 ${sc[t]} ・ 残存 ${c[t]} ・ 損失 ${Math.max(0, sc[t] - c[t])}`, `started ${sc[t]} · left ${c[t]} · lost ${Math.max(0, sc[t] - c[t])}`)}</div>`).join('')
+    + '<div class="small">' + L('※増援・輜重車など途中から加わった兵は開始時に含まれません', '* Men who joined later (reinforcements, wagons) are not in the starting count') + '</div>';
   // MVP: most kills among all agents, the dead included; if nobody killed, the
   // strongest front-rank survivor instead
   let mvp = null, mk = -1;
   for (const a of world.agents) { const k = a.kills || 0; if (k > mk) { mk = k; mvp = a; } }
   if (mvp && mk > 0) {
-    $('resMvp').textContent = `殊勲者: ${agentName(mvp)} (${mvp.reg ? mvp.reg.name : ''}) ― ${mk}名を討ち取り${mvp.state === 3 ? '、戦死' : ''}`;
+    $('resMvp').textContent = L(`殊勲者: ${agentName(mvp)} (${mvp.reg ? mvp.reg.name : ''}) ― ${mk}名を討ち取り${mvp.state === 3 ? '、戦死' : ''}`, `Hero: ${agentName(mvp)} (${mvp.reg ? mvp.reg.name : ''}) — ${mk} kills${mvp.state === 3 ? ', fell' : ''}`);
   } else {
     let best = null, bs = -1;
     for (const a of world.agents) {
@@ -403,12 +408,12 @@ function showResults(res) {
       const s = a.stats.str + a.stats.def + a.stats.vit;
       if (s > bs) { bs = s; best = a; }
     }
-    $('resMvp').textContent = best ? `殊勲者: ${agentName(best)} (${best.reg.name}) ― 前列で戦い抜いた強兵` : '';
+    $('resMvp').textContent = best ? L(`殊勲者: ${agentName(best)} (${best.reg.name}) ― 前列で戦い抜いた強兵`, `Hero: ${agentName(best)} (${best.reg.name}) — fought it out in the front rank`) : '';
   }
-  let rh = '<table><tr><th>部隊</th><th>軍</th><th>兵種</th><th class="n">開始時</th><th class="n">残存</th><th>状態</th></tr>';
+  let rh = L('<table><tr><th>部隊</th><th>軍</th><th>兵種</th><th class="n">開始時</th><th class="n">残存</th><th>状態</th></tr>', '<table><tr><th>Regiment</th><th>Army</th><th>Type</th><th class="n">Start</th><th class="n">Left</th><th>State</th></tr>');
   for (const r of world.regs) {
     const init = startRegInitial ? (startRegInitial[r.id] ?? r.initial) : r.initial;
-    const state = r.alive === 0 ? '全滅' : r.order === 'rout' ? '潰走' : '健在';
+    const state = r.alive === 0 ? L('全滅', 'destroyed') : r.order === 'rout' ? L('潰走', 'routed') : L('健在', 'intact');
     rh += `<tr><td>${r.name}</td><td>${teamName(r.team)}</td><td>${TYPES[r.type].name}</td><td class="n">${init}</td><td class="n">${r.alive}</td><td>${state}</td></tr>`;
   }
   $('resRegs').innerHTML = rh + '</table>';
@@ -417,7 +422,7 @@ function showResults(res) {
   $('resTimeline').innerHTML = th + '</table>';
   $('results').hidden = false;
 }
-function togglePause() { paused = !paused; $('bPause').innerHTML = (paused ? '再開' : '一時停止') + '<span class="kbd"> (Space)</span>'; }
+function togglePause() { paused = !paused; $('bPause').innerHTML = (paused ? L('再開', 'Resume') : L('一時停止', 'Pause')) + '<span class="kbd"> (Space)</span>'; }
 
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
@@ -647,7 +652,7 @@ function issueOrder(o) {
   updateSelPanel();
 }
 
-const ORDER_JP = { hold: '待機', move: '移動中', charge: '突撃', fire: '射撃', rout: '潰走', dead: '全滅' };
+const ORDER_JP = L({ hold: '待機', move: '移動中', charge: '突撃', fire: '射撃', rout: '潰走', dead: '全滅' }, { hold: 'hold', move: 'moving', charge: 'charge', fire: 'fire', rout: 'rout', dead: 'destroyed' });
 function updateSelPanel() {
   const p = $('selPanel');
   if (!selection.size) { p.hidden = true; return; }
@@ -656,11 +661,11 @@ function updateSelPanel() {
   if (regs.length === 1) {
     const r = regs[0];
     const wing = r.wing ? r.wing.name : '';
-    const task = r.task ? ` 作業:${{ stakes: '杭', ladders: '梯子', demolish: '橋破壊', pontoon: '舟橋', ignite: '放火', clear: '瓦礫除去' }[r.task.type] || ''}` : '';
-    $('selName').textContent = `${r.team === 0 ? '【自軍】' : '【敵軍】'}${r.name}  (${wing})`;
-    $('selInfo').textContent = `${TYPES[r.type].name}  ${r.alive}/${r.initial}  士気 ${(r.morale * 100 | 0)}  疲労 ${((1 - r.stamina) * 100 | 0)}  命令: ${ORDER_JP[r.order] || r.order}${r.charging ? '(交戦)' : ''}${r.pendingOrder ? ' ←伝令中' : ''}${task}  ${r.manual ? '手動' : 'AI'}`;
+    const task = r.task ? L(' 作業:', ' task: ') + (L({ stakes: '杭', ladders: '梯子', demolish: '橋破壊', pontoon: '舟橋', ignite: '放火', clear: '瓦礫除去' }, { stakes: 'stakes', ladders: 'ladders', demolish: 'demolish', pontoon: 'pontoon', ignite: 'fire', clear: 'clear rubble' })[r.task.type] || '') : '';
+    $('selName').textContent = `${r.team === 0 ? L('【自軍】', '[Ours] ') : L('【敵軍】', '[Enemy] ')}${r.name}  (${wing})`;
+    $('selInfo').textContent = `${TYPES[r.type].name}  ${r.alive}/${r.initial}  ${L('士気', 'morale')} ${(r.morale * 100 | 0)}  ${L('疲労', 'fatigue')} ${((1 - r.stamina) * 100 | 0)}  ${L('命令', 'order')}: ${ORDER_JP[r.order] || r.order}${r.charging ? L('(交戦)', ' (engaged)') : ''}${r.pendingOrder ? L(' ←伝令中', ' ← runner on the way') : ''}${task}  ${r.manual ? L('手動', 'manual') : 'AI'}`;
   } else {
-    $('selName').textContent = `${regs.length} 部隊を選択`;
+    $('selName').textContent = L(`${regs.length} 部隊を選択`, `${regs.length} regiments selected`);
     $('selInfo').textContent = regs.map(r => `${r.name}(${r.alive})`).join(' / ');
   }
   const mine = regs.some(r => r.team === 0);
@@ -679,21 +684,21 @@ function renderTree() {
   el.style.top = ($('top').getBoundingClientRect().bottom + 4) + 'px';
   const army = world.armies[treeTeam];
   if (!army) return;
-  const fn = world.factionNames || ['軍団', '東方王国'];
+  const fn = world.factionNames || L(['軍団', '東方王国'], ['Legion', 'Eastern Kingdom']);
   let h = `<div class="tabs"><button data-team="0">${treeTeam === 0 ? '▶' : ''}${fn[0]}</button><button data-team="1">${treeTeam === 1 ? '▶' : ''}${fn[1]}</button></div>`;
   const g = army.general;
   const gAlive = world.commanderAlive(g);
-  h += `<div class="army" data-army="1">総大将 ${g ? g.crew[0].name : ''} ${gAlive ? bar(g.crew[0].hp / g.crew[0].maxHp) : '<span style="color:#c66">討死</span>'}</div>`;
+  h += `<div class="army" data-army="1">${L('総大将', 'General')} ${g ? g.crew[0].name : ''} ${gAlive ? bar(g.crew[0].hp / g.crew[0].maxHp) : '<span style="color:#c66">' + L('討死', 'slain') + '</span>'}</div>`;
   for (const wing of army.wings) {
     const c = wing.commander;
     const alive = !c || world.commanderAlive(c);
     const name = c ? c.crew[0].name : '';
-    h += `<div class="wing ${alive ? '' : 'dead'}" data-wing="${wing.name}">${wing.name}${c ? ' ― ' + name : ''}${wing.role === 'reserve' && !wing.committed ? ' (予備)' : ''}</div>`;
+    h += `<div class="wing ${alive ? '' : 'dead'}" data-wing="${wing.name}">${wing.name}${c ? ' ― ' + name : ''}${wing.role === 'reserve' && !wing.committed ? L(' (予備)', ' (reserve)') : ''}</div>`;
     for (const r of wing.regs) {
       if (r.T.commander) continue;
       const sea = r.aboard ? r.aboard.length : 0; // still aboard ship (harbour landing)
       const cls = r.alive === 0 && !sea ? 'dead' : r.order === 'rout' ? 'rout' : '';
-      h += `<div class="reg ${cls} ${selection.has(r) ? 'sel' : ''}" data-reg="${r.id}"><span class="n">${r.name}</span><span>${sea ? `${r.alive}<span class="small">+船${sea}</span>` : r.alive}</span>${bar((r.alive + sea) / r.initial)}${bar(r.morale, 'm')}</div>`;
+      h += `<div class="reg ${cls} ${selection.has(r) ? 'sel' : ''}" data-reg="${r.id}"><span class="n">${r.name}</span><span>${sea ? `${r.alive}<span class="small">+${L('船', 'afloat ')}${sea}</span>` : r.alive}</span>${bar((r.alive + sea) / r.initial)}${bar(r.morale, 'm')}</div>`;
     }
   }
   el.innerHTML = h;
@@ -722,21 +727,21 @@ function renderSoldier() {
   const rider = a.crew && a.crew[0];
   const st = human ? a.stats : rider ? rider.stats : a.stats;
   const name = human ? a.name : rider ? rider.name : '―';
-  const role = a.rank === 3 ? '総大将' : a.rank === 2 ? '将' : a.captain ? '隊長' : a.bearer ? '旗手' : '兵';
+  const role = a.rank === 3 ? L('総大将', 'General') : a.rank === 2 ? L('将', 'Officer') : a.captain ? L('隊長', 'Captain') : a.bearer ? L('旗手', 'Standard-bearer') : L('兵', 'Soldier');
   const W = human ? WEAPONS[a.weapon].name : rider ? WEAPONS[rider.weapon].name : '';
-  const state = a.state === 3 ? '戦死' : a.state === 1 ? '転倒' : a.fleeing ? '逃走中' : a.swimming ? '泳いでいる' : a.climbing ? '梯子を登攀中' : a.target ? '交戦中' : '健在';
+  const state = a.state === 3 ? L('戦死', 'dead') : a.state === 1 ? L('転倒', 'knocked down') : a.fleeing ? L('逃走中', 'fleeing') : a.swimming ? L('泳いでいる', 'swimming') : a.climbing ? L('梯子を登攀中', 'climbing a ladder') : a.target ? L('交戦中', 'fighting') : L('健在', 'unhurt');
   const hp = human ? a.hp / a.maxHp : rider ? rider.hp / rider.maxHp : a.hp / a.maxHp;
   const row = (k, v, cls = '') => `<div class="row"><span>${k}</span>${bar(v, cls)}<span>${typeof v === 'number' ? Math.round(v * 100) : ''}</span></div>`;
-  let h = `<div class="nm">${name}</div><div class="small">${a.reg.name} ・ ${TYPES[a.type].name} ・ ${role} ・ ${W}</div><div class="small">状態: ${state}</div>`;
+  let h = `<div class="nm">${name}</div><div class="small">${a.reg.name} ・ ${TYPES[a.type].name} ・ ${role} ・ ${W}</div><div class="small">${L('状態', 'State')}: ${state}</div>`;
   if (st) {
-    if (st.trait && TRAIT_NAMES[st.trait]) h += `<div class="small">特性: ${TRAIT_NAMES[st.trait]}</div>`;
+    if (st.trait && TRAIT_NAMES[st.trait]) h += `<div class="small">${L('特性', 'Trait')}: ${TRAIT_NAMES[st.trait]}</div>`;
     const bd = human ? a.buddy : null;
-    if (bd) h += `<div class="small">相棒: ${bd.name}${bd.alive ? '' : ' (戦死)'}</div>`;
+    if (bd) h += `<div class="small">${L('相棒', 'Buddy')}: ${bd.name}${bd.alive ? '' : L(' (戦死)', ' (dead)')}</div>`;
   }
-  h += row('体格', (st.size - 0.8) / 0.4) + row('攻撃力', st.str / 100) + row('走力', st.spd / 100) + row('体力', st.vit / 100) + row('守備', st.def / 100) + row('胆力', st.mor / 100);
+  h += row(L('体格', 'Build'), (st.size - 0.8) / 0.4) + row(L('攻撃力', 'Strength'), st.str / 100) + row(L('走力', 'Speed'), st.spd / 100) + row(L('体力', 'Vigour'), st.vit / 100) + row(L('守備', 'Defence'), st.def / 100) + row(L('胆力', 'Nerve'), st.mor / 100);
   h += '<hr style="border-color:#4a3c28">';
-  h += row('HP', Math.max(0, hp)) + row('スタミナ', a.stamina) + row('士気', Math.max(0, Math.min(1, a.morale)), 'm');
-  if (!human && a.kind !== K_ENG) h += row(a.kind === 1 ? (a.T.animal === 'camel' ? '駱駝' : '馬') : '本体', Math.max(0, a.hp / a.maxHp));
+  h += row('HP', Math.max(0, hp)) + row(L('スタミナ', 'Stamina'), a.stamina) + row(L('士気', 'Morale'), Math.max(0, Math.min(1, a.morale)), 'm');
+  if (!human && a.kind !== K_ENG) h += row(a.kind === 1 ? (a.T.animal === 'camel' ? L('駱駝', 'Camel') : L('馬', 'Horse')) : L('本体', 'Body'), Math.max(0, a.hp / a.maxHp));
   el.innerHTML = h;
 }
 
@@ -818,12 +823,12 @@ function frame(now) {
     uiT = 0.3;
     const c = world.counts();
     $('c0').textContent = c[0]; $('c1').textContent = c[1];
-    $('stats').textContent = `FPS ${fps.toFixed(0)} ・ sim ${simMs.toFixed(1)}ms ・ draw ${renMs.toFixed(1)}ms ・ 表示 ${bodies.visibleCount}/${world.agents.length} ・ 飛翔体 ${world.proj.flying} ・ t=${world.time.toFixed(0)}s${slowmo ? ' ・ スロー' : ''}`;
+    $('stats').textContent = `FPS ${fps.toFixed(0)} ・ sim ${simMs.toFixed(1)}ms ・ draw ${renMs.toFixed(1)}ms ・ ${L('表示', 'drawn')} ${bodies.visibleCount}/${world.agents.length} ・ ${L('飛翔体', 'missiles')} ${world.proj.flying} ・ t=${world.time.toFixed(0)}s${slowmo ? L(' ・ スロー', ' · slow') : ''}`;
     if (selection.size) updateSelPanel();
     renderTree(); renderSoldier();
     $('objective').textContent = world.objective.status();
     if (!$('perfHud').hidden) {
-      $('perfHud').textContent = `FPS ${fps.toFixed(0)} (EMA ${fpsEMA.toFixed(0)})\nsim ${simMs.toFixed(1)}ms ・ draw ${renMs.toFixed(1)}ms\n生存 ${c[0] + c[1]} ・ 画質 Q${quality} ・ pixelRatio ${renderer.getPixelRatio().toFixed(2)}`;
+      $('perfHud').textContent = `FPS ${fps.toFixed(0)} (EMA ${fpsEMA.toFixed(0)})\nsim ${simMs.toFixed(1)}ms ・ draw ${renMs.toFixed(1)}ms\n${L('生存', 'alive')} ${c[0] + c[1]} ・ ${L('画質', 'quality')} Q${quality} ・ pixelRatio ${renderer.getPixelRatio().toFixed(2)}`;
     }
     if (world.phase === 'battle' && !world.ended) {
       const res = world.objective.check(c);

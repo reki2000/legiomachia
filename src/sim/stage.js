@@ -2,6 +2,7 @@
 // ladders, pontoons...). Everything walkable is a single height field, so walls
 // are plateaus, ladders are steep ramps and a bridge is a causeway over water.
 import { smoothstep, clamp, rand, setSeed, randRange } from '../util.js';
+import { L } from '../i18n.js';
 
 export const F_LADDER = 1, F_GATE = 2, F_BRIDGE = 4, F_WALL = 8, F_RAMP = 16, F_PONTOON = 32, F_HOUSE = 64, F_TOWER = 128, F_ICE = 256;
 
@@ -36,12 +37,12 @@ function segListDist(segs, x, z) {
 }
 
 export const STAGE_NAMES = {
-  field: '平原の会戦', hills: '丘陵の会戦', forest: '森の会戦', canyon: '峡谷の隘路',
-  bridge: '落橋の渡河戦', harbor: '港の上陸戦',
-  siege: '攻城戦',
-  marsh: '沼地の戦い', village: '村落戦', ambush: '峠の伏撃', frozen: '凍河の戦い',
-  flood: '決壊洪水', firestorm: '燃える都', landslide: '崩れる峠', naval: '海戦接舷',
-  burnforest: '火攻めの森',
+  field: L('平原の会戦', 'Open Field'), hills: L('丘陵の会戦', 'Rolling Hills'), forest: L('森の会戦', 'Forest'), canyon: L('峡谷の隘路', 'Canyon Pass'),
+  bridge: L('落橋の渡河戦', 'River Crossing'), harbor: L('港の上陸戦', 'Harbour Landing'),
+  siege: L('攻城戦', 'Siege'),
+  marsh: L('沼地の戦い', 'Marsh'), village: L('村落戦', 'Village'), ambush: L('峠の伏撃', 'Mountain Ambush'), frozen: L('凍河の戦い', 'Frozen River'),
+  flood: L('決壊洪水', 'Dam Burst'), firestorm: L('燃える都', 'Burning City'), landslide: L('崩れる峠', 'Landslide Pass'), naval: L('海戦接舷', 'Galley Boarding'),
+  burnforest: L('火攻めの森', 'Forest Fire'),
 };
 // the families share behaviour (AI, engineering tasks, navigation); the id picks the variant
 export const STAGE_FAMILY = {
@@ -354,7 +355,7 @@ export class Stage {
     const halfL = R.half + 8;
     const b = {
       x0: cx - width / 2, x1: cx + width / 2, z0: zc - halfL, z1: zc + halfL, cx, zc, width, wood,
-      alive: true, progress: 0, name: wood ? '木橋' : '石橋',
+      alive: true, progress: 0, name: wood ? L('木橋', 'The wooden bridge') : L('石橋', 'The stone bridge'),
     };
     b.deck = (x, z) => Math.max(this.terrain(x, z) + 0.05, (wood ? 0.25 : 0.3) + (wood ? 0.15 : 0.6) * (1 - ((z - zc) / halfL) ** 2));
     this.setRect(b.x0, b.z0, b.x1, b.z1, b.deck, F_BRIDGE);

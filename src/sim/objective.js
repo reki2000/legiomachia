@@ -4,10 +4,11 @@
 //   reinforce - fresh regiments arrive from the edges of the map while the battle rages
 import { K_INF, K_ENG } from './defs.js';
 import { S_ALIVE, S_DEAD, S_GONE, isActive } from './agent.js';
+import { L } from '../i18n.js';
 
-export const MODES = { annihilate: '殲滅戦', capture: '拠点占領', reinforce: '増援', escort: '輜重護衛' };
+export const MODES = L({ annihilate: '殲滅戦', capture: '拠点占領', reinforce: '増援', escort: '輜重護衛' }, { annihilate: 'Annihilation', capture: 'Capture', reinforce: 'Reinforcements', escort: 'Escort' });
 
-const TEAMS = ['軍団', '東方王国'];   // fallback; era packs override via world.factionNames
+const TEAMS = L(['軍団', '東方王国'], ['Legion', 'Eastern Kingdom']);   // fallback; era packs override via world.factionNames
 const CAPTURE_SECS = 45;        // time to take an undefended point
 const HOLD_LIMIT = 540;         // defenders win by holding out this long (asymmetric stages)
 const ESCORT_LIMIT = 600;       // escort: defenders win by holding the convoy this long (the route is ~500 m ≈ 265 s of pure travel, plus the battle in between)
@@ -70,14 +71,14 @@ export class Objective {
     // the Legion's reinforcements come ashore on the beaches when the field ends in the sea
     const zS = st.kind === 'siege' ? -150 : st.kind === 'harbor' ? st.harbor.shore + 22 * st.S : -190, zN = st.kind === 'river' ? 150 : 180;
     const red = [
-      [75, 'sword', 12, 5, X(st.harbor ? -170 : -60), zS, '増援 第5大隊', 0.65],
-      [75, 'sword', 12, 5, X(st.harbor ? 170 : 60), zS, '増援 第6大隊', 0.65],
-      [95, 'cav', 8, 3, X(st.harbor ? 230 : 0), zS - (st.harbor ? 0 : 10), '増援 騎兵', 0.6],
+      [75, 'sword', 12, 5, X(st.harbor ? -170 : -60), zS, L('増援 第5大隊', 'Relief 5th Cohort'), 0.65],
+      [75, 'sword', 12, 5, X(st.harbor ? 170 : 60), zS, L('増援 第6大隊', 'Relief 6th Cohort'), 0.65],
+      [95, 'cav', 8, 3, X(st.harbor ? 230 : 0), zS - (st.harbor ? 0 : 10), L('増援 騎兵', 'Relief Cavalry'), 0.6],
     ];
     // the Kingdom's relief force: behind the walls it is the attackers' rear that it falls upon
     const blue = st.kind === 'siege'
-      ? [[140, 'cav', 8, 3, X(-70), -165, '救援騎兵 I', 0.6, 0], [140, 'cav', 8, 3, X(70), -165, '救援騎兵 II', 0.6, 0], [150, 'axe', 12, 5, 0, -175, '救援斧兵', 0.5, 0]]
-      : [[110, 'pike', 14, 6, X(-50), zN, '増援 ファランクス', 0.6], [110, 'ele', 2, 1, X(20), zN + 12, '増援 戦象', 0.5], [125, 'hcav', 8, 3, X(60), zN, '増援 弓騎兵', 0.6]];
+      ? [[140, 'cav', 8, 3, X(-70), -165, L('救援騎兵 I', 'Relief Horse I'), 0.6, 0], [140, 'cav', 8, 3, X(70), -165, L('救援騎兵 II', 'Relief Horse II'), 0.6, 0], [150, 'axe', 12, 5, 0, -175, L('救援斧兵', 'Relief Axemen'), 0.5, 0]]
+      : [[110, 'pike', 14, 6, X(-50), zN, L('増援 ファランクス', 'Relief Phalanx'), 0.6], [110, 'ele', 2, 1, X(20), zN + 12, L('増援 戦象', 'Relief Elephants'), 0.5], [125, 'hcav', 8, 3, X(60), zN, L('増援 弓騎兵', 'Relief Horse Archers'), 0.6]];
     for (const [t, type, c, r, x, z, name, q] of red) this.waves.push({ t, team: 0, type, c, r, x, z, name, q, done: false });
     for (const [t, type, c, r, x, z, name, q, facing] of blue) this.waves.push({ t, team: 1, type, c, r, x, z, name, q, facing, done: false });
     this.waves.sort((a, b2) => a.t - b2.t);
@@ -89,7 +90,7 @@ export class Objective {
     for (const wv of this.waves) {
       if (wv.done || t < wv.t) continue;
       wv.done = true;
-      const o = { wing: '増援', q: wv.q, fixed: wv.type === 'ele' };
+      const o = { wing: L('増援', 'Reinforcements'), q: wv.q, fixed: wv.type === 'ele' };
       if (wv.facing !== undefined) o.facing = wv.facing;
       this.b.reg(wv.team, wv.type, wv.c, wv.r, wv.x, wv.z, wv.name, o);
       arrived[wv.team].push(wv.name);
@@ -109,7 +110,7 @@ export class Objective {
       let x, z, facing, goal;
       if (canyon) { x = 0; z = -230 - i * 13; facing = 0; goal = { x: 0, z: 255 }; }
       else { x = -240; z = -30 + i * 14; facing = Math.PI / 2; goal = { x: 260, z }; }
-      const reg = b.reg(0, 'wagon', 1, 1, x, z, `輜重車 ${i + 1}`, { wing: '輜重', fixed: true, facing });
+      const reg = b.reg(0, 'wagon', 1, 1, x, z, L(`輜重車 ${i + 1}`, `Wagon ${i + 1}`), { wing: L('輜重', 'Baggage'), fixed: true, facing });
       const a = reg.agents[0];
       if (a) { a.escortGoal = goal; this.wagons.push(a); }
     }
@@ -201,17 +202,17 @@ export class Objective {
   // c = [Legion men, Kingdom men]; returns { winner, text } once the battle is decided
   check(c) {
     if (this.result) return this.result;
-    const win = (winner, why) => (this.result = { winner, text: `${(this.w.factionNames || TEAMS)[winner]}の勝利${why ? ' ― ' + why : ''}` });
+    const win = (winner, why) => (this.result = { winner, text: L(`${(this.w.factionNames || TEAMS)[winner]}の勝利${why ? ' ― ' + why : ''}`, `${(this.w.factionNames || TEAMS)[winner]} wins${why ? ' — ' + why : ''}`) });
     if (this.mode === 'capture') {
-      if (this.meter >= 1) return win(0, '拠点を占領');
-      if (this.meter <= -1) return win(1, '拠点を確保');
-      if (!this.symmetric && this.elapsed() > HOLD_LIMIT) return win(1, '拠点を守り抜いた');
+      if (this.meter >= 1) return win(0, L('拠点を占領', 'point captured'));
+      if (this.meter <= -1) return win(1, L('拠点を確保', 'point secured'));
+      if (!this.symmetric && this.elapsed() > HOLD_LIMIT) return win(1, L('拠点を守り抜いた', 'point held'));
     }
     if (this.mode === 'escort' && this.wagonTotal) {
       const need = Math.ceil(this.wagonTotal / 2);
-      if (this.wagonEscaped >= need) return win(0, `${this.wagonEscaped}台が到着`);
-      if (this.wagonLost >= need) return win(1, '輜重を壊滅');
-      if (this.elapsed() > ESCORT_LIMIT) return win(1, '輜重を阻んだ');
+      if (this.wagonEscaped >= need) return win(0, L(`${this.wagonEscaped}台が到着`, `${this.wagonEscaped} wagons through`));
+      if (this.wagonLost >= need) return win(1, L('輜重を壊滅', 'baggage destroyed'));
+      if (this.elapsed() > ESCORT_LIMIT) return win(1, L('輜重を阻んだ', 'baggage stopped'));
     }
     if (c[1] === 0) return win(0, '');
     if (c[0] === 0) return win(1, '');
@@ -222,17 +223,17 @@ export class Objective {
     const t = this.elapsed();
     const mmss = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
     if (this.mode === 'capture') {
-      const m = this.meter, FN = this.w.factionNames || TEAMS, who = m > 0.02 ? FN[0] : m < -0.02 ? FN[1] : '中立';
-      const tail = this.symmetric ? '' : ` ・ 防衛側の勝利まで ${mmss(HOLD_LIMIT - t)}`;
-      return `拠点: ${who} ${Math.round(Math.abs(m) * 100)}% (${FN[0]} ${this.n0 || 0} : ${FN[1]} ${this.n1 || 0})${tail}`;
+      const m = this.meter, FN = this.w.factionNames || TEAMS, who = m > 0.02 ? FN[0] : m < -0.02 ? FN[1] : L('中立', 'neutral');
+      const tail = this.symmetric ? '' : L(` ・ 防衛側の勝利まで ${mmss(HOLD_LIMIT - t)}`, ` · defenders win in ${mmss(HOLD_LIMIT - t)}`);
+      return L('拠点: ', 'Point: ') + `${who} ${Math.round(Math.abs(m) * 100)}% (${FN[0]} ${this.n0 || 0} : ${FN[1]} ${this.n1 || 0})${tail}`;
     }
     if (this.mode === 'reinforce') {
-      const next = this.waves.filter(w => !w.done).map(w => `${(this.w.factionNames || TEAMS)[w.team]} ${Math.max(0, Math.ceil(w.t - t))}秒`);
-      return next.length ? `次の増援: ${next.slice(0, 2).join(' / ')}` : '増援はすべて到着';
+      const next = this.waves.filter(w => !w.done).map(w => `${(this.w.factionNames || TEAMS)[w.team]} ${Math.max(0, Math.ceil(w.t - t))}${L('秒', 's')}`);
+      return next.length ? L('次の増援: ', 'Next reinforcements: ') + next.slice(0, 2).join(' / ') : L('増援はすべて到着', 'All reinforcements arrived');
     }
     if (this.mode === 'escort') {
       const need = Math.ceil((this.wagonTotal || ESCORT_N) / 2);
-      return `輜重 到着 ${this.wagonEscaped}/${need} ・ 喪失 ${this.wagonLost} ・ 残り ${mmss(ESCORT_LIMIT - t)}`;
+      return L(`輜重 到着 ${this.wagonEscaped}/${need} ・ 喪失 ${this.wagonLost} ・ 残り ${mmss(ESCORT_LIMIT - t)}`, `Wagons through ${this.wagonEscaped}/${need} · lost ${this.wagonLost} · ${mmss(ESCORT_LIMIT - t)} left`);
     }
     return '';
   }
