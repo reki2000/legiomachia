@@ -19,9 +19,9 @@ import { RESKIN_ARCH } from './render/arch.js';
 import { Sound } from './audio/sound.js';
 import { Weather, WEATHER } from './weather.js';
 import { Objective, MODES } from './sim/objective.js';
-import { Minimap } from './minimap.js';
+import { Minimap } from './ui/minimap.js';
 import { L, LANG, setLangPref } from './i18n.js';
-import { translateDom } from './i18n-dom.js';
+import { translateDom } from './ui/i18n-dom.js';
 translateDom();
 
 const $ = id => document.getElementById(id);
