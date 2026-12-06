@@ -276,8 +276,8 @@ export class CameraRig {
   // Pick a live agent associated with an event (subject, regiment member, or nearest active fighter).
   resolveEventAgent(ev, world) {
     if (ev.subject && ev.subject.state !== 4 && isActive(ev.subject)) return ev.subject;
-    if (ev.reg && ev.reg.members) {
-      for (const m of ev.reg.members) if (isActive(m)) return m;
+    if (ev.reg && ev.reg.agents) {
+      for (const m of ev.reg.agents) if (isActive(m)) return m;
     }
     let best = null, bd = 35;
     for (const a of world.agents) {
@@ -326,7 +326,7 @@ export class CameraRig {
   pickPovCandidate(world, preferred = null, strict = false) {
     if (!strict && preferred && isActive(preferred)) return preferred;
     if (!strict && preferred && preferred.reg && preferred.reg.alive > 0) {
-      for (const m of preferred.reg.members) if (isActive(m)) return m;
+      for (const m of preferred.reg.agents) if (isActive(m)) return m;
     }
     const cands = [];
     for (const a of world.agents) {
@@ -458,7 +458,7 @@ export class CameraRig {
       if (lastT !== undefined && world.time - lastT < 16) continue;
       let lead = null, bestD = 1e9;
       const tr = r.targetReg;
-      for (const m of r.members) {
+      for (const m of r.agents) {
         if (!isActive(m)) continue;
         if (m.kind !== K_CAV && m.kind !== K_ELE && m.kind !== K_CHR) break;
         if (m.mode !== 'charge') continue;

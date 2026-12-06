@@ -164,7 +164,7 @@ function setCam(m) {
     if (soldier && isActive(soldier)) rig.follow = soldier;
     else if (selection.size === 1) {
       const reg = [...selection][0];
-      const front = reg.members.find(isActive);
+      const front = reg.agents.find(isActive);
       if (front) rig.follow = front;
     }
   }
