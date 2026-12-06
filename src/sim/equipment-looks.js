@@ -12,10 +12,11 @@ function weightedIndex(u, weights) {
   for (let i = 0; i < weights.length; i++) { remaining -= weights[i]; if (remaining < 0) return i; }
   return weights.length - 1;
 }
-export function equipmentLook(L, role) {
+export function equipmentLook(L, role, team = 0) {
   const crestRoll = unit((L.crestScale - 0.75) / 0.55);
   const buildRoll = unit((L.belly - 0.95) / 0.23);
   const shoulderRoll = unit((L.shoulder - 0.92) / 0.22);
+  if (team === 0 && L.helm === 1 && L.crest) L.helmProfile = 'galea';
   L.weaponVariant = weightedIndex(crestRoll, [5, 3, 2]);
   L.armorKind = weightedIndex(buildRoll, ARMOUR[role] || ARMOUR.rider);
   L.helmGuard = L.helm ? weightedIndex(shoulderRoll, [4, 3, 3]) : 0;

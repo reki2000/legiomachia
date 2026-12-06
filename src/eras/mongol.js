@@ -28,6 +28,7 @@ function look(team, role) {
   if (team === 0) { L.tunic = jit(0x6a4a28); L.armor = jit(0x7a6a54, 0.05); L.shield = jit(0x8a6a30); }
   else { L.tunic = jit(0x4a3a5a); L.armor = jit(0x6a6a72, 0.05); L.shield = jit(0x5a4a7a); }
   L.helm = 3; L.helmCol = jit(0x9a7a4a); L.crest = null;   // fur-trimmed cap profile
+  L.helmProfile = 'fur';
   L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.7);
   L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;

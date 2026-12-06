@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { headGeometry, headMaterial } from './head-profiles.js';
 
 // Everything with a skeleton (humans, horses, elephants, chariots, arrows)
 // is drawn as "segments": a unit primitive stretched from point A to point B,
@@ -75,6 +76,7 @@ export class SegPool {
     }
     xx /= xl; xy /= xl; xz /= xl;
     const zx = xy * uz - xz * uy, zy = xz * ux - xx * uz, zz = xx * uy - xy * ux;
+    if (this.crownKinds) this.crownKinds[this.n] = 0;
     const m = this.m, o = this.n * 16;
     m[o] = xx * w; m[o + 1] = xy * w; m[o + 2] = xz * w; m[o + 3] = 0;
     m[o + 4] = yx; m[o + 5] = yy; m[o + 6] = yz; m[o + 7] = 0;
@@ -109,6 +111,11 @@ export class SegPool {
       mesh.instanceColor.clearUpdateRanges();
       mesh.instanceColor.addUpdateRange(from * 3, (this.n - from) * 3);
       mesh.instanceColor.needsUpdate = true;
+      for (const name of this.extraAttributes || []) {
+        const attr = mesh.geometry.getAttribute(name);
+        attr.clearUpdateRanges(); attr.addUpdateRange(from * attr.itemSize, (this.n - from) * attr.itemSize);
+        attr.needsUpdate = true;
+      }
     }
     this.dirtyFrom = this.n;
   }
@@ -120,8 +127,67 @@ export class SegmentSet {
     const mat = new THREE.MeshLambertMaterial({ flatShading: true });
     this.box = new SegPool(scene, boxGeo(), mat, caps.box);
     this.taper = new SegPool(scene, taperGeo(), mat, caps.taper);
-    this.cyl = new SegPool(scene, cylGeo(8), mat, caps.cyl);
+    const crownGeo = cylGeo(8), crownMat = mat.clone();
+    crownGeo.setAttribute('headCrown', new THREE.InstancedBufferAttribute(new Float32Array(caps.cyl), 1));
+    crownMat.onBeforeCompile = shader => {
+      shader.vertexShader = `attribute float headCrown;\n${shader.vertexShader}`;
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (headCrown > .5) {
+          bool upper = position.y > .5;
+          float r = upper ? .145 : .16, y = upper ? .07 : -.06, depth = 1.06;
+          if (headCrown > 1.5 && headCrown < 2.5) { r = upper ? 0. : .205; y = upper ? .085 : -.01; depth = 1.; }
+          else if (headCrown > 2.5 && headCrown < 3.5) { r = upper ? 0. : .19; y = upper ? .19 : -.04; }
+          else if (headCrown > 3.5 && headCrown < 4.5) { r = .15; y = upper ? .055 : -.18; depth = 1.235; }
+          else if (headCrown > 4.5 && headCrown < 5.5) { r = upper ? .145 : .19; y = upper ? .07 : -.035; }
+          else if (headCrown > 5.5 && headCrown < 6.5) { r = upper ? .15 : .166; y = upper ? .095 : -.065; }
+          else if (headCrown > 6.5) { r = upper ? .14 : .18; y = upper ? .085 : -.12; }
+          transformed = vec3(position.x * r * 2., y, position.z * r * 2. * depth);
+        }`);
+    };
+    crownMat.customProgramCacheKey = () => 'distant-crown-v1';
+    this.cyl = new SegPool(scene, crownGeo, crownMat, caps.cyl);
+    this.cyl.extraAttributes = ['headCrown'];
+    crownGeo.getAttribute('headCrown').setUsage(THREE.DynamicDrawUsage);
+    this.cyl.crownKinds = crownGeo.getAttribute('headCrown').array;
     this.pools = [this.box, this.taper, this.cyl];
+    this.headPools = new Map(); this.headScene = scene;
+    this.headCap = caps.cyl; this.headMat = headMaterial();
+  }
+  crown(profile, x, y, z, ux, uy, uz, rx, ry, rz, L) {
+    const p = this.cyl, n = p.n;
+    p.seg(x,y,z,x+ux,y+uy,z+uz,rx,ry,rz,1,1,L.helmCol);
+    if (p.n === n) return;
+    const kind = profile === 'jingasa' ? 2 : profile === 'nasal' || profile === 'fur' ? 3 :
+      profile === 'great' ? 4 : profile === 'kettle' ? 5 : profile === 'turban' ? 6 : profile.startsWith('kabuto') ? 7 : 1;
+    p.crownKinds[n] = kind;
+  }
+  head(profile, x, y, z, ux, uy, uz, rx, ry, rz, L) {
+    let p = this.headPools.get(profile);
+    if (!p) {
+      // Instance attributes belong to the batch; cached profile geometry is shared.
+      const base = headGeometry(profile), geo = new THREE.BufferGeometry();
+      for (const [name, attribute] of Object.entries(base.attributes)) geo.setAttribute(name, attribute);
+      geo.boundingSphere = base.boundingSphere;
+      geo.setAttribute('headSkin', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 3), 3));
+      geo.setAttribute('headBeard', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 4), 4));
+      geo.setAttribute('headCrest', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 3), 3));
+      geo.setAttribute('headCrestScale', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap), 1));
+      p = new SegPool(this.headScene, geo, this.headMat, this.headCap);
+      p.extraAttributes = ['headSkin','headBeard','headCrest','headCrestScale'];
+      for (const name of p.extraAttributes) geo.getAttribute(name).setUsage(THREE.DynamicDrawUsage);
+      this.headPools.set(profile, p); this.pools.push(p);
+    }
+    if (p.n >= p.cap) return;
+    const skin = p.mesh.geometry.getAttribute('headSkin');
+    skin.array.set(L.skin, p.n * 3);
+    const beard = p.mesh.geometry.getAttribute('headBeard');
+    beard.array.set(L.beardCol || L.hairCol || L.skin, p.n * 4);
+    beard.array[p.n * 4 + 3] = L.beard ? 1 : 0;
+    const crest = p.mesh.geometry.getAttribute('headCrest');
+    crest.array.set(L.crest || L.shield || L.hairCol, p.n * 3);
+    const scale = p.mesh.geometry.getAttribute('headCrestScale');
+    scale.array[p.n] = (L.crestScale || 1) * (L.bigCrest ? 1.45 : .75);
+    p.seg(x, y, z, x + ux, y + uy, z + uz, rx, ry, rz, 1, 1, L.helmCol || L.skin);
   }
   reset() { for (const p of this.pools) p.reset(); }
   flush() { for (const p of this.pools) p.flush(); }
