@@ -71,9 +71,9 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       }
     }
   }
-  if (lod === 0 && S.head) {
+  if (S.head && (lod === 0 || L.helm)) {
     const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
-    S.head('bare', hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
+    S.head(L.helm ? 'bowl' : 'bare', hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
   } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
     box.seg(j[9], j[10], j[11], j[15], j[16], j[17], fx, fy, fz, 0.1, 0.1, L.sleeve);
@@ -105,19 +105,19 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   const hl = Math.sqrt(hdx * hdx + hdy * hdy + hdz * hdz) || 1;
   hdx /= hl; hdy /= hl; hdz /= hl;
   if (L.helm === 1) {
-    cyl.seg(hx - hdx * 0.13, hy - hdy * 0.13, hz - hdz * 0.13, hx + hdx * 0.02, hy + hdy * 0.02, hz + hdz * 0.02, rx, ry, rz, 0.25, 0.27, L.helmCol);
+    if (!S.head) cyl.seg(hx - hdx * 0.13, hy - hdy * 0.13, hz - hdz * 0.13, hx + hdx * 0.02, hy + hdy * 0.02, hz + hdz * 0.02, rx, ry, rz, 0.25, 0.27, L.helmCol);
     if (lod === 0 && L.crest) {
       if (L.bigCrest) box.seg(hx - fx * 0.05, hy - fy * 0.05, hz - fz * 0.05, hx + hdx * 0.18, hy + hdy * 0.18, hz + hdz * 0.18, rx, ry, rz, 0.06, 0.34 * (L.crestScale || 1), L.crest);
       else box.seg(hx, hy, hz, hx + hdx * 0.09, hy + hdy * 0.09, hz + hdz * 0.09, rx, ry, rz, 0.035, 0.24 * (L.crestScale || 1), L.crest);
     }
   } else if (L.helm === 2) {
-    cyl.seg(hx - hdx * 0.12, hy - hdy * 0.12, hz - hdz * 0.12, hx, hy, hz, rx, ry, rz, 0.25, 0.26, L.helmCol);
+    if (!S.head) cyl.seg(hx - hdx * 0.12, hy - hdy * 0.12, hz - hdz * 0.12, hx, hy, hz, rx, ry, rz, 0.25, 0.26, L.helmCol);
     box.seg(hx, hy, hz, hx + hdx * 0.13, hy + hdy * 0.13, hz + hdz * 0.13, rx, ry, rz, 0.12, 0.12, L.helmCol);
     if (L.bigCrest && lod === 0) box.seg(hx + hdx * 0.1, hy + hdy * 0.1, hz + hdz * 0.1, hx + hdx * 0.3 - fx * 0.1, hy + hdy * 0.3 - fy * 0.1, hz + hdz * 0.3 - fz * 0.1, rx, ry, rz, 0.05, 0.1, L.crest);
   } else if (L.helm === 3) {
-    cyl.seg(hx - hdx * 0.08, hy - hdy * 0.08, hz - hdz * 0.08, hx + hdx * 0.02, hy + hdy * 0.02, hz + hdz * 0.02, rx, ry, rz, 0.23, 0.24, L.helmCol);
+    if (!S.head) cyl.seg(hx - hdx * 0.08, hy - hdy * 0.08, hz - hdz * 0.08, hx + hdx * 0.02, hy + hdy * 0.02, hz + hdz * 0.02, rx, ry, rz, 0.23, 0.24, L.helmCol);
   } else if (L.helm === 4) {
-    cyl.seg(hx - hdx * 0.06, hy - hdy * 0.06, hz - hdz * 0.06, hx + hdx * 0.03, hy + hdy * 0.03, hz + hdz * 0.03, rx, ry, rz, 0.22, 0.22, L.helmCol);
+    if (!S.head) cyl.seg(hx - hdx * 0.06, hy - hdy * 0.06, hz - hdz * 0.06, hx + hdx * 0.03, hy + hdy * 0.03, hz + hdz * 0.03, rx, ry, rz, 0.22, 0.22, L.helmCol);
   }
   if (lod === 0 && L.helm && L.helmGuard) {
     const rl = Math.hypot(rx, ry, rz) || 1;
