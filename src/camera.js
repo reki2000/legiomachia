@@ -416,22 +416,32 @@ export class CameraRig {
       const boats = L ? L.boats.filter(b => b.state === 'out' || b.state === 'unload') : [];
       const fighting = world.regs.some(r => r.engaged);
       if (ev) {
-        const a = this.resolveEventAgent(ev, world);
         const dwell = clamp(4.2 + ev.score * 0.45, 4.5, 10.0);
-        if (a) {
-          const types = ev.type === 'rout' || ev.type === 'standardlost'
-            ? ['high', 'crane', 'side']
-            : ev.type === 'ladder'
-              ? ['side', 'high', 'crane']
-              : ['side', 'high', 'crane', 'chase'];
+        if (ev.type === 'gatebreak' && ev.gate) {
+          // Gate breach hold: anchor to the shattered gate until troops finish pouring through
           this.shot = {
-            a, danger: ev.type === 'commander_danger', evType: ev.type, importance: ev.score,
-            type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28,
+            anchor: true, gate: ev.gate, evType: 'gatebreak', importance: 10.5,
+            type: 'gatebreach', side: camRand() < 0.5 ? 1 : -1, t: 0, quietT: 0, maxHold: 22, ang: camRand() * 6.28,
           };
-          this.shotT = dwell;
+          this.shotT = 6.0;
           this.cut = true;
         } else {
-          this.shot = null;
+          const a = this.resolveEventAgent(ev, world);
+          if (a) {
+            const types = ev.type === 'rout' || ev.type === 'standardlost'
+              ? ['high', 'crane', 'side']
+              : ev.type === 'ladder'
+                ? ['side', 'high', 'crane']
+                : ['side', 'high', 'crane', 'chase'];
+            this.shot = {
+              a, danger: ev.type === 'commander_danger', evType: ev.type, importance: ev.score,
+              type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28,
+            };
+            this.shotT = dwell;
+            this.cut = true;
+          } else {
+            this.shot = null;
+          }
         }
       } else if (boats.length && camRand() < (fighting ? 0.12 : 0.35)) {
         const b = boats[Math.floor(camRand() * boats.length)];
@@ -471,6 +481,27 @@ export class CameraRig {
     }
     const s = this.shot, a = s.a;
     s.t += dt;
+    if (s.type === 'gatebreach' && s.gate) {
+      const g = s.gate;
+      // Count active troops pouring through or fighting at the breach; release after ~4 quiet s
+      let pouring = 0;
+      for (const ag of world.agents) {
+        if (!isActive(ag)) continue;
+        if (Math.hypot(ag.x - g.cx, ag.z - g.cz) < 18 && (Math.hypot(ag.vx, ag.vz) > 0.6 || ag.target)) pouring++;
+      }
+      if (pouring >= 3) s.quietT = 0;
+      else s.quietT += dt;
+      if (s.quietT < 4.0 && s.t < s.maxHold) this.shotT = Math.max(this.shotT, 0.5);
+      else this.shotT = 0;
+      const baseY = g.base !== undefined ? g.base : groundHeight(g.cx, g.cz);
+      const drift = clamp(s.t * 0.5, 0, 5);
+      const px = g.cx + s.side * (11 + drift), pz = g.cz + 16;
+      this.pos.set(px, Math.max(groundHeight(px, pz), baseY) + 6.5, pz);
+      this.look.set(g.cx, baseY + 2.2, g.cz - 2);
+      if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
+      this.apply(dt, 3.5);
+      return;
+    }
     if (s.r && s.er && s.r.alive && s.er.alive) {
       // the two lines keep moving: let the framing follow them
       const k = 1 - Math.exp(-dt * 0.8);
