@@ -407,8 +407,8 @@ export function thinkInf(w, a, dt) {
     return;
   }
 
-  reg.slotPos(a.slot, tmpS);
   if (reg.order === 'charge' && reg.charging && a.restT <= 0) {
+    reg.slotPos(a.slot, tmpS);
     // men cut off from their slot by a wall (the anchor went through
     // a breach or down a stair): follow the regiment's route instead
     // of grinding straight into the wall face

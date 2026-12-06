@@ -9,6 +9,7 @@ export function smoothstep(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 export function approach(v, target, rate) {
+  if (v === target && rate > 0 && Number.isFinite(rate)) return target;
   return v < target ? Math.min(target, v + rate) : Math.max(target, v - rate);
 }
 export function wrapAngle(a) {

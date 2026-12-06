@@ -26,6 +26,7 @@ export class Agent {
     this.team = team; this.reg = reg; this.slot = 0;
     this.x = 0; this.z = 0; this.y = 0; this.vx = 0; this.vz = 0; this.heading = 0;
     this.prevX = 0; this.prevZ = 0; this.prevY = 0;
+    this.floorStep = -1; this.floorVersion = -1; this.floorX = 0; this.floorZ = 0; this.floorY = 0;
     this.dvx = 0; this.dvz = 0; this.faceH = NaN; this.dh = 0; this.dspd = 0;
     this.radius = T.radius; this.ext = T.ext || 0;
     this.stats = genStats(quality);
