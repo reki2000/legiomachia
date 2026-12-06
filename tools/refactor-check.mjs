@@ -57,3 +57,25 @@ if(existsSync(resolve(root,'src/scenario-builder.js'))) {
   }
   console.log('PASS: all 19 initial deployments match original worlds and random tails');
 }
+
+if(existsSync(resolve(root,'src/camera-events.js'))) {
+  const {CameraRig}=await import('../src/camera.js'),BaseRig=(await original('src/camera.js')).CameraRig;
+  const subject={state:0,x:1,z:2},other={state:0,x:4,z:5},reg={agents:[subject,other]};
+  function trace(proto) {
+    const d=Object.create(proto);d.events=[];d.subjectCooldown=new Map();const out=[];
+    for(let i=0;i<40;i++)d.pushEvent(i%2?'charge':'hit',{x:i*100,z:0,weight:2,ttl:10,reg},i*.1);
+    out.push(digest(d.events));assert.equal(d.events.length,32);
+    d.pushEvent('charge',{x:900,z:1,weight:3,ttl:10,reg,subject},4);
+    d.subjectCooldown.set(reg,8);
+    out.push(digest(d.peekBestEvent(5)),digest(d.popBestEvent(5)));
+    d.pushEvent('generaldeath',{x:900,z:1,weight:2,ttl:10,reg,subject},6);
+    d.pushEvent('gatebreak',{x:900,z:1,weight:2,ttl:10,reg,subject},6);
+    out.push(digest(d.popBestEvent(6)),digest(d.popBestEvent(6)),digest(d.events));
+    assert.equal(d.resolveEventAgent({subject},{}),subject);
+    assert.equal(d.resolveEventAgent({subject:{state:4},reg},{}),subject);
+    assert.equal(d.resolveEventAgent({x:0,z:0},{agents:[other,subject]}),subject);
+    d.pruneEvents(30);out.push(d.events.length);assert.equal(d.events.length,0);return out;
+  }
+  assert.deepEqual(trace(CameraRig.prototype),trace(BaseRig.prototype));
+  console.log('PASS: original camera event merging, cap, cooldown, score/ties, expiry and subject selection');
+}
