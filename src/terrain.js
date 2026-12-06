@@ -33,19 +33,19 @@ export const WORLD_HALF = 500;
 // India, Aztec) get distinct flagstone/cobble hues; Japan/early-EU/Mongol and rural
 // villages/farmland use packed earth/gravel.
 const GROUND_PAL = {
-  rome:     { stone: true,  paved: 0x9c9282, curb: 0x6d6558, yard: 0x927d5e, road: 0xa08964, rut: 0x7b6647, verge: 0x65543a },
-  greece:   { stone: true,  paved: 0xbab3a2, curb: 0x868072, yard: 0xa29172, road: 0xa89572, rut: 0x837254, verge: 0x6b5d44 },
-  ottoman:  { stone: true,  paved: 0xa99e8c, curb: 0x766c5d, yard: 0x988566, road: 0xa08c6a, rut: 0x7b6a4d, verge: 0x64553d },
-  carthage: { stone: true,  paved: 0xbaa888, curb: 0x86765a, yard: 0xab9470, road: 0xb29a72, rut: 0x8a7553, verge: 0x705e42 },
-  japan:    { stone: false, paved: 0x988a72, curb: 0x6a5f4d, yard: 0x8d7b5e, road: 0x968262, rut: 0x736247, verge: 0x5d4f38 },
-  china:    { stone: true,  paved: 0x969186, curb: 0x68645b, yard: 0x8f7d60, road: 0x988464, rut: 0x756449, verge: 0x5f503a },
-  korea:    { stone: true,  paved: 0x989388, curb: 0x6a665d, yard: 0x907e61, road: 0x988565, rut: 0x75654a, verge: 0x5f513b },
-  eu1:      { stone: false, paved: 0x8b795d, curb: 0x5f513c, yard: 0x847052, road: 0x8f7958, rut: 0x6d5b40, verge: 0x574832 },
-  eu2:      { stone: true,  paved: 0x948e82, curb: 0x676259, yard: 0x8c7a5e, road: 0x968160, rut: 0x736146, verge: 0x5d4e37 },
-  eu3:      { stone: true,  paved: 0x928e84, curb: 0x64615a, yard: 0x8c7b60, road: 0x958162, rut: 0x726147, verge: 0x5c4e38 },
-  mongol:   { stone: false, paved: 0x8f7d60, curb: 0x62543e, yard: 0x887456, road: 0x947e5c, rut: 0x715f43, verge: 0x5b4c35 },
-  india:    { stone: true,  paved: 0xa88a70, curb: 0x785e49, yard: 0x9b7f60, road: 0xa28564, rut: 0x7d6448, verge: 0x665039 },
-  aztec:    { stone: true,  paved: 0xa39b8b, curb: 0x726b5f, yard: 0x958468, road: 0x9c896a, rut: 0x78684e, verge: 0x62543e },
+  rome:     { stone: true,  paved: 0x9e9484, curb: 0x6d6558, yard: 0xaa9678, road: 0xa28c68, rut: 0x7c6849, verge: 0x65543a },
+  greece:   { stone: true,  paved: 0xbcb5a4, curb: 0x868072, yard: 0xb4a488, road: 0xaa9774, rut: 0x847355, verge: 0x6b5d44 },
+  ottoman:  { stone: true,  paved: 0xab9f8d, curb: 0x766c5d, yard: 0xad9b7d, road: 0xa28e6c, rut: 0x7c6b4e, verge: 0x64553d },
+  carthage: { stone: true,  paved: 0xbca98a, curb: 0x86765a, yard: 0xbaa37f, road: 0xb49c74, rut: 0x8b7654, verge: 0x705e42 },
+  japan:    { stone: false, paved: 0x9b8d75, curb: 0x6a5f4d, yard: 0xa49275, road: 0x988464, rut: 0x746348, verge: 0x5d4f38 },
+  china:    { stone: true,  paved: 0x989388, curb: 0x68645b, yard: 0xa69478, road: 0x9a8666, rut: 0x76654a, verge: 0x5f503a },
+  korea:    { stone: true,  paved: 0x9a958a, curb: 0x6a665d, yard: 0xa79579, road: 0x9a8767, rut: 0x76664b, verge: 0x5f513b },
+  eu1:      { stone: false, paved: 0x8e7c60, curb: 0x5f513c, yard: 0x9c8768, road: 0x917b5a, rut: 0x6e5c41, verge: 0x574832 },
+  eu2:      { stone: true,  paved: 0x969084, curb: 0x676259, yard: 0xa59376, road: 0x988362, rut: 0x746247, verge: 0x5d4e37 },
+  eu3:      { stone: true,  paved: 0x949086, curb: 0x64615a, yard: 0xa49377, road: 0x978364, rut: 0x736248, verge: 0x5c4e38 },
+  mongol:   { stone: false, paved: 0x928063, curb: 0x62543e, yard: 0x9f8b6c, road: 0x96805e, rut: 0x726044, verge: 0x5b4c35 },
+  india:    { stone: true,  paved: 0xaa8c72, curb: 0x785e49, yard: 0xb19574, road: 0xa48766, rut: 0x7e6549, verge: 0x665039 },
+  aztec:    { stone: true,  paved: 0xa59d8d, curb: 0x726b5f, yard: 0xac9b7e, road: 0x9e8b6c, rut: 0x79694f, verge: 0x62543e },
 };
 
 export function buildTerrain(scene, stage) {
@@ -80,7 +80,7 @@ export function buildTerrain(scene, stage) {
     if (s.z1 > hz1) hz1 = s.z1;
   }
   const hasHouses = houses.length > 0;
-  hx0 -= 22; hz0 -= 22; hx1 += 22; hz1 += 22;
+  hx0 -= 30; hz0 -= 30; hx1 += 30; hz1 += 30;
   const showFields = stage.id === 'field' || stage.id === 'hills';
   const fieldCos = Math.cos(0.32), fieldSin = Math.sin(0.32);
   for (let i = 0; i < pos.count; i++) {
@@ -167,10 +167,16 @@ export function buildTerrain(scene, stage) {
         if (d2 < minD) minD = d2;
       }
       const dist = Math.sqrt(minD);
-      const yardF = smoothstep(15.5, 4.5, dist);
+      let yardF = smoothstep(23, 8, dist);
+      if (stage.id === 'village') {
+        // continuous village earth across alleys & skipped lots; grass only outside perimeter
+        const vx = smoothstep(148, 128, Math.abs(x));
+        const vz = smoothstep(-122, -104, z) * smoothstep(142, 124, z);
+        yardF = Math.max(yardF, vx * vz);
+      }
       if (yardF > 0.01 && (!stage.hasWater || h > stage.WL + 0.35)) {
-        tmp.copy(yardCol).lerp(dirt, 0.25 + 0.2 * n);
-        c.lerp(tmp, yardF * 0.88);
+        tmp.copy(yardCol).lerp(dirt, 0.14 + 0.12 * n);
+        c.lerp(tmp, yardF * 0.94);
       }
     }
     if (stage.city && stage.insideCity(x, z)) {
@@ -415,26 +421,34 @@ function buildRoadsAndSquares(group, stage, pal) {
   };
 
   // Bordered terrain-conforming circular/polygonal square or plaza with a crisp curb/verge rim
+  // and a subtle inner ring so larger squares do not read as a flat single-tone disk.
   const addSquare = (cx, cz, r, paved = false, segs = 20, lift = 0.068) => {
     cMid.setHex(paved ? pal.paved : pal.road);
+    cRut.setHex(paved ? pal.paved : pal.rut);
+    if (paved) cRut.multiplyScalar(0.93);
     cEdge.setHex(paved ? pal.curb : pal.verge);
-    const ri = Math.max(1, r - Math.min(1.6, r * 0.14));
+    const ri = Math.max(1, r - Math.min(1.8, r * 0.14));
+    const rm = ri * 0.56;
     const cy = stage.terrain(cx, cz) + lift;
-    const cCenter = cMid.clone().multiplyScalar(1.03);
-    const inner = [], outer = [];
+    const cCenter = cMid.clone().multiplyScalar(1.04);
+    const mid = [], inner = [], outer = [];
     for (let k = 0; k < segs; k++) {
       const a = (k / segs) * Math.PI * 2;
       const cs = Math.cos(a), sn = Math.sin(a);
+      const mx = cx + cs * rm, mz = cz + sn * rm;
       const ix = cx + cs * ri, iz = cz + sn * ri;
       const ox = cx + cs * r, oz = cz + sn * r;
       const sh = shade(ix, iz);
+      mid.push([mx, stage.terrain(mx, mz) + lift, mz, cRut.clone().multiplyScalar(sh)]);
       inner.push([ix, stage.terrain(ix, iz) + lift, iz, cMid.clone().multiplyScalar(sh)]);
       outer.push([ox, stage.terrain(ox, oz) + lift, oz, cEdge.clone().multiplyScalar(sh)]);
     }
     for (let k = 0; k < segs; k++) {
       const k2 = (k + 1) % segs;
-      const a = inner[k], b = inner[k2], c = outer[k], d = outer[k2];
-      pushTri(cx, cy, cz, b[0], b[1], b[2], a[0], a[1], a[2], cCenter, b[3], a[3]);
+      const m0 = mid[k], m1 = mid[k2], a = inner[k], b = inner[k2], c = outer[k], d = outer[k2];
+      pushTri(cx, cy, cz, m1[0], m1[1], m1[2], m0[0], m0[1], m0[2], cCenter, m1[3], m0[3]);
+      pushTri(m0[0], m0[1], m0[2], m1[0], m1[1], m1[2], a[0], a[1], a[2], m0[3], m1[3], a[3]);
+      pushTri(m1[0], m1[1], m1[2], b[0], b[1], b[2], a[0], a[1], a[2], m1[3], b[3], a[3]);
       pushTri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[3], b[3], c[3]);
       pushTri(b[0], b[1], b[2], d[0], d[1], d[2], c[0], c[1], c[2], b[3], d[3], c[3]);
     }
@@ -466,16 +480,27 @@ function buildRoadsAndSquares(group, stage, pal) {
       addRibbon([[x0, z0], [x1, z1]], 5.6, cityPaved, 0.08);
     }
   } else if (stage.harbor) {
-    const Hb = stage.harbor;
-    addSquare(Hb.square.x, Hb.square.z, Hb.square.r - 0.5, cityPaved, 24, 0.068);
-    addRibbon([[0, Hb.zN + 2], [0, Hb.townZ1 + 32]], 10.5 * S, cityPaved, 0.076);
+    const Hb = stage.harbor, sq = Hb.square;
+    addSquare(sq.x, sq.z, sq.r - 0.5, cityPaved, 24, 0.068);
+    addRibbon([[0, Hb.zN + 2], [0, sq.z - sq.r + 1.2]], 10.5 * S, cityPaved, 0.076);
+    addRibbon([[0, sq.z + sq.r - 1.2], [0, Hb.townZ1 + 32]], 10.5 * S, cityPaved, 0.076);
     addRibbon([[-Hb.townX - 8, Math.round(42 * S)], [Hb.townX + 8, Math.round(42 * S)]], 6.8 * S, cityPaved, 0.076);
     addRibbon([[-Hb.townX, Hb.zN + 4.5], [Hb.townX, Hb.zN + 4.5]], 7.5, cityPaved, 0.074);
   } else if (stage.id === 'village') {
     const sq = stage.villageSquare || { x: 0, z: 10, r: 24 };
-    addSquare(sq.x, sq.z, sq.r - 1, false, 22, 0.068);
-    addRibbon([[0, -175], [0, 180]], 9.2, false, 0.076);
-    addRibbon([[-150, 52], [145, 52]], 6.4, false, 0.076);
+    addSquare(sq.x, sq.z, sq.r, false, 24, 0.068);
+    // Main north-south street meets the square rim instead of cutting across it
+    addRibbon([[0, -175], [0, sq.z - sq.r + 1.0]], 8.4, false, 0.076);
+    addRibbon([[0, sq.z + sq.r - 1.0], [0, 180]], 8.4, false, 0.076);
+    // Main cross street and secondary lanes running between the 17 m house rows
+    addRibbon([[-146, 52], [142, 52]], 6.2, false, 0.076);
+    addRibbon([[-84, -37.75], [84, -37.75]], 3.2, false, 0.074);
+    addRibbon([[-84, 13.25], [sq.x - sq.r + 1.0, 13.25]], 3.2, false, 0.074);
+    addRibbon([[sq.x + sq.r - 1.0, 13.25], [84, 13.25]], 3.2, false, 0.074);
+    addRibbon([[-134, 81.25], [128, 81.25]], 3.2, false, 0.074);
+    for (const lx of [-69.5, -35.5, 32.5, 66.5]) {
+      addRibbon([[lx, -104], [lx, 126]], 3.0, false, 0.074);
+    }
   } else if (stage.id === 'farmland') {
     // Packed-earth hamlet crossroads/squares where the country lanes meet the four hamlets
     for (const [hx, hz] of [[0, 34 * S], [-112 * S, -42 * S], [114 * S, 44 * S], [-96 * S, 86 * S]]) {
