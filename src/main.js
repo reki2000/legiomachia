@@ -16,7 +16,7 @@ import { CameraRig } from './camera.js';
 import { K_INF, K_ENG, TYPES, WEAPONS, TRAIT_NAMES } from './sim/defs.js';
 import { ERA_LIST, eraById, applyEraTables, composeEra } from './eras/index.js';
 import { RESKIN_ARCH } from './render/arch.js';
-import { Sound } from './sound.js';
+import { Sound } from './audio/sound.js';
 import { Weather, WEATHER } from './weather.js';
 import { Objective, MODES } from './sim/objective.js';
 import { Minimap } from './minimap.js';

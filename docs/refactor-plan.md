@@ -22,3 +22,21 @@ These are mechanical responsibility splits, not rewrites. The large stage file i
 Additional oracle runner: `node tools/refactor-check.mjs` compares generated stages, initial deployments, camera events, tree buffers and panel DOM/storage traces against `4862d1d`.
 
 Progress: 8/8 steps completed and validated; no deferred steps.
+
+## Second pass (base `20a58fe`)
+
+One green commit and push per row. Each step runs the exact Japanese and English snapshots (`140/239`, regiment totals `228/239`, 811 agents), i18n-check, head-check, refactor-check and Vite build. Keep every random call and iteration order. No benchmarks or UI-check. Historical oracle source paths stay tied to their original revision even when current imports move.
+
+| Step | Status | Change | Additional verification |
+|---|---|---|---|
+| A1 | [x] | `git mv` sound/music/tracks into `src/audio/`; rewrite imports including test.mjs. | Existing track and simulation tests; no body changes. |
+| A2 | [ ] | Move minimap and DOM translation into `src/ui/` beside panels; rewrite imports. | Existing DOM trace and build; no body changes. |
+| A3 | [ ] | Move camera and camera-events into `src/camera/`; preserve historical oracle references. | Camera event oracle; no body changes. |
+| A4 | [ ] | Move scenario and scenario-builder into `src/scenario/`; update app and all tools. | All initial deployment oracles; no body changes. |
+| B | [ ] | Add a mid-run oracle against the full base module graph for field, escort and triple-wall siege. | Compare each tick's orders, target ids, event sequence and random tail; use an isolated git snapshot, not current collaborators. |
+| C1 | [ ] | Extract camera event wiring into `src/camera/camera-input.js`. | Compare listener registration and keyboard/mouse/touch state traces against base. |
+| C2 | [ ] | Extract escortPairing/escortAI into `src/sim/command/escort.js`, retaining receiver/ordering. | Mid-run escort oracle and exact snapshots. |
+| C3 | [ ] | Extract updateRegiment/followLeader/updateVolley into `src/sim/ai/regiment.js`, retaining exports. | Mid-run field/escort/siege oracles and exact snapshots. |
+| D1 | [ ] | If quota permits, extract camera shot composition into `src/camera/shots.js`. | Defer if motion/PRNG ownership cannot be isolated mechanically. |
+| D2 | [ ] | If quota permits, extract mounted AI into `src/sim/ai/mounted.js`. | Mid-run oracles; defer if helper-sharing becomes broad. |
+| D3 | [ ] | If quota permits, extract siege defence into `src/sim/command/siege-defence.js`. | Triple-wall mid-run oracle; defer if layer-state coupling grows. |
