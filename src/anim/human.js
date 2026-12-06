@@ -16,7 +16,7 @@ export const NJ = 18;
 export const W_SWORD = 0, W_SPEAR = 1, W_BOW = 2, W_AXE = 3, W_MACE = 4, W_PIKE = 5,
   W_GUN = 12, W_HANDGUN = 13, W_LANCE = 14, W_FIRELANCE = 15, W_FLAME = 16,   // era-pack weapons (phase 2+)
   W_CANNON = 18, W_FIREBOW = 19, W_LONGBOW = 20, W_MACUAH = 21,
-  W_JAV = 6, W_SLING = 7, W_XBOW = 8, W_HAMMER = 9, W_BANNER = 10, W_NONE = 11;
+  W_JAV = 6, W_SLING = 7, W_XBOW = 8, W_HAMMER = 9, W_BANNER = 10, W_NONE = 11, W_DAGGER = 22;
 export const SH_NONE = 0, SH_ROUND = 1, SH_RECT = 2, SH_SMALL = 3;
 export const SEAT_GROUND = 0, SEAT_RIDE = 1, SEAT_STAND = 2, SEAT_ROW = 3; // ROW: an oarsman on his bench (st.rowPh drives the stroke)
 
@@ -25,7 +25,7 @@ export const ACT_NONE = 0, ACT_ATTACK = 1, ACT_BLOCK = 2, ACT_SHOOT = 3, ACT_CHE
 
 // weapon -> pose family
 const G_ONE = 0, G_SPEAR = 1, G_BOW = 2, G_PIKE = 3, G_JAV = 4, G_SLING = 5, G_XBOW = 6, G_BANNER = 7, G_NONE = 8;
-const GROUP = [G_ONE, G_SPEAR, G_BOW, G_ONE, G_ONE, G_PIKE, G_JAV, G_SLING, G_XBOW, G_ONE, G_BANNER, G_NONE, G_XBOW, G_XBOW, G_SPEAR, G_SPEAR, G_XBOW, G_ONE, G_XBOW, G_BOW, G_BOW, G_ONE];
+const GROUP = [G_ONE, G_SPEAR, G_BOW, G_ONE, G_ONE, G_PIKE, G_JAV, G_SLING, G_XBOW, G_ONE, G_BANNER, G_NONE, G_XBOW, G_XBOW, G_SPEAR, G_SPEAR, G_XBOW, G_ONE, G_XBOW, G_BOW, G_BOW, G_ONE, G_ONE];
 export const ONE_HANDED = w => GROUP[w] === G_ONE;
 
 export const ATTACK_EVT = 0.47, SHOOT_EVT = 0.78, THROW_EVT = 0.52, SLING_EVT = 0.78, WORK_EVT = 0.5;
@@ -79,6 +79,20 @@ export class AnimState {
     }
     return evt;
   }
+}
+
+// A real equipment swap invalidates cached joints and cancels pending releases.
+export function swapHumanWeapon(a, weapon) {
+  if (a.weapon === weapon) return;
+  const st = a.st;
+  if (st.action === ACT_RELOAD) st.loaded = false;
+  st.action = ACT_NONE; st.actionT = 0; st.actionEvt = false;
+  st.hideW = false;
+  a.weapon = weapon;
+  a.atkTarget = a.shootTarget = a.shotT = null;
+  a.shootDelay = -1; a.volleyShot = false;
+  a.attackCd = Math.max(a.attackCd, 0.25);
+  a.poseValid = false;
 }
 
 // weapon not in hand (javelin just thrown, tools stowed while carrying...)
@@ -376,6 +390,11 @@ export function poseHuman(out, st, weapon, shield, seat, B) {
     if (act === ACT_ATTACK && grp === G_ONE) mixRel(lh, J.LSHO, -0.12, -0.3, 0.25, as * (1 - ar));
     if (small && act === ACT_NONE && cb < 0.5) mixTo(sn, -1, 0, 0.3, 0.5 * (1 - cb));
   }
+  if (act === ACT_BLOCK && !hasShield && grp === G_ONE) {
+    const parry = Math.sin(Math.PI * at);
+    mixRel(rh, J.RSHO, -0.12, 0.04, 0.3, parry);
+    mixTo(wd, -0.7, 0.7, 0.15, parry);
+  }
   if (twoHand) {
     norm(wd);
     const k = twoHand > 0 ? shaftK : -shaftK;
@@ -438,6 +457,7 @@ export function poseHuman(out, st, weapon, shield, seat, B) {
       case W_SPEAR: back = 0.9; fwd = 1.85; break;
       case W_PIKE: back = 1.3; fwd = 3.9; break;
       case W_JAV: back = 0.7; fwd = 1.15; break;
+      case W_DAGGER: back = 0.08; fwd = 0.40; break;
       case W_AXE: back = 0.1; fwd = 0.7; break;
       case W_MACE: back = 0.1; fwd = 0.65; break;
       case W_HAMMER: back = 0.08; fwd = 0.55; break;
@@ -488,7 +508,7 @@ export function poseHumanFar(out, st, weapon, B) {
   const up = weapon === W_PIKE || weapon === W_SPEAR || weapon === W_BANNER;
   const lev = st.combat > 0.5 || st.run > 0.5;
   const hx = L[24], hy = L[25], hz = L[26];
-  const len = weapon === W_PIKE ? 4.5 : weapon === W_SPEAR ? 2.6 : weapon === W_BANNER ? 3.4 : 0.8;
+  const len = weapon === W_PIKE ? 4.5 : weapon === W_SPEAR ? 2.6 : weapon === W_BANNER ? 3.4 : weapon === W_DAGGER ? 0.48 : 0.8;
   const dy = up && !lev ? 1 : 0.2, dz = up && !lev ? 0.1 : 1;
   set(J.WBASE, hx, hy - dy * len * 0.3, hz - dz * len * 0.3);
   set(J.WTIP, hx, hy + dy * len * 0.7, hz + dz * len * 0.7);

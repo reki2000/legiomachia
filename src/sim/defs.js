@@ -1,7 +1,7 @@
 // Unit types, weapons, per-soldier stats and appearance.
 import { equipmentLook } from './equipment-looks.js';
 import {
-  W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER,
+  W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER,
   SH_NONE, SH_ROUND, SH_RECT, SH_SMALL,
 } from '../anim/human.js';
 import { col } from '../render/segments.js';
@@ -13,6 +13,7 @@ export const P_ARROW = 0, P_JAV = 1, P_STONE = 2, P_BOLT = 3, P_ROCK = 4, P_BULL
 
 // reach in metres beyond body radii; dmg range; attack duration range
 export const WEAPONS = {
+  [W_DAGGER]: { name: L('短剣', 'Dagger'), reach: 0.4, dmg: [10, 22], atk: [0.5, 0.7], knock: 0.01, cap: 2 },
   [W_SWORD]: { name: L('剣', 'Sword'), reach: 0.9, dmg: [20, 42], atk: [0.75, 1.0], knock: 0.04, cap: 2 },
   [W_AXE]: { name: L('戦斧', 'Battle axe'), reach: 0.95, dmg: [30, 56], atk: [0.95, 1.25], knock: 0.15, shieldBreak: 0.35, cap: 2 },
   [W_MACE]: { name: L('棍棒', 'Club'), reach: 0.85, dmg: [22, 40], atk: [0.85, 1.1], knock: 0.3, cap: 2 },
