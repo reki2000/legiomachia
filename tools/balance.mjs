@@ -30,7 +30,7 @@ import { Engineering } from '../src/sim/engineering.js';
 import { Command } from '../src/sim/command.js';
 import { Objective } from '../src/sim/objective.js';
 import { setStage } from '../src/terrain.js';
-import { buildScenario, SIZES } from '../src/scenario.js';
+import { buildScenario, SIZES } from '../src/scenario/scenario.js';
 
 export const ALL_STAGES = [
   'field', 'hills', 'forest', 'canyon', 'river', 'ford', 'bridge', 'harbor',

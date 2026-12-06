@@ -43,7 +43,7 @@ import { TRACKS } from '../src/audio/tracks.js';
 const badTracks = Object.entries(TRACKS).filter(([, t]) => !(t.bpm > 0)).map(([k]) => k);
 if (badTracks.length) { console.log('FAIL: BGM tracks without bpm:', badTracks.join(', ')); process.exit(1); }
 import { setStage } from '../src/terrain.js';
-import { buildScenario, SIZES } from '../src/scenario.js';
+import { buildScenario, SIZES } from '../src/scenario/scenario.js';
 
 const CONFIG = { stage: 'field', size: 'S', seed: 7, mode: 'annihilate', secs: 90 };
 const TOLERANCE = 3;

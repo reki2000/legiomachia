@@ -7,7 +7,7 @@ import { Engineering } from '../src/sim/engineering.js';
 import { Command } from '../src/sim/command.js';
 import { Objective } from '../src/sim/objective.js';
 import { setStage } from '../src/terrain.js';
-import { buildScenario } from '../src/scenario.js';
+import { buildScenario } from '../src/scenario/scenario.js';
 const stageKind = process.argv[2] || 'field', size = process.argv[3] || 'M', secs = Number(process.argv[4] || 60);
 let t = performance.now();
 const stage = buildStage(stageKind, { S: 0.4, M: 1, L: 2.2, XL: 5, XXL: 10 }[size]);

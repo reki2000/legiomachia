@@ -46,9 +46,9 @@ for(const id of Object.keys(STAGE_NAMES))for(const scale of [.4,1]) {
 }
 console.log(`PASS: ${cases} original-stage oracles; exact data, raster, heights, flags, insertion order and random tails`);
 
-if(existsSync(resolve(root,'src/scenario-builder.js'))) {
+if(existsSync(resolve(root,'src/scenario/scenario-builder.js'))) {
   const {World}=await import('../src/sim/world.js'),{setStage}=await import('../src/terrain.js');
-  const {buildScenario}=await import('../src/scenario.js'),baseScenario=(await original('src/scenario.js')).buildScenario;
+  const {buildScenario}=await import('../src/scenario/scenario.js'),baseScenario=(await original('src/scenario.js')).buildScenario;
   function deploy(fn,id) {
     const stage=buildStage(id,.4);setStage(stage);const w=new World(stage,{trivial:true});fn(w,id,'S',7);return w;
   }

@@ -32,7 +32,7 @@ One green commit and push per row. Each step runs the exact Japanese and English
 | A1 | [x] | `git mv` sound/music/tracks into `src/audio/`; rewrite imports including test.mjs. | Existing track and simulation tests; no body changes. |
 | A2 | [x] | Move minimap and DOM translation into `src/ui/` beside panels; rewrite imports. | Existing DOM trace and build; no body changes. |
 | A3 | [x] | Move camera and camera-events into `src/camera/`; preserve historical oracle references. | Camera event oracle; no body changes. |
-| A4 | [ ] | Move scenario and scenario-builder into `src/scenario/`; update app and all tools. | All initial deployment oracles; no body changes. |
+| A4 | [x] | Move scenario and scenario-builder into `src/scenario/`; update app and all tools. | All initial deployment oracles; no body changes. |
 | B | [ ] | Add a mid-run oracle against the full base module graph for field, escort and triple-wall siege. | Compare each tick's orders, target ids, event sequence and random tail; use an isolated git snapshot, not current collaborators. |
 | C1 | [ ] | Extract camera event wiring into `src/camera/camera-input.js`. | Compare listener registration and keyboard/mouse/touch state traces against base. |
 | C2 | [ ] | Extract escortPairing/escortAI into `src/sim/command/escort.js`, retaining receiver/ordering. | Mid-run escort oracle and exact snapshots. |
