@@ -31,6 +31,11 @@ const EVENT_SPEC = {
 export class CameraRig {
   constructor(camera, dom) {
     this.camera = camera;
+    this.baseFov = camera.fov || 50;
+    this.povAgent = null;
+    this.povYaw = 0;
+    this.povBobT = 0;
+    this.povDeadT = 0;
     this.target = new THREE.Vector3(0, 0, -30);
     this.yaw = Math.PI; this.pitch = 0.32; this.dist = 95;
     this.mode = 'free';
@@ -300,7 +305,68 @@ export class CameraRig {
     }
     this.mode = m;
     this.shotT = 0;
+    if (m === 'pov' && world) {
+      if (!this.follow || !isActive(this.follow)) this.follow = this.pickPovCandidate(world, this.follow);
+      this.povDeadT = 0;
+      this.cut = true;
+    }
     if (m === 'follow' && world && (!this.follow || !isActive(this.follow))) this.follow = this.pickInteresting(world);
+  }
+  setFov(targetFov, dt) {
+    if (!this.camera || this.camera.fov === undefined) return;
+    const next = Math.abs(this.camera.fov - targetFov) < 0.05
+      ? targetFov
+      : lerp(this.camera.fov, targetFov, 1 - Math.exp(-dt * 8));
+    if (next !== this.camera.fov) {
+      this.camera.fov = next;
+      if (this.camera.updateProjectionMatrix) this.camera.updateProjectionMatrix();
+    }
+  }
+  // Pick a soldier suited for first-person POV: ladder climber, charging rider, or front-rank fighter.
+  pickPovCandidate(world, preferred = null, strict = false) {
+    if (!strict && preferred && isActive(preferred)) return preferred;
+    if (!strict && preferred && preferred.reg && preferred.reg.alive > 0) {
+      for (const m of preferred.reg.members) if (isActive(m)) return m;
+    }
+    const cands = [];
+    for (const a of world.agents) {
+      if (!isActive(a)) continue;
+      let s = 0;
+      if (a.climbing) s = 8.5;
+      else if ((a.kind === K_CAV || a.kind === K_CHR) && a.mode === 'charge') s = 7.5;
+      else if (a.kind === K_INF && a.reg && a.slot < a.reg.cols && (a.reg.charging || (a.target && a.tdist < 6))) s = 6.8;
+      else if (!strict && a.target && a.tdist < 6) s = 4.0;
+      if (s > 0) {
+        if (a.reg && this.recentRegs.includes(a.reg)) s -= 1.8;
+        cands.push([s + camRand() * 1.5, a]);
+      }
+    }
+    if (cands.length) {
+      cands.sort((x, y) => y[0] - x[0]);
+      return cands[Math.floor(camRand() * Math.min(8, cands.length))][1];
+    }
+    return strict ? null : this.pickInteresting(world);
+  }
+  // Position camera at a soldier's eye with smoothed facing yaw, stride bob, and wider 75-deg FOV.
+  povFrame(a, dt, cut) {
+    const ax = a.rag ? a.rag.x[0] : a.x, az = a.rag ? a.rag.x[2] : a.z;
+    const ay = a.rag ? (a.rag.x[1] - 0.9) : (a.climbing ? a.y : Math.max(a.y, groundHeight(ax, az)));
+    const eyeH = a.kind === K_INF ? 1.60 : a.kind === K_ELE ? 4.25 : a.kind === K_CHR ? 2.15 : 2.42;
+    if (cut) this.povYaw = a.heading;
+    else this.povYaw = wrapAngle(this.povYaw + wrapAngle(a.heading - this.povYaw) * (1 - Math.exp(-dt * 8)));
+    const sp = Math.hypot(a.vx || 0, a.vz || 0);
+    this.povBobT += dt * (a.kind === K_INF ? 10 : 12) * clamp(sp / 4, 0.2, 1.8);
+    const bobY = Math.sin(this.povBobT) * clamp(sp * 0.014, 0, 0.08);
+    const bobX = Math.cos(this.povBobT * 0.5) * clamp(sp * 0.008, 0, 0.04);
+    const fx = Math.sin(this.povYaw), fz = Math.cos(this.povYaw);
+    const rx = -fz, rz = fx;
+    this.pos.set(ax + fx * 0.22 + rx * bobX, ay + eyeH + bobY, az + fz * 0.22 + rz * bobX);
+    const pitchOff = a.climbing ? 0.35 : a.kind === K_ELE ? -0.18 : a.kind === K_CAV ? -0.06 : -0.02;
+    this.look.set(this.pos.x + fx * 18, this.pos.y + pitchOff * 18, this.pos.z + fz * 18);
+    this.povAgent = a;
+    this.setFov(75, dt);
+    if (cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); }
+    this.apply(dt, 24);
   }
   // the box round every man still on the field, as a target and distance for the overview
   frameAll(world) {
@@ -459,6 +525,8 @@ export class CameraRig {
       }
     }
     if (this.mode === 'free' || this.mode === 'overview') {
+      this.povAgent = null;
+      this.setFov(this.baseFov, dt);
       const sp = this.dist * 0.9 * dt * (k.has('ShiftLeft') ? 3 : 1);
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
       const rx = -fz, rz = fx;
@@ -482,7 +550,28 @@ export class CameraRig {
       this.apply(dt, 12);
       return;
     }
+    if (this.mode === 'pov') {
+      let a = this.follow;
+      if (!a || a.state === 4) {
+        this.follow = a = this.pickPovCandidate(world, a, false);
+        this.povDeadT = 0; this.cut = true;
+      } else if (!isActive(a)) {
+        this.povDeadT += dt;
+        if (this.povDeadT > 1.1) {
+          this.follow = a = this.pickPovCandidate(world, a, false);
+          this.povDeadT = 0; this.cut = true;
+        }
+      } else {
+        this.povDeadT = 0;
+      }
+      if (!a) { this.povAgent = null; this.setFov(this.baseFov, dt); return; }
+      this.povFrame(a, dt, this.cut);
+      this.cut = false;
+      return;
+    }
     if (this.mode === 'follow') {
+      this.povAgent = null;
+      this.setFov(this.baseFov, dt);
       const a = this.follow;
       if (!a || a.state === 4) { this.follow = this.pickInteresting(world); return; }
       const ax = a.rag ? a.rag.x[0] : a.x, az = a.rag ? a.rag.x[2] : a.z;
@@ -634,7 +723,19 @@ export class CameraRig {
         this.cut = true;
       } else this.shot = null; // an ordinary shot, picked below
     }
-    if (this.shot && this.shot.boat) { this.boatShot(dt, world); return; }
+    if (this.shot && this.shot.boat) { this.povAgent = null; this.setFov(this.baseFov, dt); this.boatShot(dt, world); return; }
+    if (!this.shot || (!this.shot.anchor && (!this.shot.a || this.shot.a.state === 4))) {
+      // Occasionally cut to a 4-6 s first-person POV of a front-rank fighter, climber, or charging rider
+      const povCand = !this.recentTypes.slice(-2).includes('pov') && camRand() < 0.18
+        ? this.pickPovCandidate(world, null, true)
+        : null;
+      if (povCand) {
+        this.shot = { a: povCand, type: 'pov', importance: 4.0, t: 0, side: 1, ang: 0 };
+        this.recordShot('pov', povCand.reg);
+        this.shotT = camRange(4.0, 6.0);
+        this.cut = true;
+      }
+    }
     if (!this.shot || (!this.shot.anchor && (!this.shot.a || this.shot.a.state === 4))) {
       const a = this.pickInteresting(world);
       if (!a) return;
@@ -675,6 +776,14 @@ export class CameraRig {
     }
     const s = this.shot, a = s.a;
     s.t += dt;
+    if (s.type === 'pov' && a) {
+      if (!isActive(a)) { this.shotT = 0; this.povAgent = null; this.setFov(this.baseFov, dt); return; }
+      this.povFrame(a, dt, this.cut);
+      this.cut = false;
+      return;
+    }
+    this.povAgent = null;
+    this.setFov(this.baseFov, dt);
     if (s.type === 'gatebreach' && s.gate) {
       const g = s.gate;
       // Count active troops pouring through or fighting at the breach; release after ~4 quiet s
