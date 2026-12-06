@@ -379,9 +379,9 @@ export class StageRenderer {
       const coneGeo = new THREE.ConeGeometry(0.72, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0);
       inst(coneGeo, byKind.pyramid || [], r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * 1.4, r[4] * A.roofH, r[5] * 1.4); });
       inst(coneGeo, byKind.hip || [], r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * 1.62, r[4] * A.roofH, r[5] * 1.62); });
-      // gabled roof: a triangular prism, ridge along the longer side
+      // gabled roof: a triangular prism (CCW outward winding), ridge along the longer side
       const P = [[-.5, 0, -.5], [.5, 0, -.5], [.5, 0, .5], [-.5, 0, .5], [-.5, 1, 0], [.5, 1, 0]];
-      const tris = [[0, 1, 5], [0, 5, 4], [2, 3, 4], [2, 4, 5], [0, 4, 3], [1, 2, 5], [0, 3, 2], [0, 2, 1]];
+      const tris = [[0, 5, 1], [0, 4, 5], [2, 4, 3], [2, 5, 4], [0, 3, 4], [1, 5, 2], [0, 2, 3], [0, 1, 2]];
       const pg = new THREE.BufferGeometry();
       pg.setAttribute('position', new THREE.Float32BufferAttribute(tris.flatMap(t => t.flatMap(i => P[i])), 3));
       pg.computeVertexNormals();

@@ -44,6 +44,9 @@ export const STAGE_NAMES = {
   marsh: L('沼地の戦い', 'Marsh'), village: L('村落戦', 'Village'), ambush: L('峠の伏撃', 'Mountain Ambush'), frozen: L('凍河の戦い', 'Frozen River'),
   flood: L('決壊洪水', 'Dam Burst'), firestorm: L('燃える都', 'Burning City'), landslide: L('崩れる峠', 'Landslide Pass'), naval: L('海戦接舷', 'Galley Boarding'),
   burnforest: L('火攻めの森', 'Forest Fire'),
+  coastal: L('海岸平野', 'Coastal Plain'),
+  wallpass: L('関門の戦い', 'Walled Pass'),
+  farmland: L('農村地帯', 'Farmland'),
 };
 // the families share behaviour (AI, engineering tasks, navigation); the id picks the variant
 export const STAGE_FAMILY = {
@@ -53,6 +56,9 @@ export const STAGE_FAMILY = {
   marsh: 'river', village: 'field', ambush: 'field', frozen: 'river',
   flood: 'river', firestorm: 'siege', landslide: 'field', naval: 'harbor',
   burnforest: 'field',
+  coastal: 'field',
+  wallpass: 'siege',
+  farmland: 'field',
 };
 
 export class Stage {
@@ -74,6 +80,8 @@ export class Stage {
     this.structs = []; this.gates = []; this.bridges = []; this.ladders = []; this.pontoons = []; this.stakes = [];
     this.stakeGrid = new Map();
     this.river = null; this.city = null; this.harbor = null;
+    this.coastal = null;        // coastal: open sandy shore, dunes & lagoon {shore, lagoon}
+    this.wallpass = null;       // wallpass: valley pass half-width closed by a cross-wall {halfW}
     this.rings = null;          // siege: concentric fortress rings, outer first [{poly, L, zS, zN, T, H, terr, top, gate, sally}]
     this.pond = null;           // siege: the western valley pond {x, z, rx, rz}
     this.corridors = null;      // siege: gate-to-gate assault corridors (gentler banks)
@@ -194,14 +202,18 @@ export class Stage {
   }
   terrainExact(x, z) {
     if (this.harbor) return this.harborHeight(x, z);
+    if (this.coastal) return this.coastalHeight(x, z);
+    if (this.wallpass) return this.wallpassHeight(x, z);
     if (this.rings) return this.siegeHeight(x, z);
+    if (this.id === 'farmland') return this.farmlandHeight(x, z);
     let h = this.base(x, z);
     const R = this.river;
     if (R) {
       const d = Math.abs(z - this.riverZ(x));
       const ch = smoothstep(R.half + 7, R.half - 2, d);
       if (ch > 0) {
-        const f = smoothstep(R.fordHalf + 12, R.fordHalf, Math.abs(x - R.fordX));
+        let f = smoothstep(R.fordHalf + 12, R.fordHalf, Math.abs(x - R.fordX));
+        if (R.extraFords) for (const fx of R.extraFords) f = Math.max(f, smoothstep(R.fordHalf + 10, R.fordHalf, Math.abs(x - fx)));
         let bed = R.bed + (R.fordBed - R.bed) * f + 0.9 * (d / R.half) * (d / R.half);
         // deep pools break up a ford
         if (this.pools) for (const px of this.pools) bed -= 2.2 * Math.exp(-((x - px) * (x - px) + d * d) / 128);
@@ -227,6 +239,71 @@ export class Stage {
         h -= 0.85 * Math.exp(-dz * dz) * lat;
       }
     }
+    return h;
+  }
+
+  // ---------------------------------------------------------------- farmland
+  // Gentle rolling countryside that always stays well above WL outside the stream channel,
+  // avoiding negative outer-hill troughs that would trigger riverbed sand/mud shading.
+  farmlandHeight(x, z) {
+    const r = Math.hypot(x, z);
+    const hills = smoothstep(this.flatR, this.flatR + 190, r);
+    const small = 0.55 * Math.sin(x * 0.017 + 0.5) * Math.cos(z * 0.015) + 0.28 * Math.sin(x * 0.041 + z * 0.037);
+    const big = 5.5 * (0.5 + 0.5 * Math.sin(x * 0.009 + 1.3) * Math.cos(z * 0.011 - 0.4))
+      + 3.5 * (0.5 + 0.5 * Math.sin(x * 0.021 - z * 0.017)) + 1.4;
+    const land = 1.15 + small + hills * big;
+    const R = this.river;
+    const d = Math.abs(z - this.riverZ(x));
+    const valley = 0.35 + 0.65 * smoothstep(R.half + 8, R.half + 55, d);
+    let h = 0.8 + (land - 0.8) * valley;
+    const ch = smoothstep(R.half + 8, R.half - 2, d);
+    if (ch > 0) {
+      let f = smoothstep(R.fordHalf + 12, R.fordHalf, Math.abs(x - R.fordX));
+      if (R.extraFords) for (const fx of R.extraFords) f = Math.max(f, smoothstep(R.fordHalf + 10, R.fordHalf, Math.abs(x - fx)));
+      const bed = R.bed + (R.fordBed - R.bed) * f + 0.9 * (d / R.half) * (d / R.half);
+      h += (bed - h) * ch;
+    }
+    return h;
+  }
+
+  // ---------------------------------------------------------------- walled valley pass
+  // Broad valley floor (~190 m wide at the cross-wall, widening north & south) flanked by
+  // high rocky mountain shoulders that anchor both ends of the cross-wall.
+  wallpassHalf(z) { return this.wallpass.halfW + 45 * smoothstep(30, 180, Math.abs(z - 18)) * this.S; }
+  wallpassHeight(x, z) {
+    let h = this.base(x, z) * 0.45;
+    const hw = this.wallpassHalf(z);
+    const d = Math.abs(x) - hw;
+    // steep rocky mountain shoulders closing the valley flanks past the nav step limit
+    h += smoothstep(0, 14, d) * (28 + 6 * Math.sin(z * 0.032 + x * 0.02));
+    // level the valley floor around the cross-wall so wall, gate, ramps and ladders sit cleanly at y=0
+    const m = smoothstep(36, 12, Math.abs(z - 18)) * smoothstep(hw + 6, hw - 8, Math.abs(x));
+    return h * (1 - m);
+  }
+
+  // ---------------------------------------------------------------- coastal plain
+  // Long curved sandy shore to the south, low broken sand dunes behind the beach,
+  // a shallow tidal lagoon on the east flank, and an open grassy coastal plain inland.
+  coastalShoreZ(x) { return this.coastal.shore + 10 * Math.sin(x * 0.008 + 0.5) + 4 * Math.sin(x * 0.023 + 1.7); }
+  coastalHeight(x, z) {
+    const C = this.coastal, WL = this.WL;
+    const small = 0.45 * Math.sin(x * 0.017 + 0.3) * Math.cos(z * 0.015) + 0.2 * Math.sin(x * 0.043 + z * 0.037);
+    const hills = smoothstep(160 * this.S, 330 * this.S, z + 0.25 * Math.abs(x));
+    const big = 8 * Math.sin(x * 0.009 + 1.1) * Math.cos(z * 0.011 - 0.3) + 5 * Math.sin(x * 0.02 - z * 0.016) + 8;
+    const plain = 1.6 + small + hills * big;
+    const s = z - this.coastalShoreZ(x);
+    let h = s >= 0 ? WL + 0.12 + (plain - WL - 0.12) * smoothstep(0, 38, s) : Math.max(-5.8, WL + 0.12 + s * 0.085);
+    // broken coastal sand dunes behind the beach
+    if (s > 14 && s < 78) {
+      const band = Math.sin(clamp((s - 14) / 64, 0, 1) * Math.PI);
+      const ridge = 0.5 + 0.5 * Math.sin(x * 0.042 + 0.9) * Math.cos(x * 0.018 - 0.4);
+      const gap = smoothstep(14, 34, Math.abs(x + 25 * this.S)); // central breach through dunes
+      h += 3.1 * band * band * ridge * (0.25 + 0.75 * gap);
+    }
+    // shallow coastal lagoon on the eastern flank
+    const lg = C.lagoon;
+    const q = ((x - lg.x) / lg.rx) ** 2 + ((z - lg.z) / lg.rz) ** 2;
+    if (q < 1.8) h += (-1.55 - h) * smoothstep(1.5, 0.55, q);
     return h;
   }
 
@@ -458,6 +535,7 @@ export function buildStage(id, scale) {
   const st = new Stage(id, scale);
   if (st.kind === 'river') buildRiver(st);
   else if (st.kind === 'harbor') buildHarbor(st);
+  else if (id === 'wallpass') buildWallpass(st);
   else if (st.kind === 'siege') buildSiege(st);
   if (id === 'hills') st.hilly = true;
   if (id !== 'field' && id !== 'forest' && id !== 'burnforest') st.sloped = true;
@@ -465,6 +543,8 @@ export function buildStage(id, scale) {
   if (id === 'marsh') buildMarsh(st);
   if (id === 'frozen') buildIce(st);
   if (id === 'village') buildVillage(st);
+  if (id === 'coastal') buildCoastal(st);
+  if (id === 'farmland') buildFarmland(st);
   if (id === 'naval') {
     const H = st.harbor;
     st.galleys = [
@@ -502,6 +582,152 @@ function buildIce(st) {
       const i = iz * st.rw + ix;
       st.floor[i] = st.WL - 0.08; st.flags[i] = F_ICE;
     }
+  }
+}
+
+// Farmland: several small hamlets, hedged fields, orchards, and a winding stream with
+// three fords spread across gentle countryside (larger and more open than village).
+function buildFarmland(st) {
+  const S = st.S;
+  st.needsNav = true;
+  st.sloped = true;
+  // narrow winding stream across the middle with 3 broad fords
+  st.river = {
+    amp: 14, freq: 0.011, half: 7.5, fordX: 0, fordHalf: 22,
+    extraFords: [-Math.round(108 * S), Math.round(108 * S)],
+    bed: -1.45, fordBed: -0.74,
+  };
+  st.WL = -0.45; st.hasWater = true;
+  const rx = Math.min(440, Math.round(230 * S)), rz = Math.min(440, Math.round(180 * S));
+  st.initRaster(-rx, -rz, rx, rz);
+  st.villageSquare = { x: 0, z: Math.round(32 * S), r: 24 };
+
+  const block = (x0, z0, x1, z1, h, type = 'house') => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const top = st.terrainExact(cx, cz) + h;
+    st.setRect(x0, z0, x1, z1, top, F_HOUSE);
+    st.structs.push({ type, x0, z0, x1, z1, h: top, roof: rand() });
+  };
+  // 4 small hamlets spread across the countryside (central, west, east, north-west)
+  const hamlets = [
+    [0, 34 * S],
+    [-112 * S, -42 * S],
+    [114 * S, 44 * S],
+    [-96 * S, 86 * S],
+  ];
+  const layouts = [
+    [-18, -14, 10, 8], [10, -12, 10, 9], [-20, 8, 9, 9], [12, 10, 11, 8], [-4, 18, 9, 8],
+  ];
+  for (const [hx, hz] of hamlets) {
+    for (const [dx, dz, w, d] of layouts) {
+      if (rand() < 0.12) continue;
+      const x0 = hx + dx + randRange(-1.5, 1.5), z0 = hz + dz + randRange(-1.5, 1.5);
+      if (Math.abs(z0 + d / 2 - st.riverZ(x0 + w / 2)) < 14) continue;
+      block(x0, z0, x0 + w, z0 + d, randRange(3.4, 5.2));
+    }
+    // short garden fences framing each hamlet
+    block(hx - 24, hz - 20, hx - 10, hz - 19, 1.0, 'fence');
+    block(hx + 10, hz + 20, hx + 24, hz + 21, 1.0, 'fence');
+  }
+  // 3 small orchards tucked beside the hamlets
+  st.trees = [];
+  for (const [ox, oz] of [[-70 * S, -58 * S], [74 * S, 64 * S], [148 * S, -36 * S]]) {
+    for (let gx = -1; gx <= 1; gx++) {
+      for (let gz = -1; gz <= 1; gz++) {
+        const x = ox + gx * 8 + randRange(-1.2, 1.2), z = oz + gz * 8 + randRange(-1.2, 1.2);
+        if (Math.abs(z - st.riverZ(x)) < 13) continue;
+        st.trees.push({ x, z, s: randRange(0.75, 1.15) });
+        st.setRect(x - 1, z - 1, x + 1, z + 1, st.terrainExact(x, z) + 3.2, F_HOUSE);
+      }
+    }
+  }
+  // hedged fields and country lanes linking the hamlets across the 3 fords
+  const roadCol = 0x8f7350;
+  const ribbons = [
+    { pts: [[0, -170 * S], [0, 170 * S]], w: 4.5, color: roadCol },
+    { pts: [[-108 * S, -155 * S], [-108 * S, 150 * S]], w: 4.0, color: roadCol },
+    { pts: [[108 * S, -155 * S], [108 * S, 150 * S]], w: 4.0, color: roadCol },
+    { pts: [[-160 * S, -42 * S], [0, -34 * S], [160 * S, -40 * S]], w: 3.6, color: roadCol },
+    { pts: [[-160 * S, 40 * S], [0, 34 * S], [160 * S, 44 * S]], w: 3.6, color: roadCol },
+  ];
+  const patches = [];
+  const FIELD_COLORS = [0x77572f, 0x5d7d33, 0x6d8a3c, 0xa3945f, 0xb3a06b];
+  for (let gz = -140; gz <= 130; gz += 38) {
+    for (let gx = -165; gx <= 165; gx += 46) {
+      if (rand() < 0.28) continue;
+      const cx = (gx + randRange(-4, 4)) * S, cz = (gz + randRange(-4, 4)) * S;
+      if (Math.abs(cz - st.riverZ(cx)) < 22) continue;
+      let nearH = false;
+      for (const [hx, hz] of hamlets) if (Math.hypot(cx - hx, cz - hz) < 34) nearH = true;
+      if (nearH || Math.abs(cx) < 18) continue;
+      const w = randRange(24, 34) * S, d = randRange(18, 26) * S, rot = randRange(-0.08, 0.08);
+      patches.push({ cx, cz, w, d, rot, color: FIELD_COLORS[Math.floor(rand() * FIELD_COLORS.length)] });
+      const cs = Math.cos(rot), sn = Math.sin(rot), hw = w / 2, hd = d / 2;
+      const pt = (lx, lz) => [cx + lx * cs + lz * sn, cz - lx * sn + lz * cs];
+      if (rand() < 0.65) ribbons.push({ pts: [pt(-hw, -hd), pt(hw, -hd)], w: 1.4, color: 0x44582c });
+      if (rand() < 0.45) ribbons.push({ pts: [pt(-hw, -hd), pt(-hw, hd)], w: 1.4, color: 0x44582c });
+    }
+  }
+  st.groundPaint = { ribbons, patches };
+}
+
+// Walled pass: a broad mountain valley closed by a fortified cross-wall with one gate,
+// towers, inner ramps and garrison huts behind the line. Reuses siege wall/ladder/ram mechanics.
+function buildWallpass(st) {
+  const S = st.S;
+  const halfW = Math.round(92 * S);
+  const L = Math.round(108 * S); // anchored into both rocky valley shoulders
+  const z0 = 16, z1 = 20, T = 4, H = 7.5;
+  st.wallpass = { halfW };
+  st.needsNav = true;
+  st.sloped = true;
+  const C = st.city = {
+    L, z0, z1, zb: Math.round(120 * S), H, T, camp: false,
+    keepX: 0, keepZ: Math.round(66 * S),
+    wallLine: [{ x0: -halfW, z0, x1: halfW, z0, h: H, nx: 0, nz: -1, front: true }],
+  };
+  st.initRaster(-L - 20, z0 - 24, L + 20, C.zb + 24);
+  // cross-wall rasterized across the pass, split at the central gate
+  const g = { x0: -5, x1: 5, z0, z1, hp: 2200, maxHp: 2200, alive: true, cx: 0, cz: z0, h: H, base: 0 };
+  st.setRect(-L, z0, L, z1, H, F_WALL);
+  st.setRect(g.x0, g.z0, g.x1, g.z1, H, F_GATE);
+  st.gates.push(g);
+  st.structs.push({ type: 'wall', x0: -L, z0, x1: g.x0, z1, h: H, top: H, outerZ: z0, palisade: false });
+  st.structs.push({ type: 'wall', x0: g.x1, z0, x1: L, z1, h: H, top: H, outerZ: z0, palisade: false });
+  // 5 bastion towers along the cross-wall
+  const tw = 8;
+  for (const tx of [-Math.round(88 * S), -Math.round(48 * S), -11, 11, Math.round(48 * S), Math.round(88 * S)]) {
+    st.setRect(tx - tw / 2, z0 - 2, tx + tw / 2, z1 + 2, H, F_TOWER);
+    st.structs.push({ type: 'tower', x0: tx - tw / 2, z0: z0 - 2, x1: tx + tw / 2, z1: z1 + 2, h: H + 4, top: H + 0.05, palisade: false });
+  }
+  // 3 inner stair ramps behind the cross-wall
+  for (const rx of [-Math.round(70 * S), -Math.round(30 * S), Math.round(36 * S)]) {
+    st.setRect(rx, z1, rx + 16, z1 + 4, x => H * clamp((x - rx) / 16, 0, 1), F_RAMP);
+    st.structs.push({ type: 'ramp', x0: rx, z0: z1 + 2, x1: rx + 16, z1: z1 + 2, w: 4, base: 0, h: H });
+  }
+  // small garrison barracks behind the wall (kept clear of the central gate road)
+  for (const [bx, bz, bw, bd] of [[-46, 48, 16, 9], [30, 48, 16, 9], [-44, 68, 14, 9], [32, 68, 14, 9]]) {
+    const x0 = bx * S, z0b = bz * S, x1 = (bx + bw) * S, z1b = (bz + bd) * S;
+    const top = st.terrainExact((x0 + x1) / 2, (z0b + z1b) / 2) + 4.4;
+    st.setRect(x0, z0b, x1, z1b, top, F_HOUSE);
+    st.structs.push({ type: 'house', x0, z0: z0b, x1, z1: z1b, h: top, roof: rand() });
+  }
+}
+
+// Coastal plain: long sandy shore with beached ships, low dunes, and a shallow east lagoon.
+// Landing force starts ashore by the ships; defender holds the open plain inland.
+function buildCoastal(st) {
+  const S = st.S;
+  st.coastal = {
+    shore: Math.round(-135 * S),
+    lagoon: { x: Math.round(122 * S), z: Math.round(-18 * S), rx: Math.round(62 * S), rz: Math.round(34 * S) },
+  };
+  st.WL = -0.45; st.hasWater = true; st.needsNav = true;
+  // beached ships & boats lined up along the sandy shore
+  for (let x = -155 * S; x <= 145 * S; x += 36 * S) {
+    const bx = x + randRange(-5, 5);
+    const bz = st.coastalShoreZ(bx) - randRange(4, 10);
+    st.decor.push({ type: rand() < 0.72 ? 'ship' : 'boat', x: bx, z: bz, heading: randRange(-0.22, 0.22) });
   }
 }
 

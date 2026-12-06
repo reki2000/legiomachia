@@ -20,7 +20,7 @@ npm run build      # static build in dist/
 
 | Param | Values |
 |---|---|
-| `stage` | `field` `hills` `forest` `canyon` `bridge` `harbor` `siege` `marsh` `village` `ambush` `frozen` `flood` `firestorm` `landslide` `naval` `burnforest` |
+| `stage` | `field` `hills` `forest` `canyon` `bridge` `harbor` `siege` `marsh` `village` `ambush` `frozen` `flood` `firestorm` `landslide` `naval` `burnforest` `coastal` `wallpass` `farmland` |
 | `weather` | `clear` `fog` `rain` `snow` `dusk` `night` |
 | `mode` | `annihilate` (default) `capture` `reinforce` `escort` |
 | `era` | era pack id for both armies (below); default `rome` |
@@ -36,7 +36,7 @@ npm run build      # static build in dist/
 
 Removed values fall back, never silently to field: `stage=camp` → `siege`, `stage=ford` / `river` → `bridge`, `mode=retreat` → `annihilate`, `cam=follow` → `cine`.
 
-## Stages (16)
+## Stages (19)
 
 | Stage | Notes |
 |---|---|
@@ -56,6 +56,9 @@ Removed values fall back, never silently to field: `stage=camp` → `siege`, `st
 | landslide 崩れる峠 | Earthquake drops a rockfall across the pass; engineers can clear it. |
 | naval 海戦 | Harbour landing plus two galleys that berth and loose their marines. |
 | burnforest 火攻めの森 | Forest whose trees burn and stop blocking once burnt out. |
+| coastal 海岸平野 | Open coastal plain with beached ships on a sandy shore, low dunes, and an eastern lagoon. |
+| wallpass 関門の戦い | Valley pass closed by a fortified cross-wall with one gate and towers; defenders hold the parapet against rams and ladders. |
+| farmland 農村地帯 | Gentle countryside with four small hamlets, hedged fields, orchards, and a winding stream with three fords. |
 
 Weather effects: fog/night shorten sight, rain/snow slow the march and spoil aim, dusk is looks only.
 

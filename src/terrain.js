@@ -106,6 +106,9 @@ export function buildTerrain(scene, stage) {
         const dx = Math.abs(x - l - 4 * Math.sin(z * 0.08));
         road = Math.max(road, smoothstep(5.5, 2.2, dx) * smoothstep(140, 80, Math.abs(z)) * 0.75);
       }
+    } else if (stage.wallpass) {
+      const dx = Math.abs(x - Math.sin(z * 0.015) * 4 * smoothstep(24, 120, Math.abs(z - 18)));
+      road = Math.max(road, smoothstep(8, 3.8, dx) * smoothstep(260, 180, Math.abs(z)));
     } else if (stage.id === 'field' || stage.id === 'hills') {
       const rx = -38 + Math.sin(z * 0.011 + 0.4) * 18;
       road = Math.max(road, smoothstep(6.5, 3.0, Math.abs(x - rx)) * 0.55);
@@ -124,6 +127,13 @@ export function buildTerrain(scene, stage) {
       const town = Math.abs(x) < Hb.townX + 6 && z > Hb.townZ0 - 6 && z < Hb.townZ1 + 6;
       const onStreet = town && (Math.abs(x) < 9 * stage.S || Math.abs(z - Math.round(42 * stage.S)) < 6 * stage.S || Math.hypot(x - Hb.square.x, z - Hb.square.z) < Hb.square.r);
       c.lerp(paved, Math.max(smoothstep(24, 12, d) * smoothstep(-4, 6, s), onStreet ? 0.78 : (town ? 0.52 : 0)));
+    }
+    if (stage.coastal) {
+      const s = z - stage.coastalShoreZ(x);
+      c.lerp(sand, smoothstep(68, 12, s) * 0.88);
+      const lg = stage.coastal.lagoon;
+      const q = Math.hypot((x - lg.x) / lg.rx, (z - lg.z) / lg.rz);
+      if (q < 1.35) c.lerp(sand, smoothstep(1.35, 0.9, q) * 0.55);
     }
     if (stage.canyon || stage.id === 'canyon') {
       const wallF = Math.max(smoothstep(1.5, 9, h), smoothstep(0.32, 0.72, slope));
@@ -168,9 +178,10 @@ export function buildTerrain(scene, stage) {
     wg.computeVertexNormals();
   };
 
-  if (stage.harbor) {
-    // open sea out to the horizon; concentrate vertices near coast/basin for crisp depth & foam
+  if (stage.harbor || stage.coastal) {
+    // open sea out to the horizon; concentrate vertices near coast/basin/lagoon for crisp depth & foam
     const SEA = 2600;
+    const shoreRef = stage.harbor ? stage.harbor.shore : stage.coastal.shore;
     const wg = new THREE.PlaneGeometry(SEA * 2, SEA, 88, 48);
     wg.rotateX(-Math.PI / 2);
     const wp = wg.attributes.position;
@@ -181,7 +192,8 @@ export function buildTerrain(scene, stage) {
       return s * (WORLD_HALF + t * t * (SEA - WORLD_HALF));
     };
     const mapZ = v => {
-      if (v <= 0.62) return 20 - (v / 0.62) * 280;
+      const northZ = stage.coastal ? 40 : 20;
+      if (v <= 0.62) return northZ - (v / 0.62) * (northZ + 260);
       const t = (v - 0.62) / 0.38;
       return -260 - t * t * (SEA - 260);
     };
@@ -190,7 +202,7 @@ export function buildTerrain(scene, stage) {
       const v = (wp.getZ(i) + SEA / 2) / SEA;
       const x = mapX(u);
       let z = mapZ(1 - v);
-      if (z > stage.harbor.shore + 10 && Math.abs(x) > WORLD_HALF) z = stage.harbor.shore + 10;
+      if (z > shoreRef + 10 && Math.abs(x) > WORLD_HALF) z = shoreRef + 10;
       wp.setX(i, x); wp.setZ(i, z);
     }
     colorWater(wg, deepSea, true);
@@ -382,7 +394,8 @@ function buildScenery(group, stage) {
   const keepOut = (x, z) => (Math.abs(x) < clearX && z > -190 && z < clearZ) ||
     (stage.river && Math.abs(z - stage.riverZ(x)) < 22) ||
     (stage.pond && Math.hypot((x - stage.pond.x) / (stage.pond.rx + 12), (z - stage.pond.z) / (stage.pond.rz + 12)) < 1) ||
-    (stage.harbor && (z < stage.shoreZ(x) + 40 * stage.S || stage.basinD(x, z) < 40));
+    (stage.harbor && (z < stage.shoreZ(x) + 40 * stage.S || stage.basinD(x, z) < 40)) ||
+    (stage.coastal && (z < stage.coastalShoreZ(x) + 70 * stage.S || Math.hypot((x - stage.coastal.lagoon.x) / (stage.coastal.lagoon.rx + 18), (z - stage.coastal.lagoon.z) / (stage.coastal.lagoon.rz + 18)) < 1));
   const slopeAt = (x, z) => {
     const gx = (stage.terrain(x + 2, z) - stage.terrain(x - 2, z)) * 0.25;
     const gz = (stage.terrain(x, z + 2) - stage.terrain(x, z - 2)) * 0.25;
