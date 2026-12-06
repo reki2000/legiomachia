@@ -73,7 +73,9 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   }
   if (S.head && (lod === 0 || L.helm)) {
     const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
-    S.head(L.helm ? 'bowl' : 'bare', hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
+    const profile = L.helm ? (L.helmProfile || 'bowl') : (lod === 0 && L.headPlume ? 'feathers' : 'bare');
+    const crested = lod === 0 && L.crest && ['bowl', 'galea', 'corinthian'].includes(profile);
+    S.head(profile + (crested ? '-crest' : ''), hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
   } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
     box.seg(j[9], j[10], j[11], j[15], j[16], j[17], fx, fy, fz, 0.1, 0.1, L.sleeve);
@@ -104,6 +106,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   let hdx = hx - nx, hdy = hy - ny, hdz = hz - nz;
   const hl = Math.sqrt(hdx * hdx + hdy * hdy + hdz * hdz) || 1;
   hdx /= hl; hdy /= hl; hdz /= hl;
+  if (!S.head) {
   if (L.helm === 1) {
     if (!S.head) cyl.seg(hx - hdx * 0.13, hy - hdy * 0.13, hz - hdz * 0.13, hx + hdx * 0.02, hy + hdy * 0.02, hz + hdz * 0.02, rx, ry, rz, 0.25, 0.27, L.helmCol);
     if (lod === 0 && L.crest) {
@@ -134,6 +137,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
         hx - fx * 0.14 - hdx * 0.21, hy - fy * 0.14 - hdy * 0.21, hz - fz * 0.14 - hdz * 0.21,
         rx, ry, rz, 0.28, 0.04, L.helmCol);
     }
+  }
   }
   if (lod === 0) {
     // hair where no helm covers it, beard, eyepatch (phase 1 looks)

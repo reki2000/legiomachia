@@ -132,12 +132,18 @@ export class SegmentSet {
       // Instance attributes belong to the batch; cached profile geometry is shared.
       const geo = headGeometry(profile).clone();
       geo.setAttribute('headSkin', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 3), 3));
+      geo.setAttribute('headCrest', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 3), 3));
+      geo.setAttribute('headCrestScale', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap), 1));
       p = new SegPool(this.headScene, geo, this.headMat, this.headCap);
       this.headPools.set(profile, p); this.pools.push(p);
     }
     if (p.n >= p.cap) return;
     const skin = p.mesh.geometry.getAttribute('headSkin');
     skin.array.set(L.skin, p.n * 3); skin.needsUpdate = true;
+    const crest = p.mesh.geometry.getAttribute('headCrest');
+    crest.array.set(L.crest || L.shield || L.hairCol, p.n * 3); crest.needsUpdate = true;
+    const scale = p.mesh.geometry.getAttribute('headCrestScale');
+    scale.array[p.n] = (L.crestScale || 1) * (L.bigCrest ? 1.45 : .75); scale.needsUpdate = true;
     p.seg(x, y, z, x + ux, y + uy, z + uz, rx, ry, rz, 1, 1, L.helmCol || L.skin);
   }
   reset() { for (const p of this.pools) p.reset(); }

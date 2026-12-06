@@ -54,6 +54,7 @@ function look(team, role) {
   L.helm = 2; L.helmCol = jit(team === 0 ? 0x2e2a26 : 0x59392a, 0.04); L.crest = team === 0 ? jit(0xd8b040) : jit(0xe8e0d0);
   if (role === 'jp_samurai' || role === 'officer' || role === 'general') L.bigCrest = role !== 'jp_samurai';
   if (role === 'jp_yari' || role === 'jp_teppo' || role === 'jp_bow') { L.helm = 3; L.helmCol = jit(0x4a4038); L.crest = null; }
+  L.helmProfile = L.helm === 3 ? 'jingasa' : L.bigCrest ? 'kabuto-officer' : 'kabuto';
   L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
   L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;

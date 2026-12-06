@@ -190,7 +190,7 @@ export function setActiveLooks(a, b) { activeLooks = [a || null, b || null]; }
 export function humanLook(team, role) {
   const fn = activeLooks[team];
   if (fn) { const L = fn(team, role); if (L) return L; }
-  return equipmentLook(baseHumanLook(team, role), role);
+  return equipmentLook(baseHumanLook(team, role), role, team);
 }
 export function baseHumanLook(team, role) {
   const L = {
