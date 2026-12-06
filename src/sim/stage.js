@@ -205,6 +205,7 @@ export class Stage {
     if (this.coastal) return this.coastalHeight(x, z);
     if (this.wallpass) return this.wallpassHeight(x, z);
     if (this.rings) return this.siegeHeight(x, z);
+    if (this.id === 'farmland') return this.farmlandHeight(x, z);
     let h = this.base(x, z);
     const R = this.river;
     if (R) {
@@ -237,6 +238,30 @@ export class Stage {
         const lat = smoothstep(C.L + 22, C.L + 6, Math.abs(x));
         h -= 0.85 * Math.exp(-dz * dz) * lat;
       }
+    }
+    return h;
+  }
+
+  // ---------------------------------------------------------------- farmland
+  // Gentle rolling countryside that always stays well above WL outside the stream channel,
+  // avoiding negative outer-hill troughs that would trigger riverbed sand/mud shading.
+  farmlandHeight(x, z) {
+    const r = Math.hypot(x, z);
+    const hills = smoothstep(this.flatR, this.flatR + 190, r);
+    const small = 0.55 * Math.sin(x * 0.017 + 0.5) * Math.cos(z * 0.015) + 0.28 * Math.sin(x * 0.041 + z * 0.037);
+    const big = 5.5 * (0.5 + 0.5 * Math.sin(x * 0.009 + 1.3) * Math.cos(z * 0.011 - 0.4))
+      + 3.5 * (0.5 + 0.5 * Math.sin(x * 0.021 - z * 0.017)) + 1.4;
+    const land = 1.15 + small + hills * big;
+    const R = this.river;
+    const d = Math.abs(z - this.riverZ(x));
+    const valley = 0.35 + 0.65 * smoothstep(R.half + 8, R.half + 55, d);
+    let h = 0.8 + (land - 0.8) * valley;
+    const ch = smoothstep(R.half + 8, R.half - 2, d);
+    if (ch > 0) {
+      let f = smoothstep(R.fordHalf + 12, R.fordHalf, Math.abs(x - R.fordX));
+      if (R.extraFords) for (const fx of R.extraFords) f = Math.max(f, smoothstep(R.fordHalf + 10, R.fordHalf, Math.abs(x - fx)));
+      const bed = R.bed + (R.fordBed - R.bed) * f + 0.9 * (d / R.half) * (d / R.half);
+      h += (bed - h) * ch;
     }
     return h;
   }
