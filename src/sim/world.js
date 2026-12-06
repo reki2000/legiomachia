@@ -68,7 +68,7 @@ export class World {
     this.agents.push(a);
     if (this.agents.length > this.gridNext.length) this.gridNext = new Int32Array(this.gridNext.length * 2);
     a.y = groundHeight(a.x, a.z);
-    a.prevX = a.x; a.prevZ = a.z;
+    a.prevX = a.x; a.prevZ = a.z; a.prevY = a.y;
     return a;
   }
   start() { if (this.phase === 'deploy') { this.phase = 'battle'; this.battleT0 = this.time; this.emit('start'); } }
@@ -344,15 +344,28 @@ export class World {
     if (a.swimming) v = 0.9;
     else if (a.climbing) v = Math.min(v, 1.1);
     else if (this.stage.hasWater && this.stage.WL - a.y > 0.3) v *= 0.55;
-    if (this.stage.hilly && !a.swimming) {
-      // uphill is slow going, downhill a little quicker
+    if (this.stage.sloped && !a.swimming && !a.climbing) {
       const sp = Math.hypot(a.vx, a.vz);
-      if (sp > 0.5) v *= clamp(1 - 0.9 * (this.stage.terrain(a.x + a.vx / sp * 1.5, a.z + a.vz / sp * 1.5) - a.y) / 1.5, 0.7, 1.12);
+      const h0 = sp > 0.3 ? this.stage.terrain(a.x, a.z) : 0;
+      // only on natural ground: not on walls, quays, bridges or ladders
+      if (sp > 0.3 && Math.abs(a.y - h0) < 0.5) {
+        // grade over the next 1.5 m (rise over run, + uphill)
+        const g = (this.stage.terrain(a.x + a.vx / sp * 1.5, a.z + a.vz / sp * 1.5) - h0) / 1.5;
+        // uphill is slow going, a gentle downhill a little quicker
+        if (this.stage.hilly) v *= clamp(1 - 0.9 * g, 0.7, 1.12);
+        // steep ground: men pick their way down (or scramble up) at a walking pace or slower;
+        // about 1 m/s at 30 degrees, 0.5 m/s at 40, a crawl on a cliff face. Animals are worse at it.
+        const ag = Math.abs(g);
+        if (ag > 0.3) {
+          const k = a.kind === K_INF ? 1 : a.kind === K_DOG ? 0.8 : 0.45;
+          v = Math.min(v, Math.max(0.15, k * (g > 0 ? 0.8 : 1) * (0.58 / ag) * (0.58 / ag)));
+        }
+      }
     }
     return v * this.env.speed;
   }
   moveFree(a, dt) {
-    a.prevX = a.x; a.prevZ = a.z;
+    a.prevX = a.x; a.prevZ = a.z; a.prevY = a.y;
     if (a.state === S_GETUP) { a.vx *= 0.8; a.vz *= 0.8; return; }
     let dvx = a.dvx, dvz = a.dvz;
     const lim = this.maxSpeed(a);
@@ -377,7 +390,7 @@ export class World {
     a.heading = wrapAngle(a.heading + clamp(wrapAngle(h - a.heading), -rate, rate));
   }
   moveMount(a, dt) {
-    a.prevX = a.x; a.prevZ = a.z;
+    a.prevX = a.x; a.prevZ = a.z; a.prevY = a.y;
     const T = a.T;
     const sp0 = Math.hypot(a.vx, a.vz);
     const onIce = this.stage.iceAt && this.stage.iceAt(a.x, a.z);
@@ -414,6 +427,18 @@ export class World {
       if (!bad(fx)) { a.z = a.prevZ; a.vz *= 0.2; f = fx; }
       else if (!bad(fz)) { a.x = a.prevX; a.vx *= 0.2; f = fz; }
       else { a.x = a.prevX; a.z = a.prevZ; a.vx *= 0.2; a.vz *= 0.2; f = st.floorAt(a.x, a.z); }
+    }
+    // steep natural slopes: nobody gets down faster than he can climb down, however hard the crowd
+    // pushes; budget the height lost this step (both constrain passes) and give back the horizontal move
+    if (st.sloped && dt && a.state === S_ALIVE && !lad && !a.swimming && a.prevY - f > 0) {
+      const vmax = (inf ? 1 : a.kind === K_DOG ? 0.8 : 0.5) * dt;
+      const lost = a.prevY - f;
+      if (lost > vmax && Math.abs(a.prevY - st.terrain(a.prevX, a.prevZ)) < 0.5 && Math.abs(f - st.terrain(a.x, a.z)) < 0.5) {
+        const k = vmax / lost;
+        a.x = a.prevX + (a.x - a.prevX) * k; a.z = a.prevZ + (a.z - a.prevZ) * k;
+        a.vx *= k; a.vz *= k;
+        f = st.floorAt(a.x, a.z);
+      }
     }
     const drop = a.y - f;
     if (drop > 1.7 && !lad && !a.swimming) {

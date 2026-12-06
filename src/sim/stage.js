@@ -58,6 +58,7 @@ export class Stage {
     this.id = id;
     this.kind = STAGE_FAMILY[id] || id;
     this.needsNav = false;   // open ground needs no navigation grid; obstacles and cliffs do
+    this.sloped = false;     // natural slopes steep enough to slow men down (see World.maxSpeed)
     this.hilly = false;      // height decides: uphill is slower, the high ground hits harder
     this.trees = null;       // [{x, z, s}] solid trees (forest)
     this.decor = [];         // purely visual props (moored boats)
@@ -445,6 +446,7 @@ export function buildStage(id, scale) {
   else if (st.kind === 'harbor') buildHarbor(st);
   else if (st.kind === 'siege') buildSiege(st);
   if (id === 'hills') st.hilly = true;
+  if (id !== 'field' && id !== 'forest' && id !== 'burnforest') st.sloped = true;
   if (id === 'canyon' || id === 'ambush' || id === 'landslide') { st.needsNav = true; st.canyon = true; st.initRaster(-90, -300, 90, 300); } // raster so the landslide rubble (and any pass works) can block the neck
   if (id === 'marsh') buildMarsh(st);
   if (id === 'frozen') buildIce(st);

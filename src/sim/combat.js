@@ -408,7 +408,7 @@ export function getUp(w, a) {
     a.blendFrom = new Float32Array(p);
     a.x = p[J.PELVIS * 3]; a.z = p[J.PELVIS * 3 + 2];
     a.prevX = a.x; a.prevZ = a.z;
-    a.y = st.floorAt(a.x, a.z);
+    a.y = a.prevY = st.floorAt(a.x, a.z);
     if (st.hasWater && st.WL - a.y > 1.3) { a.y = st.WL - 1.3; a.swimming = true; }
     const hx = p[J.HEAD * 3] - p[J.PELVIS * 3], hz = p[J.HEAD * 3 + 2] - p[J.PELVIS * 3 + 2];
     if (Math.hypot(hx, hz) > 0.2) a.heading = Math.atan2(hx, hz);
