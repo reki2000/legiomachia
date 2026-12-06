@@ -46,6 +46,7 @@ export const STAGE_NAMES = {
   burnforest: L('火攻めの森', 'Forest Fire'),
   coastal: L('海岸平野', 'Coastal Plain'),
   wallpass: L('関門の戦い', 'Walled Pass'),
+  farmland: L('農村地帯', 'Farmland'),
 };
 // the families share behaviour (AI, engineering tasks, navigation); the id picks the variant
 export const STAGE_FAMILY = {
@@ -57,6 +58,7 @@ export const STAGE_FAMILY = {
   burnforest: 'field',
   coastal: 'field',
   wallpass: 'siege',
+  farmland: 'field',
 };
 
 export class Stage {
@@ -209,7 +211,8 @@ export class Stage {
       const d = Math.abs(z - this.riverZ(x));
       const ch = smoothstep(R.half + 7, R.half - 2, d);
       if (ch > 0) {
-        const f = smoothstep(R.fordHalf + 12, R.fordHalf, Math.abs(x - R.fordX));
+        let f = smoothstep(R.fordHalf + 12, R.fordHalf, Math.abs(x - R.fordX));
+        if (R.extraFords) for (const fx of R.extraFords) f = Math.max(f, smoothstep(R.fordHalf + 10, R.fordHalf, Math.abs(x - fx)));
         let bed = R.bed + (R.fordBed - R.bed) * f + 0.9 * (d / R.half) * (d / R.half);
         // deep pools break up a ford
         if (this.pools) for (const px of this.pools) bed -= 2.2 * Math.exp(-((x - px) * (x - px) + d * d) / 128);
@@ -516,6 +519,7 @@ export function buildStage(id, scale) {
   if (id === 'frozen') buildIce(st);
   if (id === 'village') buildVillage(st);
   if (id === 'coastal') buildCoastal(st);
+  if (id === 'farmland') buildFarmland(st);
   if (id === 'naval') {
     const H = st.harbor;
     st.galleys = [
@@ -554,6 +558,92 @@ function buildIce(st) {
       st.floor[i] = st.WL - 0.08; st.flags[i] = F_ICE;
     }
   }
+}
+
+// Farmland: several small hamlets, hedged fields, orchards, and a winding stream with
+// three fords spread across gentle countryside (larger and more open than village).
+function buildFarmland(st) {
+  const S = st.S;
+  st.needsNav = true;
+  st.sloped = true;
+  // narrow winding stream across the middle with 3 broad fords
+  st.river = {
+    amp: 14, freq: 0.011, half: 7.5, fordX: 0, fordHalf: 22,
+    extraFords: [-Math.round(108 * S), Math.round(108 * S)],
+    bed: -1.45, fordBed: -0.74,
+  };
+  st.WL = -0.45; st.hasWater = true;
+  const rx = Math.min(440, Math.round(230 * S)), rz = Math.min(440, Math.round(180 * S));
+  st.initRaster(-rx, -rz, rx, rz);
+  st.villageSquare = { x: 0, z: Math.round(32 * S), r: 24 };
+
+  const block = (x0, z0, x1, z1, h, type = 'house') => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const top = st.terrainExact(cx, cz) + h;
+    st.setRect(x0, z0, x1, z1, top, F_HOUSE);
+    st.structs.push({ type, x0, z0, x1, z1, h: top, roof: rand() });
+  };
+  // 4 small hamlets spread across the countryside (central, west, east, north-west)
+  const hamlets = [
+    [0, 34 * S],
+    [-112 * S, -42 * S],
+    [114 * S, 44 * S],
+    [-96 * S, 86 * S],
+  ];
+  const layouts = [
+    [-18, -14, 10, 8], [10, -12, 10, 9], [-20, 8, 9, 9], [12, 10, 11, 8], [-4, 18, 9, 8],
+  ];
+  for (const [hx, hz] of hamlets) {
+    for (const [dx, dz, w, d] of layouts) {
+      if (rand() < 0.12) continue;
+      const x0 = hx + dx + randRange(-1.5, 1.5), z0 = hz + dz + randRange(-1.5, 1.5);
+      if (Math.abs(z0 + d / 2 - st.riverZ(x0 + w / 2)) < 14) continue;
+      block(x0, z0, x0 + w, z0 + d, randRange(3.4, 5.2));
+    }
+    // short garden fences framing each hamlet
+    block(hx - 24, hz - 20, hx - 10, hz - 19, 1.0, 'fence');
+    block(hx + 10, hz + 20, hx + 24, hz + 21, 1.0, 'fence');
+  }
+  // 3 small orchards tucked beside the hamlets
+  st.trees = [];
+  for (const [ox, oz] of [[-70 * S, -58 * S], [74 * S, 64 * S], [148 * S, -36 * S]]) {
+    for (let gx = -1; gx <= 1; gx++) {
+      for (let gz = -1; gz <= 1; gz++) {
+        const x = ox + gx * 8 + randRange(-1.2, 1.2), z = oz + gz * 8 + randRange(-1.2, 1.2);
+        if (Math.abs(z - st.riverZ(x)) < 13) continue;
+        st.trees.push({ x, z, s: randRange(0.75, 1.15) });
+        st.setRect(x - 1, z - 1, x + 1, z + 1, st.terrainExact(x, z) + 3.2, F_HOUSE);
+      }
+    }
+  }
+  // hedged fields and country lanes linking the hamlets across the 3 fords
+  const roadCol = 0x8f7350;
+  const ribbons = [
+    { pts: [[0, -170 * S], [0, 170 * S]], w: 4.5, color: roadCol },
+    { pts: [[-108 * S, -155 * S], [-108 * S, 150 * S]], w: 4.0, color: roadCol },
+    { pts: [[108 * S, -155 * S], [108 * S, 150 * S]], w: 4.0, color: roadCol },
+    { pts: [[-160 * S, -42 * S], [0, -34 * S], [160 * S, -40 * S]], w: 3.6, color: roadCol },
+    { pts: [[-160 * S, 40 * S], [0, 34 * S], [160 * S, 44 * S]], w: 3.6, color: roadCol },
+  ];
+  const patches = [];
+  const FIELD_COLORS = [0x77572f, 0x5d7d33, 0x6d8a3c, 0xa3945f, 0xb3a06b];
+  for (let gz = -140; gz <= 130; gz += 38) {
+    for (let gx = -165; gx <= 165; gx += 46) {
+      if (rand() < 0.28) continue;
+      const cx = (gx + randRange(-4, 4)) * S, cz = (gz + randRange(-4, 4)) * S;
+      if (Math.abs(cz - st.riverZ(cx)) < 22) continue;
+      let nearH = false;
+      for (const [hx, hz] of hamlets) if (Math.hypot(cx - hx, cz - hz) < 34) nearH = true;
+      if (nearH || Math.abs(cx) < 18) continue;
+      const w = randRange(24, 34) * S, d = randRange(18, 26) * S, rot = randRange(-0.08, 0.08);
+      patches.push({ cx, cz, w, d, rot, color: FIELD_COLORS[Math.floor(rand() * FIELD_COLORS.length)] });
+      const cs = Math.cos(rot), sn = Math.sin(rot), hw = w / 2, hd = d / 2;
+      const pt = (lx, lz) => [cx + lx * cs + lz * sn, cz - lx * sn + lz * cs];
+      if (rand() < 0.65) ribbons.push({ pts: [pt(-hw, -hd), pt(hw, -hd)], w: 1.4, color: 0x44582c });
+      if (rand() < 0.45) ribbons.push({ pts: [pt(-hw, -hd), pt(-hw, hd)], w: 1.4, color: 0x44582c });
+    }
+  }
+  st.groundPaint = { ribbons, patches };
 }
 
 // Walled pass: a broad mountain valley closed by a fortified cross-wall with one gate,

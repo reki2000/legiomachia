@@ -118,6 +118,7 @@ export function buildScenario(world, stageKind, sizeKey = 'M', seed = 7) {
   else if (st.kind === 'siege') siege(b, st);
   else if (st.id === 'ambush') ambush(b, st);
   else if (st.id === 'coastal') coastal(b, st);
+  else if (st.id === 'farmland') farmland(b, st);
   else if (st.id === 'canyon' || st.id === 'landslide') field(b, { kx: 0.45, kz: 1.5, cm: 0.55, narrow: true });
   else if (st.id === 'hills') field(b, { hills: true });
   else field(b, {});
@@ -127,6 +128,49 @@ export function buildScenario(world, stageKind, sizeKey = 'M', seed = 7) {
   if (st.id === 'burnforest' || st.id === 'firestorm') world.fire = new FireSystem(world);
   setupDynamics(world);
   return world;
+}
+
+// ------------------------------------------------------------------ farmland
+// Open countryside with four hamlets, hedged fields, orchards and a winding stream:
+// both armies deploy broadly across the fields and fight for the hamlets and fords.
+function farmland(b, st) {
+  const S = st.S;
+  const X = v => v * S;
+  // Red: south of the stream, wings aligned on the west, central and east hamlets
+  b.reg(0, 'jav', 14, 3, X(-34), -68 * S, L('軽装投槍兵 I', 'Velites I'), { wing: L('中央', 'Centre'), q: 0.45 });
+  b.reg(0, 'jav', 14, 3, X(34), -68 * S, L('軽装投槍兵 II', 'Velites II'), { wing: L('中央', 'Centre'), q: 0.45 });
+  b.reg(0, 'sword', 16, 7, X(-30), -86 * S, L('第1大隊', '1st Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'sword', 16, 7, X(30), -86 * S, L('第2大隊', '2nd Cohort'), { wing: L('中央', 'Centre'), q: 0.65 });
+  b.reg(0, 'sword', 16, 6, X(-108), -88 * S, L('第3大隊', '3rd Cohort'), { wing: L('右翼', 'Right wing'), q: 0.65 });
+  b.reg(0, 'spear', 16, 6, X(108), -88 * S, L('第4大隊', '4th Cohort'), { wing: L('左翼', 'Left wing'), q: 0.6 });
+  b.reg(0, 'spear', 16, 5, 0, -108 * S, L('古参兵', 'Veterans'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.9 });
+  b.reg(0, 'archer', 20, 4, X(-24), -100 * S, L('クレタ弓兵', 'Cretan Archers'), { wing: L('中央', 'Centre'), q: 0.6 });
+  b.reg(0, 'sling', 16, 3, X(24), -100 * S, L('バレアレス投石兵', 'Balearic Slingers'), { wing: L('中央', 'Centre'), q: 0.6 });
+  b.reg(0, 'cav', 8, 3, X(-150), -96 * S, L('騎兵 右翼', 'Cavalry Right Wing'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.reg(0, 'cav', 8, 3, X(150), -96 * S, L('騎兵 左翼', 'Cavalry Left Wing'), { wing: L('左翼', 'Left wing'), q: 0.6 });
+  b.reg(0, 'dog', 8, 2, X(-76), -92 * S, L('モロシアン犬', 'Molossian Hounds'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.officer(0, L('右翼', 'Right wing'), X(-110), -106 * S, L('右翼将', 'Right wing commander'));
+  b.officer(0, L('中央', 'Centre'), 0, -116 * S, L('中央将', 'Centre commander'));
+  b.officer(0, L('左翼', 'Left wing'), X(110), -106 * S, L('左翼将', 'Left wing commander'));
+  b.officer(0, L('予備', 'Reserve'), 0, -124 * S, L('予備将', 'Reserve commander'));
+  b.general(0, 0, -132 * S, 6);
+
+  // Blue: north of the stream, holding the central and eastern hamlets
+  b.reg(1, 'ele', Math.max(3, Math.round(5 * b.sq)), 1, 0, 74 * S, L('戦象隊', 'War Elephants'), { wing: L('中央', 'Centre'), fixed: true });
+  b.reg(1, 'pike', 18, 7, X(-32), 86 * S, L('ファランクス I', 'Phalanx I'), { wing: L('中央', 'Centre'), q: 0.55 });
+  b.reg(1, 'pike', 18, 7, X(32), 86 * S, L('ファランクス II', 'Phalanx II'), { wing: L('中央', 'Centre'), q: 0.55 });
+  b.reg(1, 'spear', 16, 6, X(-110), 112 * S, L('重装槍兵', 'Heavy Spearmen'), { wing: L('右翼', 'Right wing'), q: 0.6 });
+  b.reg(1, 'axe', 14, 6, X(112), 88 * S, L('蛮族斧兵', 'Barbarian Axemen'), { wing: L('左翼', 'Left wing'), q: 0.45 });
+  b.reg(1, 'archer', 20, 4, X(-24), 102 * S, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre') });
+  b.reg(1, 'xbow', 16, 4, X(24), 102 * S, L('弩兵隊', 'Crossbowmen'), { wing: L('中央', 'Centre') });
+  b.reg(1, 'hcav', 8, 3, X(-150), 96 * S, L('弓騎兵', 'Horse Archers'), { wing: L('右翼', 'Right wing') });
+  b.reg(1, 'cata', 8, 3, X(152), 96 * S, L('重装騎兵', 'Cataphracts'), { wing: L('左翼', 'Left wing'), q: 0.75 });
+  b.reg(1, 'sword', 14, 6, 0, 118 * S, L('徴募兵', 'Levies'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.25 });
+  b.officer(1, L('右翼', 'Right wing'), X(-112), 124 * S, L('右翼将', 'Right wing commander'));
+  b.officer(1, L('中央', 'Centre'), 0, 114 * S, L('中央将', 'Centre commander'));
+  b.officer(1, L('左翼', 'Left wing'), X(112), 106 * S, L('左翼将', 'Left wing commander'));
+  b.officer(1, L('予備', 'Reserve'), 0, 128 * S, L('予備将', 'Reserve commander'));
+  b.general(1, 0, 136 * S, 6);
 }
 
 // ------------------------------------------------------------------ coastal plain
