@@ -372,7 +372,7 @@ export class World {
     this.constrain(a, true, dt);
     const sp = Math.hypot(a.vx, a.vz);
     let h = a.faceH;
-    if (a.climbing) h = 0; // ladders lean against the south face
+    if (a.climbing) h = this.stage.ladderHeadingAt(a.x, a.z); // face the wall the ladder leans on
     if (h !== h) h = sp > 0.5 ? Math.atan2(a.vx, a.vz) : a.heading;
     const rate = (a.kind === K_DOG ? 9 : sp > 4 ? 4 : 7) * dt;
     a.heading = wrapAngle(a.heading + clamp(wrapAngle(h - a.heading), -rate, rate));

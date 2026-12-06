@@ -1,5 +1,6 @@
 // Chain of command: general -> wing commanders -> regiment captains / standard bearers.
 // Provides morale auras, shocks when leaders fall, and the hierarchical battle AI.
+import { assaultSpots } from './wall-geometry.js';
 import { clamp, rand, randRange } from '../util.js';
 import { W_BANNER, SH_NONE } from '../anim/human.js';
 import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from './defs.js';
@@ -41,6 +42,14 @@ export class Wing {
   }
 }
 
+// where an escalade regiment waits out of bowshot: dist metres out from its
+// ladder spot along the wall normal, 9 m to the side of the ladder lane
+// (no spot: straight south of the regiment); returns [x, z, heading]
+function assaultWait(reg, C, dist) {
+  const p = reg.assaultSpot;
+  if (!p) return [reg.cx, C.z0 - dist, 0];
+  return [p.x + p.nx * dist - p.nz * 9, p.z + p.nz * dist + p.nx * 9, Math.atan2(-p.nx, -p.nz)];
+}
 export class Command {
   constructor(world) {
     this.w = world;
@@ -542,12 +551,12 @@ export class Command {
     for (const l of st.ladders) {
       if (l.state !== 'up' && l.state !== 'raising') continue;
       if (l.claimedBy && l.claimedBy !== reg && l.claimedBy.alive > 0) continue;
-      const d = Math.abs(l.x - reg.cx);
+      const d = Math.hypot(l.topX - reg.cx, l.topZ - reg.cz);
       if (d < bd) { bd = d; best = l; }
     }
     if (best && bd > 4 && reg.order !== 'move') {
       best.claimedBy = reg;
-      w.orderMove(reg, best.x, (C.z0 + C.z1) / 2 + 0.3, Math.PI);
+      w.orderMove(reg, best.topX - best.nx * 1.2, best.topZ - best.nz * 1.2, Math.atan2(best.nx, best.nz));
     }
   }
   // ---- concentric fortress (siege): shared picture, refreshed ~1/s ----
@@ -756,18 +765,18 @@ export class Command {
         let bl = null, bld = 1e9;
         for (const l of st.ladders) {
           if (l.team !== army.team || l.state !== 'up') continue;
-          const d = Math.hypot(l.x - reg.cx, C.z0 - reg.cz);
+          const d = Math.hypot(l.topX - reg.cx, l.topZ - reg.cz);
           if (d < bld) { bld = d; bl = l; }
         }
-        if (bl) { entries.push({ x: bl.x, z: C.z0 }); ladderFound = true; }
+        if (bl) { entries.push({ x: bl.topX, z: bl.topZ }); ladderFound = true; }
       } else if (gate.alive && ring.sally) entries.push({ x: ring.sally.x, z: ring.sally.z });
     }
     if (!entries.length) entries.push({ x: gate.cx, z: gate.z0 });
     // outer gate still shut and no ladder up: wait out of bowshot
     if (phase === 1 && gate.alive && reg.kind === K_INF && !ladderFound) {
-      const tx = reg.assaultX !== undefined ? reg.assaultX + 9 : reg.cx;
+      const [tx, tz, th] = assaultWait(reg, C, 75);
       reg.formation = 'tight';
-      if (reg.order !== 'move' && Math.hypot(reg.cx - tx, reg.cz - (C.z0 - 75)) > 8) w.orderMove(reg, tx, C.z0 - 75, 0);
+      if (reg.order !== 'move' && Math.hypot(reg.cx - tx, reg.cz - tz) > 8) w.orderMove(reg, tx, tz, th);
       return;
     }
     let best = null, bd = 1e9;
@@ -806,10 +815,9 @@ export class Command {
     // nobody reachable this phase: stage at the current gate (inside the
     // previous breach once we hold it) while the ram works
     if (st.zoneAt(reg.cx, reg.cz) >= phase) return;
-    const sx = phase === 1 ? (reg.assaultX !== undefined ? reg.assaultX + 9 : reg.cx) : gate.cx + (reg.assaultX || 0) * 0.3;
-    const sz = phase === 1 ? C.z0 - 75 : gate.z0 - 14;
+    const [sx, sz, sh] = phase === 1 ? assaultWait(reg, C, 75) : [gate.cx + (reg.assaultSpot ? reg.assaultSpot.x : 0) * 0.3, gate.z0 - 14, 0];
     reg.formation = 'tight';
-    if (reg.order !== 'move' && Math.hypot(reg.cx - sx, reg.cz - sz) > 8) w.orderMove(reg, sx, sz, 0);
+    if (reg.order !== 'move' && Math.hypot(reg.cx - sx, reg.cz - sz) > 8) w.orderMove(reg, sx, sz, sh);
   }
   assaultLegacy(army, reg) {
     const w = this.w, st = w.stage, C = st.city;
@@ -837,9 +845,9 @@ export class Command {
     }
     // no way in yet: wait out of bowshot... almost
     // wait beside (not in) the ladder lane, beyond comfortable bowshot, shields locked
-    const tx = reg.assaultX !== undefined ? reg.assaultX + 9 : reg.cx;
+    const [tx, tz, th] = assaultWait(reg, C, 75);
     reg.formation = 'tight';
-    if (reg.order !== 'move' && Math.hypot(reg.cx - tx, reg.cz - (C.z0 - 75)) > 8) w.orderMove(reg, tx, C.z0 - 75, 0);
+    if (reg.order !== 'move' && Math.hypot(reg.cx - tx, reg.cz - tz) > 8) w.orderMove(reg, tx, tz, th);
   }
 
   // ------------------------------------------------------------ engineers
@@ -865,21 +873,17 @@ export class Command {
     const w = this.w, st = w.stage;
     if (st.kind === 'siege') {
       const C = st.city, S = st.S;
-      // ladder spots spread along ring 1's south face (the only face
-      // ladders can stand against on the hill fortress)
-      const span = C.southSpan || [-C.L, C.L];
-      // (fractions keep every spot clear of gate 1's span: a ladder
-      // raised on the gate itself leaves its incline across the
-      // passage when the gate falls, and wedges the next ram)
-      const spots = [0.08, 0.22, 0.55, 0.85].map(f => Math.round(span[0] + f * (span[1] - span[0])) + 1);
+      // ladder spots spread over the front walls (on the hill fortress: every
+      // south-facing face of ring 1 whose foot stands on reachable ground),
+      // each with its own outward normal; gate spans and towers are skipped
+      const spots = assaultSpots(st, 4);
       const engs = w.regs.filter(r => r.team === 0 && r.type === 'engineer' && w.auto[0]);
       engs.forEach((r, i) => {
-        const xs = spots.filter((_, k) => k % engs.length === i);
-        w.engineering.assign(r, { type: 'ladder', xs });
+        w.engineering.assign(r, { type: 'ladder', spots: spots.filter((_, k) => k % engs.length === i) });
       });
       // assault troops pair up with ladder spots
       const inf = w.regs.filter(r => r.team === 0 && r.kind === K_INF && !WEAPONS[r.T.weapon].ranged && r.type !== 'engineer');
-      inf.forEach((r, i) => { r.assaultX = spots[i % spots.length]; });
+      if (spots.length) inf.forEach((r, i) => { r.assaultSpot = spots[i % spots.length]; });
       for (const r of w.regs) if (r.kind === K_ENG && r.team === 0 && w.auto[0]) w.engineering.assign(r, { type: r.type === 'ram' ? 'ram' : 'onager' });
     }
     if (st.kind === 'river') {

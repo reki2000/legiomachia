@@ -5,6 +5,7 @@ import { rand, setSeed } from '../util.js';
 import { col } from './segments.js';
 import { ARCH } from './arch.js';
 import { makeTreeGeos } from '../terrain.js';
+import { ladderPose } from '../sim/wall-geometry.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const C_RED_FLAG = col(0xc03030), C_BLUE_FLAG = col(0x3a5ac8), C_NEUTRAL = col(0xcfc8b0);
@@ -577,30 +578,16 @@ export class StageRenderer {
     }
     // ladders
     if (st.city) {
-      const H = st.city.H;
       for (const l of st.ladders) {
-        let ax, ay, az, bx, by, bz;
-        if (l.state === 'carried' || l.state === 'dropped') {
-          const y = st.floorAt(l.cx, l.cz) + (l.state === 'carried' ? 1.45 : 0.1);
-          ax = l.cx; ay = y; az = l.cz - 3.4; bx = l.cx; by = y; bz = l.cz + 3.4;
-        } else {
-          const baseY = st.terrain(l.x, l.z0);
-          const Lz = l.z1 - l.z0, Ly = H + 0.6 - baseY, L = Math.hypot(Lz, Ly);
-          const thF = Math.atan2(Ly, Lz);
-          let th;
-          if (l.state === 'raising') th = thF * l.angle;
-          else if (l.state === 'up') th = thF;
-          else th = thF + (1 - l.angle) / 1.25 * (Math.PI - thF);
-          ax = l.x; ay = baseY; az = l.z0;
-          bx = l.x; by = baseY + Math.sin(th) * L; bz = l.z0 + Math.cos(th) * L;
-        }
+        const { ax, ay, az, bx, by, bz } = ladderPose(st, l);
+        const tx = -l.nz, tz = l.nx;
         if (!visible((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, 6)) continue;
-        for (const s of [-0.3, 0.3]) box.seg(ax + s, ay, az, bx + s, by, bz, 1, 0, 0, 0.09, 0.09, C_WOOD2);
+        for (const s of [-0.3, 0.3]) box.seg(ax + tx * s, ay, az + tz * s, bx + tx * s, by, bz + tz * s, tx, 0, tz, 0.09, 0.09, C_WOOD2);
         const n = 14;
         for (let i = 1; i < n; i++) {
           const t = i / n;
           const x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t;
-          box.seg(x - 0.3, y, z, x + 0.3, y, z, 0, 1, 0, 0.05, 0.05, C_WOOD);
+          box.seg(x - tx * 0.3, y, z - tz * 0.3, x + tx * 0.3, y, z + tz * 0.3, 0, 1, 0, 0.05, 0.05, C_WOOD);
         }
       }
     }

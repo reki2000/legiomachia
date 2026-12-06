@@ -161,7 +161,7 @@ export class Regiment {
     this.waitT = 0;
     this.flank = null; this.flankReached = true; this.follow = null;
     this.slotMap = null; this.casualty = 0; this.noPath = false; this.pathTarget = null;
-    this.pendingOrder = null; this.bearerT = 0; this.assaultX = undefined; this.threatD = 0;
+    this.pendingOrder = null; this.bearerT = 0; this.assaultSpot = null; this.threatD = 0;
   }
   // Phase-1 buddies: pair up the regiment's foot soldiers (adjacent slots).
   // When one of a pair dies, the survivor reacts (see Combat.killInf):
