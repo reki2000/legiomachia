@@ -92,11 +92,19 @@ export class Stage {
     const hills = smoothstep(this.flatR, this.flatR + 180, r);
     let small = 0.7 * Math.sin(x * 0.019 + 0.5) * Math.cos(z * 0.016) + 0.35 * Math.sin(x * 0.047 + z * 0.041);
     if (this.id === 'hills') {
-      // broad round hills on both flanks and a gentle swell in the middle
-      for (const [hx, hz, hh, hs] of HILLS) small += hh * Math.exp(-((x - hx) * (x - hx) + (z - hz) * (z - hz)) / (2 * hs * hs));
+      // broad round hills on both flanks and a gentle swell in the middle, with shallow radial erosion gullies
+      for (const [hx, hz, hh, hs] of HILLS) {
+        const dx = x - hx, dz = z - hz;
+        const g = Math.exp(-(dx * dx + dz * dz) / (2 * hs * hs));
+        const ang = Math.atan2(dz, dx);
+        const gully = hh > 10 ? -0.55 * g * (1 - g) * Math.pow(Math.max(0, Math.sin(ang * 5 + hx * 0.03)), 2) : 0;
+        small += hh * g + gully;
+      }
     }
     const big = 9 * Math.sin(x * 0.009 + 1.3) * Math.cos(z * 0.011 - 0.4) + 6 * Math.sin(x * 0.021 - z * 0.017) + 7;
-    return small + hills * big;
+    const gNoise = Math.abs(Math.sin(x * 0.028 + Math.sin(z * 0.019) * 1.4));
+    const gullyOut = -1.1 * hills * Math.pow(1 - gNoise, 3);
+    return small + hills * big + gullyOut;
   }
   canyonHalf(z) { return 15 + 62 * smoothstep(12, 125, Math.abs(z)) * this.S; }
   riverZ(x) { return this.river.amp * Math.sin(x * this.river.freq); }
@@ -528,6 +536,7 @@ function buildForest(st) {
   st.initRaster(-half, -band - 8, half, band + 8);
   const lanes = [-0.62 * half, 0.04 * half, 0.55 * half];
   st.forestLaneX = lanes[1];
+  st.forestLanes = lanes;
   const glades = [[-0.3 * half, 6, 22], [0.3 * half, -8, 20]];
   st.trees = [];
   for (let cx = -half; cx < half; cx += 2) {
