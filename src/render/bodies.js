@@ -54,7 +54,23 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   const fl = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1;
   fx /= fl; fy /= fl; fz /= fl;
 
-  taper.seg(px, py, pz, nx, ny, nz, rx, ry, rz, 0.42 * (L.belly || 1), 0.25 * (L.shoulder || 1), L.armor);
+  taper.seg(px, py, pz, nx, ny, nz, rx, ry, rz, 0.42 * (L.belly || 1) * (L.armorKind >= 2 ? 1.09 : 1), 0.25 * (L.shoulder || 1), L.armor);
+  if (lod === 0 && L.armorKind) {
+    if (L.armorKind === 1) {
+      // A leather yoke leaves the team-coloured sleeves visible.
+      box.seg(nx - ux * 0.06, ny - uy * 0.06, nz - uz * 0.06,
+        nx - ux * 0.18, ny - uy * 0.18, nz - uz * 0.18, rx, ry, rz, 0.46, 0.29, L.armorTrim);
+    } else {
+      // Mail hangs below the belt; scale has three broad overlapping rows.
+      const rows = L.armorKind === 3 ? 3 : 1;
+      for (let i = 0; i < rows; i++) {
+        const h = L.armorKind === 3 ? 0.12 + i * 0.15 : -0.12;
+        taper.seg(px + ux * h, py + uy * h, pz + uz * h,
+          px + ux * (h + 0.12), py + uy * (h + 0.12), pz + uz * (h + 0.12),
+          rx, ry, rz, 0.46, 0.30, L.armorTrim);
+      }
+    }
+  }
   box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
     box.seg(j[9], j[10], j[11], j[15], j[16], j[17], fx, fy, fz, 0.1, 0.1, L.sleeve);
@@ -100,6 +116,22 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   } else if (L.helm === 4) {
     cyl.seg(hx - hdx * 0.06, hy - hdy * 0.06, hz - hdz * 0.06, hx + hdx * 0.03, hy + hdy * 0.03, hz + hdz * 0.03, rx, ry, rz, 0.22, 0.22, L.helmCol);
   }
+  if (lod === 0 && L.helm && L.helmGuard) {
+    const rl = Math.hypot(rx, ry, rz) || 1;
+    if (L.helmGuard === 1) {
+      for (const side of [-1, 1]) {
+        const cx = hx + rx / rl * side * 0.105 + fx * 0.025;
+        const cy = hy + ry / rl * side * 0.105 + fy * 0.025;
+        const cz = hz + rz / rl * side * 0.105 + fz * 0.025;
+        box.seg(cx - hdx * 0.09, cy - hdy * 0.09, cz - hdz * 0.09,
+          cx - hdx * 0.23, cy - hdy * 0.23, cz - hdz * 0.23, fx, fy, fz, 0.09, 0.025, L.helmCol);
+      }
+    } else {
+      box.seg(hx - fx * 0.11 - hdx * 0.11, hy - fy * 0.11 - hdy * 0.11, hz - fz * 0.11 - hdz * 0.11,
+        hx - fx * 0.14 - hdx * 0.21, hy - fy * 0.14 - hdy * 0.21, hz - fz * 0.14 - hdz * 0.21,
+        rx, ry, rz, 0.28, 0.04, L.helmCol);
+    }
+  }
   if (lod === 0) {
     // hair where no helm covers it, beard, eyepatch (phase 1 looks)
     if (L.helm === 0 && L.hair) {
@@ -136,25 +168,26 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
     };
     switch (weapon) {
       case W_SWORD:
-        box.seg(j[wb], j[wb + 1], j[wb + 2], j[wt], j[wt + 1], j[wt + 2], rx, ry, rz, 0.05, 0.014, L.metal);
+        box.seg(j[wb], j[wb + 1], j[wb + 2], j[wt], j[wt + 1], j[wt + 2], rx, ry, rz, L.weaponVariant === 1 ? 0.075 : L.weaponVariant === 2 ? 0.035 : 0.05, 0.014, L.metal);
         break;
       case W_SPEAR: case W_PIKE: case W_JAV: {
         const k = weapon === W_PIKE ? 0.3 : weapon === W_JAV ? 0.18 : 0.24;
         const m = [j[wt] - dx * k, j[wt + 1] - dy * k, j[wt + 2] - dz * k];
         box.seg(j[wb], j[wb + 1], j[wb + 2], m[0], m[1], m[2], rx, ry, rz, weapon === W_JAV ? 0.025 : 0.035, weapon === W_JAV ? 0.025 : 0.035, L.wood);
-        tip(k, 0.055, 0.016, L.metal);
+        if (L.weaponVariant === 1) taper.seg(j[wt], j[wt + 1], j[wt + 2], m[0], m[1], m[2], rx, ry, rz, 0.085, 0.018, L.metal);
+        else tip(k, L.weaponVariant === 2 ? 0.035 : 0.055, 0.016, L.metal);
         break;
       }
       case W_AXE: case W_HAMMER: case W_MACE: {
         box.seg(j[wb], j[wb + 1], j[wb + 2], j[wt], j[wt + 1], j[wt + 2], rx, ry, rz, 0.04, 0.04, L.wood);
-        if (weapon === W_MACE) cyl.seg(j[wt] - dx * 0.16, j[wt + 1] - dy * 0.16, j[wt + 2] - dz * 0.16, j[wt] + dx * 0.02, j[wt + 1] + dy * 0.02, j[wt + 2] + dz * 0.02, rx, ry, rz, 0.13, 0.13, C_IRON);
+        if (weapon === W_MACE) (L.weaponVariant === 1 ? box : L.weaponVariant === 2 ? taper : cyl).seg(j[wt] - dx * 0.16, j[wt + 1] - dy * 0.16, j[wt + 2] - dz * 0.16, j[wt] + dx * 0.02, j[wt + 1] + dy * 0.02, j[wt + 2] + dz * 0.02, rx, ry, rz, 0.13, 0.13, C_IRON);
         else {
           // head sticks out sideways from the haft
           let sx = ry * dz - rz * dy, sy = rz * dx - rx * dz, sz = rx * dy - ry * dx;
           const sl = Math.hypot(sx, sy, sz) || 1; sx /= sl; sy /= sl; sz /= sl;
           const hx2 = j[wt] - dx * 0.08, hy2 = j[wt + 1] - dy * 0.08, hz2 = j[wt + 2] - dz * 0.08;
-          const len = weapon === W_AXE ? 0.24 : 0.16;
-          box.seg(hx2 - sx * 0.05, hy2 - sy * 0.05, hz2 - sz * 0.05, hx2 + sx * len, hy2 + sy * len, hz2 + sz * len, dx, dy, dz, weapon === W_AXE ? 0.17 : 0.08, 0.03, weapon === W_AXE ? L.metal : C_IRON);
+          const len = weapon === W_AXE ? (L.weaponVariant === 1 ? 0.30 : L.weaponVariant === 2 ? 0.19 : 0.24) : 0.16;
+          (weapon === W_AXE && L.weaponVariant === 2 ? taper : box).seg(hx2 - sx * 0.05, hy2 - sy * 0.05, hz2 - sz * 0.05, hx2 + sx * len, hy2 + sy * len, hz2 + sz * len, dx, dy, dz, weapon === W_AXE ? 0.17 : 0.08, 0.03, weapon === W_AXE ? L.metal : C_IRON);
         }
         break;
       }
@@ -205,19 +238,27 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
     const ax = j[lh] + sx * 0.03, ay = j[lh + 1] + sy * 0.03, az = j[lh + 2] + sz * 0.03;
     if (shield === SH_ROUND || shield === SH_SMALL) {
       const dmt = shield === SH_SMALL ? 0.56 : 0.86;
-      cyl.seg(ax, ay, az, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ux, uy, uz, dmt, dmt, L.shield);
-      if (lod === 0) cyl.seg(ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ax + sx * 0.1, ay + sy * 0.1, az + sz * 0.1, ux, uy, uz, 0.18, 0.18, L.shieldRim);
+      if (lod === 0 && L.shieldWear !== undefined) {
+        const rim = 0.035 + (1 - L.shieldWear) * 0.015;
+        cyl.seg(ax, ay, az, ax + sx * 0.05, ay + sy * 0.05, az + sz * 0.05, ux, uy, uz, dmt, dmt, L.shieldRim);
+        cyl.seg(ax + sx * 0.05, ay + sy * 0.05, az + sz * 0.05, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ux, uy, uz, dmt - rim, dmt - rim, L.shield);
+      } else cyl.seg(ax, ay, az, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ux, uy, uz, dmt, dmt, L.shield);
+      if (lod === 0) cyl.seg(ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ax + sx * 0.1, ay + sy * 0.1, az + sz * 0.1, ux, uy, uz, 0.18, 0.18, L.shieldBoss || L.shieldRim);
       // regiment emblem: a painted disc on the boss (phase 1)
       if (lod === 0 && L.emblemCol) cyl.seg(ax + sx * 0.1, ay + sy * 0.1, az + sz * 0.1, ax + sx * 0.13, ay + sy * 0.13, az + sz * 0.13, ux, uy, uz, L.emblemShape === 1 ? 0.3 : 0.2, L.emblemShape === 1 ? 0.3 : 0.2, L.emblemCol);
     } else {
-      box.seg(ax, ay, az, ax + sx * 0.07, ay + sy * 0.07, az + sz * 0.07, rx, ry, rz, 0.64, 1.05, L.shield);
+      if (lod === 0 && L.shieldWear !== undefined) {
+        const rim = 0.035 + (1 - L.shieldWear) * 0.015;
+        box.seg(ax, ay, az, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, rx, ry, rz, 0.64, 1.05, L.shieldRim);
+        box.seg(ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ax + sx * 0.07, ay + sy * 0.07, az + sz * 0.07, rx, ry, rz, 0.64 - rim, 1.05 - rim, L.shield);
+      } else box.seg(ax, ay, az, ax + sx * 0.07, ay + sy * 0.07, az + sz * 0.07, rx, ry, rz, 0.64, 1.05, L.shield);
       // regiment emblem plate: square / vertical bar / horizontal band
       if (lod === 0 && L.emblemCol) {
         const hw = [0.13, 0.05, 0.26][L.emblemShape] || 0.13, vt = [0.3, 0.44, 0.13][L.emblemShape] || 0.3;
         const cxp = ax + sx * 0.085, cyp = ay + sy * 0.085, czp = az + sz * 0.085;
         box.seg(cxp - rx * hw, cyp - ry * hw, czp - rz * hw, cxp + rx * hw, cyp + ry * hw, czp + rz * hw, ux, uy, uz, vt, 0.03, L.emblemCol);
       }
-      if (lod === 0) cyl.seg(ax + sx * 0.07, ay + sy * 0.07, az + sz * 0.07, ax + sx * 0.11, ay + sy * 0.11, az + sz * 0.11, ux, uy, uz, 0.16, 0.16, L.shieldRim);
+      if (lod === 0) cyl.seg(ax + sx * 0.07, ay + sy * 0.07, az + sz * 0.07, ax + sx * 0.11, ay + sy * 0.11, az + sz * 0.11, ux, uy, uz, 0.16, 0.16, L.shieldBoss || L.shieldRim);
     }
   }
 }

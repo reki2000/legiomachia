@@ -4,11 +4,38 @@ import * as THREE from 'three';
 import { rand, setSeed } from '../util.js';
 import { col } from './segments.js';
 import { ARCH } from './arch.js';
+import { makeTreeGeos } from '../terrain.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const C_RED_FLAG = col(0xc03030), C_BLUE_FLAG = col(0x3a5ac8), C_NEUTRAL = col(0xcfc8b0);
 const C_HULL = col(0x4e3420), C_WOOD = col(0x6e4e2e), C_WOOD2 = col(0x8a6a40), C_ROPE = col(0x9a8a60), C_DARK = col(0x3a2a1a);
 const C_FIRE = col(0xff7a26), C_ROCK = col(0x8a8478);
+
+function tintHex(hex, f) {
+  const r = Math.min(255, Math.round(((hex >> 16) & 255) * f));
+  const g = Math.min(255, Math.round(((hex >> 8) & 255) * f));
+  const b = Math.min(255, Math.round((hex & 255) * f));
+  return (r << 16) | (g << 8) | b;
+}
+
+// Low-poly A-frame tent (CCW outward winding): low side walls + pitched ridge, unit 1x1x1 with y in [0..1]
+function makeTentGeo() {
+  const g = new THREE.BufferGeometry();
+  const w = 0.5, e = 0.28;
+  const v = [
+    -w, 0, -0.5, -w, 0, 0.5, -w, e, 0.5,   -w, 0, -0.5, -w, e, 0.5, -w, e, -0.5,
+    -w, e, -0.5, -w, e, 0.5,  0, 1, 0.5,   -w, e, -0.5,  0, 1, 0.5,  0, 1, -0.5,
+     w, 0,  0.5,  w, 0, -0.5,  w, e, -0.5,   w, 0,  0.5,  w, e, -0.5,  w, e,  0.5,
+     0, 1, -0.5,  0, 1,  0.5,  w, e,  0.5,   0, 1, -0.5,  w, e,  0.5,  w, e, -0.5,
+    -w, 0, 0.5,   w, 0, 0.5,   w, e, 0.5,   -w, 0, 0.5,   w, e, 0.5, -w, e, 0.5,
+    -w, e, 0.5,   w, e, 0.5,   0, 1, 0.5,
+     w, 0, -0.5, -w, 0, -0.5, -w, e, -0.5,   w, 0, -0.5, -w, e, -0.5,  w, e, -0.5,
+     w, e, -0.5, -w, e, -0.5,  0, 1, -0.5,
+  ];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
 
 export class StageRenderer {
   constructor(scene, stage) {
@@ -27,15 +54,61 @@ export class StageRenderer {
     const roofAt = this.roofAt = (cx, y, cz, w, h, d, kind) => {
       const k = kind || A.roofKind;
       if (k === 'flat') {
-        add(cx - w * 0.7, y - 0.05, cz - d * 0.7, cx + w * 0.7, y + 0.3, cz + d * 0.7, A.roof);
-        add(cx - w * 0.72, y + 0.3, cz - d * 0.72, cx + w * 0.72, y + 0.62, cz - d * 0.58, A.roof);
-        add(cx - w * 0.72, y + 0.3, cz + d * 0.58, cx + w * 0.72, y + 0.62, cz + d * 0.72, A.roof);
-        add(cx - w * 0.72, y + 0.3, cz - d * 0.58, cx - w * 0.58, y + 0.62, cz + d * 0.58, A.roof);
-        add(cx + w * 0.58, y + 0.3, cz - d * 0.58, cx + w * 0.72, y + 0.62, cz + d * 0.58, A.roof);
+        add(cx - w * 0.72, y + 0.0, cz - d * 0.72, cx + w * 0.72, y + 0.52, cz - d * 0.58, A.roof);
+        add(cx - w * 0.72, y + 0.0, cz + d * 0.58, cx + w * 0.72, y + 0.52, cz + d * 0.72, A.roof);
+        add(cx - w * 0.72, y + 0.0, cz - d * 0.58, cx - w * 0.58, y + 0.52, cz + d * 0.58, A.roof);
+        add(cx + w * 0.58, y + 0.0, cz - d * 0.58, cx + w * 0.72, y + 0.52, cz + d * 0.58, A.roof);
         return;
       }
       if (k === 'hip') add(cx - w * 0.74, y - 0.14, cz - d * 0.74, cx + w * 0.74, y + 0.1, cz + d * 0.74, A.roof);
       roofs.push([cx, y, cz, w, h, d, k]);
+    };
+    const plinthCol = tintHex(A.wall[0], 0.84);
+    const trimCol = tintHex(A.wall[1] || A.wall[0], 0.86);
+    const addCrateStack = this.addCrateStack = (x, z, yBase) => {
+      boxes.push([x, yBase + 0.45, z, 1.0, 0.9, 1.0, 0x8a6840, rand() * 0.4]);
+      boxes.push([x + 1.05, yBase + 0.38, z + 0.15, 0.85, 0.76, 0.85, 0x765634, rand() * 0.5]);
+      boxes.push([x - 0.8, yBase + 0.45, z + 0.2, 0.58, 0.9, 0.58, rand() < 0.5 ? 0x6e4a2c : 0xa86440, rand() * 0.8]);
+    };
+    const addBuilding = this.addBuilding = (s, palette, isWarehouse = false, dense = false) => {
+      const w = s.x1 - s.x0, d = s.z1 - s.z0, cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
+      const h00 = stage.terrain(s.x0, s.z0), h10 = stage.terrain(s.x1, s.z0);
+      const h01 = stage.terrain(s.x0, s.z1), h11 = stage.terrain(s.x1, s.z1);
+      const hMin = Math.min(h00, h10, h01, h11), hMax = Math.max(h00, h10, h01, h11);
+      const hasSlope = hMax - hMin > 0.35;
+      const hc = palette[Math.floor(rand() * palette.length)];
+      if (!dense || hasSlope) {
+        const plinthTop = Math.min(s.h - 1.1, hMax + 0.5);
+        add(s.x0 - 0.16, hMin - 1.6, s.z0 - 0.16, s.x1 + 0.16, plinthTop, s.z1 + 0.16, plinthCol);
+        add(s.x0, plinthTop - 0.05, s.z0, s.x1, s.h, s.z1, hc);
+      } else {
+        add(s.x0, hMin - 1.2, s.z0, s.x1, s.h, s.z1, hc);
+      }
+      if (!dense) {
+        const doorY0 = Math.max(hMax, s.h - 3.6), doorY1 = Math.min(s.h - 0.5, doorY0 + 2.0);
+        if (doorY1 > doorY0 + 0.8) add(cx - 0.6, doorY0, s.z0 - 0.08, cx + 0.6, doorY1, s.z0 + 0.08, 0x2c221a);
+        const winY = s.h - 1.3;
+        if (winY > doorY0 + 0.7 && w > 8.5) {
+          const off = Math.min(w * 0.28, 3.0);
+          add(cx - off - 0.32, winY, s.z0 - 0.08, cx - off + 0.32, winY + 0.72, s.z0 + 0.08, 0x2a2420);
+          add(cx + off - 0.32, winY, s.z0 - 0.08, cx + off + 0.32, winY + 0.72, s.z0 + 0.08, 0x2a2420);
+        }
+      }
+      if (isWarehouse) {
+        const beamY = Math.min(s.h - 0.6, hMax + 2.5);
+        add(s.x0 + 0.3, beamY, s.z0 - 1.4, s.x1 - 0.3, beamY + 0.25, s.z0, 0x6a4a2c);
+        const posts = Math.max(2, Math.round(w / 6.5));
+        for (let k = 0; k <= posts; k++) {
+          const px = s.x0 + 0.6 + (w - 1.2) * (k / posts);
+          add(px - 0.14, hMin - 0.4, s.z0 - 1.3, px + 0.14, beamY, s.z0 - 1.02, 0x5c3e24);
+        }
+      }
+      let rk = A.roofKind;
+      if (rk === 'pyramid') {
+        const rs = s.roof !== undefined ? s.roof : rand();
+        rk = isWarehouse || rs < 0.55 ? 'gable' : rs < 0.82 ? 'pyramid' : 'flat';
+      }
+      roofAt(cx, s.h, cz, w * 0.75, isWarehouse ? 1.8 : 2.2, d * 0.75, rk);
     };
     this.gateMeshes = [];
     this.bridgeGroups = new Map();
@@ -61,84 +134,83 @@ export class StageRenderer {
         } else if (s.type === 'tent') {
           (s.big ? tentsBig : tents).push([(s.x0 + s.x1) / 2, 0, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.h, s.z1 - s.z0]);
         } else if (s.type === 'wallseg') {
-          // a wall segment along an arbitrary trace edge: one rotated
-          // box (length padded so corners close), a band on top and
-          // crenellations along the outer edge
           const top = s.top, mx = (s.x0 + s.x1) / 2, mz = (s.z0 + s.z1) / 2;
           const dx = s.x1 - s.x0, dz = s.z1 - s.z0, len = Math.hypot(dx, dz);
           const rot = Math.atan2(-dz, dx);
-          boxes.push([mx, (top - 2) / 2, mz, len + s.T, top + 2, s.T, c, rot]);
-          if (A.band) boxes.push([mx, top - 0.19, mz, len + s.T, 0.42, s.T + 0.2, A.band, rot]);
+          const baseY = Math.min(stage.terrain(mx, mz), stage.terrain(mx + s.out[0] * 3, mz + s.out[1] * 3)) - 3.5;
+          boxes.push([mx, (top + baseY) / 2, mz, len + s.T, top - baseY, s.T, c, rot]);
+          // battered outer stone plinth & corbel stringcourse
+          const pOff = s.T * 0.5 + 0.25, terrY = stage.terrain(mx, mz);
+          boxes.push([mx + s.out[0] * pOff, (baseY + terrY + 1.5) / 2, mz + s.out[1] * pOff, len + s.T, terrY + 1.5 - baseY, 0.55, plinthCol, rot]);
+          if (A.band) boxes.push([mx, top - 0.19, mz, len + s.T, 0.42, s.T + 0.24, A.band, rot]);
+          else boxes.push([mx + s.out[0] * (s.T * 0.5 + 0.12), top - 0.35, mz + s.out[1] * (s.T * 0.5 + 0.12), len + s.T, 0.36, 0.28, trimCol, rot]);
           const ux = dx / len, uz = dz / len, ox = s.out[0] * (s.T / 2 - 0.25), oz = s.out[1] * (s.T / 2 - 0.25);
-          for (let t = 1; t < len - 0.6; t += 2.2) {
-            boxes.push([s.x0 + ux * t + ox, top + 0.55, s.z0 + uz * t + oz, 1.1, 1.1, 0.5, c, rot]);
+          for (let t = 1; t < len - 0.6; t += 2.6) {
+            boxes.push([s.x0 + ux * t + ox, top + 0.55, s.z0 + uz * t + oz, 1.2, 1.1, 0.5, c, rot]);
           }
         } else if (s.type === 'wall') {
           const top = s.top !== undefined ? s.top : H;
           add(s.x0, -2, s.z0, s.x1, top, s.z1, c);
           if (A.band) add(s.x0, top - 0.4, s.z0, s.x1, top + 0.03, s.z1, A.band);
-          // crenellations along the outer edges
           const alongX = s.x1 - s.x0 > s.z1 - s.z0;
           if (alongX) {
             const outer = s.outerZ !== undefined ? s.outerZ : s.z0 === C.z0 ? s.z0 : s.z1 - 0.5;
-            for (let x = s.x0 + 0.5; x < s.x1 - 0.5; x += 2.2) add(x, top, outer, x + 1.1, top + 1.1, outer + 0.5, c);
+            for (let x = s.x0 + 0.5; x < s.x1 - 0.5; x += 2.4) add(x, top, outer, x + 1.2, top + 1.1, outer + 0.5, c);
           } else {
             const outer = s.x0 < 0 ? s.x0 : s.x1 - 0.5;
-            for (let z = s.z0 + 0.5; z < s.z1 - 0.5; z += 2.2) add(outer, top, z, outer + 0.5, top + 1.1, z + 1.1, c);
+            for (let z = s.z0 + 0.5; z < s.z1 - 0.5; z += 2.4) add(outer, top, z, outer + 0.5, top + 1.1, z + 1.2, c);
           }
         } else if (s.type === 'tower') {
           const top = s.top !== undefined ? s.top : H + 0.05;
-          add(s.x0, -2, s.z0, s.x1, top, s.z1, A.tower);
           const tcx = (s.x0 + s.x1) / 2, tcz = (s.z0 + s.z1) / 2, tw = s.x1 - s.x0;
+          const terrY = stage.terrain(tcx, tcz);
+          add(s.x0, terrY - 3.5, s.z0, s.x1, top, s.z1, A.tower);
+          add(s.x0 - 0.4, terrY - 3.5, s.z0 - 0.4, s.x1 + 0.4, terrY + 1.5, s.z1 + 0.4, plinthCol);
+          add(s.x0 - 0.22, top - 0.5, s.z0 - 0.22, s.x1 + 0.22, top - 0.14, s.z1 + 0.22, trimCol);
+          if (tw >= 6) {
+            const sy = terrY + (top - terrY) * 0.46;
+            for (const dx of [-tw * 0.2, tw * 0.2]) add(tcx + dx - 0.13, sy, s.z0 - 0.08, tcx + dx + 0.13, sy + 1.4, s.z0 + 0.08, 0x26221e);
+          }
           if (A.towerCap === 'cone') cones.push([tcx, top, tcz, tw * 0.66, 3.4]);
           else if (A.towerCap === 'dome') domes.push([tcx, top, tcz, tw * 0.6, 2.2]);
           else if (A.towerCap === 'hip') roofAt(tcx, top, tcz, tw * 0.72, 1.9, tw * 0.72, 'hip');
-          else if (A.towerCap === 'crenel') for (let k = 0; k < 4; k++) {
-            add(s.x0 + k * 2.2, top - 0.05, s.z0, s.x0 + k * 2.2 + 1.2, top + 1.75, s.z0 + 0.6, A.tower);
-            add(s.x0, top - 0.05, s.z0 + k * 2.2, s.x0 + 0.6, top + 1.75, s.z0 + k * 2.2 + 1.2, A.tower);
-            add(s.x1 - 0.6, top - 0.05, s.z0 + k * 2.2, s.x1, top + 1.75, s.z0 + k * 2.2 + 1.2, A.tower);
+          else if (A.towerCap === 'crenel') for (let k = 0; k < 3; k++) {
+            const o = k * (tw / 3) + 0.25;
+            add(s.x0 + o, top - 0.05, s.z0, s.x0 + o + 1.3, top + 1.7, s.z0 + 0.55, A.tower);
+            add(s.x0, top - 0.05, s.z0 + o, s.x0 + 0.55, top + 1.7, s.z0 + o + 1.3, A.tower);
+            add(s.x1 - 0.55, top - 0.05, s.z0 + o, s.x1, top + 1.7, s.z0 + o + 1.3, A.tower);
           }
         } else if (s.type === 'ramp') {
-          // a stair ramp along an arbitrary segment: eight steps from
-          // its base height to the wall top it serves
           const top = s.h !== undefined ? s.h : H, base = s.base || 0;
           const dx = s.x1 - s.x0, dz = s.z1 - s.z0, len = Math.hypot(dx, dz) || 1;
           const rot = Math.atan2(-dz, dx), w = s.w || (s.z1 - s.z0) || 4;
-          for (let k = 0; k < 8; k++) {
-            const t = (k + 0.5) / 8, tk = base + (top - base) * (k + 1) / 8;
-            boxes.push([s.x0 + dx * t, (tk - 1) / 2, s.z0 + dz * t, len / 8 + 0.4, tk + 1, w, 0x8a8070, rot]);
+          for (let k = 0; k < 6; k++) {
+            const t = (k + 0.5) / 6, tk = base + (top - base) * (k + 1) / 6;
+            boxes.push([s.x0 + dx * t, (tk - 1) / 2, s.z0 + dz * t, len / 6 + 0.4, tk + 1, w, 0x8a8070, rot]);
           }
         } else if (s.type === 'house') {
-          const hc = A.house[Math.floor(rand() * A.house.length)];
-          add(s.x0, -1, s.z0, s.x1, s.h, s.z1, hc);
-          roofAt((s.x0 + s.x1) / 2, s.h, (s.z0 + s.z1) / 2, (s.x1 - s.x0) * 0.75, 2.4, (s.z1 - s.z0) * 0.75);
+          addBuilding(s, A.house, false, !!s.dense);
         }
       }
-      // the gate: timber doors under an arch, hidden once broken
+      // gates: permanent jamb piers + lintel in static boxes, 1 InstancedMesh per gate for breakable doors (saves draw calls)
       for (const g of stage.gates) {
         const gh = g.h !== undefined ? g.h : H, gb = g.base || 0;
-        const dh = gh - gb - 1.2;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0 - 0.3, dh, 0.8), new THREE.MeshLambertMaterial({ color: A.gateDoor, flatShading: true }));
-        m.position.set((g.x0 + g.x1) / 2, gb + dh / 2, g.z0 + 0.6);
-        const lint = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0, 1.4, g.z1 - g.z0), new THREE.MeshLambertMaterial({ color: 0x8c8270, flatShading: true }));
-        lint.position.set((g.x0 + g.x1) / 2, gh - 0.7, (g.z0 + g.z1) / 2);
-        const bands = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0 - 0.2, 0.25, 0.9), new THREE.MeshLambertMaterial({ color: 0x3a3a40 }));
-        bands.position.set((g.x0 + g.x1) / 2, gb + 1.5, g.z0 + 0.6);
-        const bands2 = bands.clone(); bands2.position.y = gb + Math.min(4, dh - 0.4);
-        // stone filling the wall thickness around the doors, so the wall looks solid until the gate falls
-        const body = new THREE.Mesh(new THREE.BoxGeometry(g.x1 - g.x0, gh + 2, g.z1 - g.z0), new THREE.MeshLambertMaterial({ color: C.camp ? 0x7a5a38 : (A.gateBody || 0x9a8f7a), flatShading: true }));
-        body.position.set((g.x0 + g.x1) / 2, (gh - 2) / 2, (g.z0 + g.z1) / 2);
-        const merl = [];
-        for (let x = g.x0 + 0.5; x < g.x1 - 0.5; x += 2.2) {
-          const mm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.5), body.material);
-          mm.position.set(x + 0.55, gh + 0.55, g.z0 + 0.25);
-          merl.push(mm);
-        }
-        // the doors sit on the outer face, in front of the stone
-        m.position.z = g.z0 - 0.1; bands.position.z = g.z0 - 0.1; bands2.position.z = g.z0 - 0.1;
-        lint.visible = false;
-        this.group.add(body, m, bands, bands2, ...merl);
-        this.gateMeshes.push({ g, meshes: [body, m, bands, bands2, ...merl], broken: false });
+        const dh = Math.max(1.8, gh - gb - 1.2);
+        const bodyCol = C.camp ? 0x7a5a38 : (A.gateBody || A.wall[0]);
+        const gBoxes = [];
+        const addG = (x0, y0, z0, x1, y1, z1, colHex) => gBoxes.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, colHex]);
+        addG(g.x0, gb - 2, g.z0, g.x1, gb + dh, g.z1, bodyCol);
+        addG(g.x0 + 0.15, gb, g.z0 - 0.45, g.x1 - 0.15, gb + dh, g.z0 + 0.3, A.gateDoor);
+        addG(g.x0 + 0.1, gb + 1.3, g.z0 - 0.5, g.x1 - 0.1, gb + 1.54, g.z0 + 0.35, 0x3a3a40);
+        addG(g.x0 + 0.1, gb + Math.min(3.8, dh - 0.6), g.z0 - 0.5, g.x1 - 0.1, gb + Math.min(4.04, dh - 0.36), g.z0 + 0.35, 0x3a3a40);
+        // permanent gate frame (jambs + lintel + merlons)
+        add(g.x0 - 0.3, gb - 2, g.z0 - 0.3, g.x0 + 0.4, gh, g.z1 + 0.15, trimCol);
+        add(g.x1 - 0.4, gb - 2, g.z0 - 0.3, g.x1 + 0.3, gh, g.z1 + 0.15, trimCol);
+        add(g.x0 - 0.2, gh - 1.25, g.z0 - 0.2, g.x1 + 0.2, gh + 0.05, g.z1 + 0.05, bodyCol);
+        for (let x = g.x0 + 0.6; x < g.x1 - 0.6; x += 2.4) add(x, gh, g.z0, x + 1.15, gh + 1.1, g.z0 + 0.5, bodyCol);
+        const im = this.makeBoxes(gBoxes);
+        this.group.add(im);
+        this.gateMeshes.push({ g, meshes: [im], broken: false });
       }
     }
     if (stage.trees && stage.trees.length) this.buildForest(stage.trees);
@@ -148,12 +220,25 @@ export class StageRenderer {
     if (stage.structs.length && !stage.city && !stage.harbor) {
       for (const s of stage.structs) {
         if (s.type === 'house') {
-          const hc = A.house[Math.floor(rand() * A.house.length)];
-          add(s.x0, -1, s.z0, s.x1, s.h, s.z1, hc);
-          roofAt((s.x0 + s.x1) / 2, s.h, (s.z0 + s.z1) / 2, (s.x1 - s.x0) * 0.75, 2.4, (s.z1 - s.z0) * 0.75);
+          addBuilding(s, A.house, false, false);
         } else if (s.type === 'fence') {
           add(s.x0, -1, s.z0, s.x1, s.h, s.z1, woodC[Math.floor(rand() * 3)]);
         }
+      }
+    }
+    // suburban roadside tombs & walled garden plots (siege)
+    for (const d of stage.decor) {
+      if (d.type === 'tomb') {
+        const y = stage.terrain(d.x, d.z), sc = d.s || 1.15;
+        add(d.x - 1.3 * sc, y - 0.8, d.z - 1.3 * sc, d.x + 1.3 * sc, y + 0.65 * sc, d.z + 1.3 * sc, plinthCol);
+        add(d.x - 0.9 * sc, y + 0.65 * sc, d.z - 0.9 * sc, d.x + 0.9 * sc, y + 2.2 * sc, d.z + 0.9 * sc, A.house[0]);
+        roofAt(d.x, y + 2.2 * sc, d.z, 1.4 * sc, 1.2 * sc, 1.4 * sc, 'pyramid');
+      } else if (d.type === 'garden') {
+        const y = stage.terrain(d.x, d.z), hw = d.w / 2, hd = d.d / 2;
+        add(d.x - hw, y - 0.6, d.z - hd, d.x + hw, y + 0.85, d.z - hd + 0.5, plinthCol);
+        add(d.x - hw, y - 0.6, d.z + hd - 0.5, d.x + hw, y + 0.85, d.z + hd, plinthCol);
+        add(d.x - hw, y - 0.6, d.z - hd, d.x - hw + 0.5, y + 0.85, d.z + hd, plinthCol);
+        add(d.x + hw - 0.5, y - 0.6, d.z - hd, d.x + hw, y + 0.85, d.z + hd, plinthCol);
       }
     }
       {
@@ -266,23 +351,31 @@ export class StageRenderer {
         this.group.add(bodies, caps);
         continue;
       }
-      const g = new THREE.ConeGeometry(0.72, 1, 5).translate(0, 0.5, 0);
-      const mat = new THREE.MeshLambertMaterial({ color: A.tent[ci], flatShading: true });
+      const g = makeTentGeo();
+      const mat = new THREE.MeshLambertMaterial({ flatShading: true });
       const im = new THREE.InstancedMesh(g, mat, list.length);
-      list.forEach((r, i) => { p.set(r[0], r[1], r[2]); sc.set(r[3] * 1.35, r[4], r[5] * 1.35); q.setFromAxisAngle(UP, i * 0.7); m.compose(p, q, sc); im.setMatrixAt(i, m); });
+      const c = new THREE.Color();
+      list.forEach((r, i) => {
+        p.set(r[0], r[1], r[2]); sc.set(r[3] * 0.98, r[4], r[5] * 0.98);
+        q.setFromAxisAngle(UP, (rand() - 0.5) * 0.14); m.compose(p, q, sc); im.setMatrixAt(i, m);
+        c.setHex(A.tent[ci]).multiplyScalar(0.92 + rand() * 0.14); im.setColorAt(i, c);
+      });
       this.group.add(im);
     }
     if (roofs.length) {
       const byKind = {};
       for (const r of roofs) (byKind[r[6] || 'pyramid'] ||= []).push(r);
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
       const inst = (geo, list, place) => {
         if (!list.length) return;
-        const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: A.roof, flatShading: true }), list.length);
-        list.forEach((r, i) => { place(r); m.compose(p, q, sc); im.setMatrixAt(i, m); });
+        const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
+        list.forEach((r, i) => {
+          place(r); m.compose(p, q, sc); im.setMatrixAt(i, m);
+          c.setHex(A.roof).multiplyScalar(0.9 + rand() * 0.18); im.setColorAt(i, c);
+        });
         this.group.add(im);
       };
-      const coneGeo = new THREE.ConeGeometry(0.72, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0);
+      const coneGeo = new THREE.ConeGeometry(0.72, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0);
       inst(coneGeo, byKind.pyramid || [], r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * 1.4, r[4] * A.roofH, r[5] * 1.4); });
       inst(coneGeo, byKind.hip || [], r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * 1.62, r[4] * A.roofH, r[5] * 1.62); });
       // gabled roof: a triangular prism, ridge along the longer side
@@ -354,9 +447,11 @@ export class StageRenderer {
     for (const s of st.structs) {
       if (s.type === 'house' || s.type === 'warehouse') {
         const wh = s.type === 'warehouse';
-        const hc = wh ? A.wall[Math.floor(rand() * A.wall.length)] : A.house[Math.floor(rand() * A.house.length)];
-        boxes.push([(s.x0 + s.x1) / 2, (s.h - 1) / 2, (s.z0 + s.z1) / 2, s.x1 - s.x0, s.h + 1, s.z1 - s.z0, hc]);
-        roofAt((s.x0 + s.x1) / 2, s.h, (s.z0 + s.z1) / 2, (s.x1 - s.x0) * 0.75, wh ? 1.8 : 2.4, (s.z1 - s.z0) * 0.75);
+        this.addBuilding(s, wh ? A.wall : A.house, wh, false);
+        if (wh) {
+          this.addCrateStack(s.x0 + 1.4, s.z0 - 1.9, Q);
+          if (s.x1 - s.x0 > 13) this.addCrateStack(s.x1 - 2.2, s.z0 - 1.9, Q);
+        }
       } else if (s.type === 'lighthouse') {
         const cx = (s.x0 + s.x1) / 2, czz = (s.z0 + s.z1) / 2, b = Q + 0.08;
         boxes.push([cx, (b + b + 7) / 2, czz, 7, 7, 7, A.wall[2]]);
@@ -367,26 +462,56 @@ export class StageRenderer {
         boxes.push([cx, b + 16.9, czz, 5.4, 0.5, 5.4, 0x8c8270]);
       }
     }
+    // wooden harbour cranes along the north quay edge + corner benches framing the square
+    for (const sx of [-1, 1]) {
+      const cx = sx * (H.Bw - 11), cz = H.zN + 2.4;
+      boxes.push([cx, top + 0.35, cz, 1.8, 0.7, 1.8, 0x7c7468]);
+      boxes.push([cx, top + 3.2, cz, 0.38, 5.4, 0.38, 0x5c3e24]);
+      boxes.push([cx, top + 5.2, cz - 2.1, 0.3, 0.3, 4.8, 0x6e4e2e]);
+      boxes.push([cx, top + 3.6, cz - 4.1, 0.1, 3.0, 0.1, 0x9a8a60]);
+    }
+    const sq = H.square, sr = sq.r * 0.62;
+    for (const [dx, dz] of [[-sr, -sr], [sr, -sr], [-sr, sr], [sr, sr]]) {
+      boxes.push([sq.x + dx, Q + 0.32, sq.z + dz, 2.4, 0.64, 0.7, A.wall[0], Math.atan2(dx, dz)]);
+    }
   }
   buildForest(trees) {
-    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.4, 3, 5).translate(0, 1.5, 0);
-    const crownGeo = new THREE.ConeGeometry(1.7, 7, 6).translate(0, 5.5, 0);
+    const geos = makeTreeGeos();
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4028, flatShading: true });
-    const crownMat = new THREE.MeshLambertMaterial({ color: 0x4a6e34, flatShading: true });
-    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
-    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, trees.length);
+    const crownMat = new THREE.MeshLambertMaterial({ flatShading: true });
+    const n = trees.length;
+    const trunks = new THREE.InstancedMesh(geos.trunk, trunkMat, n);
+    const pines = new THREE.InstancedMesh(geos.pine, crownMat, n);
+    const foliages = new THREE.InstancedMesh(geos.foliage, crownMat, n + Math.ceil(n * 0.15));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
-    const up = new THREE.Vector3(0, 1, 0);
+    let np = 0, nf = 0;
     trees.forEach((t, i) => {
-      p.set(t.x, this.stage.terrain(t.x, t.z) - 0.2, t.z);
-      q.setFromAxisAngle(up, rand() * 6.28);
-      sc.set(t.s, t.s * (0.85 + rand() * 0.4), t.s);
+      const y = this.stage.terrain(t.x, t.z) - 0.2;
+      const sx = t.s * 0.85, sy = t.s * (0.85 + rand() * 0.35);
+      p.set(t.x, y, t.z); q.setFromAxisAngle(UP, rand() * 6.28); sc.set(sx, sy, sx);
       m.compose(p, q, sc);
-      trunks.setMatrixAt(i, m); crowns.setMatrixAt(i, m);
-      c.setHSL(0.25 + rand() * 0.07, 0.35 + rand() * 0.2, 0.26 + rand() * 0.14);
-      crowns.setColorAt(i, c);
+      trunks.setMatrixAt(i, m);
+      if (rand() < 0.55) {
+        pines.setMatrixAt(np, m);
+        c.setHSL(0.26 + rand() * 0.06, 0.34 + rand() * 0.18, 0.24 + rand() * 0.11);
+        pines.setColorAt(np++, c);
+      } else {
+        p.set(t.x, y + 4.3 * sy, t.z); m.compose(p, q, sc);
+        foliages.setMatrixAt(nf, m);
+        c.setHSL(0.21 + rand() * 0.07, 0.32 + rand() * 0.18, 0.26 + rand() * 0.13);
+        foliages.setColorAt(nf++, c);
+      }
+      if (nf < foliages.count && rand() < 0.12) {
+        const ang = rand() * 6.28, rad = 0.6 + rand() * 0.8, ss = 0.4 + rand() * 0.35;
+        p.set(t.x + Math.cos(ang) * rad, y + 0.35, t.z + Math.sin(ang) * rad);
+        sc.set(ss, ss * 0.7, ss); m.compose(p, q, sc);
+        foliages.setMatrixAt(nf, m);
+        c.setHSL(0.22 + rand() * 0.06, 0.32 + rand() * 0.14, 0.23 + rand() * 0.10);
+        foliages.setColorAt(nf++, c);
+      }
     });
-    this.group.add(trunks, crowns);
+    pines.count = np; foliages.count = nf;
+    this.group.add(trunks, pines, foliages);
   }
   makeBoxes(list) {
     const g = new THREE.BoxGeometry(1, 1, 1);

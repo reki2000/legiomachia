@@ -271,6 +271,12 @@ export class Nav {
         let cost = diag ? this.cell * SQ2 : this.cell;
         if (F[n] & SHALLOW) cost *= 2.5;
         if (F[n] & LADDER) cost *= 2;
+        // steep ground is crossed at a crawl (World.maxSpeed): price it by time, so a longer gentle
+        // way round wins when it gets the men there sooner
+        else {
+          const gr = Math.abs(H[n] - H[c]) / (diag ? this.cell * SQ2 : this.cell);
+          if (gr > 0.3) cost *= Math.min(40, Math.max(1, 5 * (gr / 0.58) * (gr / 0.58)));
+        }
         cost += Math.abs(H[n] - H[c]) * 0.5;
         const ng = g[c] + cost;
         if (stamp[n] !== id || ng < g[n]) {

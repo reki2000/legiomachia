@@ -118,3 +118,37 @@ button:disabled { opacity: 0.45; cursor: default; }
 #advFold .advInner { display: inline-flex; gap: 8px; align-items: center; margin-left: 8px; }
 #engOrders.collapsed .engBody { display: none; }
 #engToggle { font-size: 11px; padding: 2px 6px; }
+
+/* ---- phones (narrow portrait or short landscape) ----
+   The control bar keeps only start/pause, speed and 設定; the setup and display
+   options (.sec) open as a sheet above the bar. Status, log, banner and minimap
+   shrink so the battlefield stays visible. */
+#bMore { display: none; }
+@media (max-width: 700px), (max-height: 500px) {
+  #controls { gap: 6px; padding: 4px 6px; }
+  #controls .kbd { display: none; }
+  #bMore { display: inline-block; }
+  #controls > .sec { display: none; }
+  /* open: the bar grows upward into a sheet; setup rows first, the primary buttons stay at the bottom */
+  #controls.open { flex-wrap: wrap; white-space: normal; overflow-x: hidden; overflow-y: auto; max-height: 70vh; align-content: flex-end; }
+  #controls.open > .sec { display: flex; order: -1; flex: 1 1 100%; justify-content: space-between; align-items: center; gap: 8px; }
+  #controls.open > .sec select { max-width: 62%; }
+  #controls.open > #advFold { display: block; }
+  #advFold .advInner { display: flex; flex-wrap: wrap; margin: 6px 0 0; }
+  #status { padding: 4px 8px; font-size: 12px; }
+  #status .title { font-size: 13px; letter-spacing: 0.02em; }
+  #status .appName { display: none; }
+  #status .armies { font-size: 13px; gap: 10px; margin: 2px 0; }
+  #status #stats { display: none; }
+  #log { font-size: 12px; line-height: 1.35; left: 8px; right: calc(var(--mm) + 16px); width: auto; transform: none; text-align: left; bottom: calc(var(--bar) + 8px); }
+  #log div:nth-last-child(n+3) { display: none; }
+  #banner { font-size: 26px; letter-spacing: 0.1em; }
+}
+@media (max-height: 500px) {
+  :root { --mm: 104px; --soldier-w: 170px; }
+  #minimap { width: 96px; height: 96px; }
+  #tree { top: 64px; width: 220px; max-height: calc(100vh - 64px - var(--bar) - 12px); font-size: 11px; }
+  #selPanel { max-height: 46vh; overflow-y: auto; font-size: 12px; }
+  #soldier { top: 64px; bottom: auto; max-height: 48vh; font-size: 11px; }
+  #launcher { top: 64px; }
+}
