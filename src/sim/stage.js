@@ -594,10 +594,8 @@ function buildHarbor(st) {
   const X = Math.round(H.townX + 30);
   st.initRaster(-X, H.zS - H.moleW - 6, X, H.townZ1 + 10);
   // the quay coping and the mole: crisp stone tops a little above the levelled ground
-  const bx0 = Math.max(0, Math.floor((-R1.L - 16 - st.rx0) / st.res)), bx1 = Math.min(st.rw - 1, Math.ceil((R1.L + 16 - st.rx0) / st.res) - 1);
-  const bz0 = Math.max(0, Math.floor((R1.zS - 18 - st.rz0) / st.res)), bz1 = Math.min(st.rh - 1, Math.ceil((R1.zN + 12 - st.rz0) / st.res) - 1);
-  for (let iz = bz0; iz <= bz1; iz++) {
-    for (let ix = bx0; ix <= bx1; ix++) {
+  for (let iz = 0; iz < st.rh; iz++) {
+    for (let ix = 0; ix < st.rw; ix++) {
       const x = st.rx0 + (ix + 0.5) * st.res, z = st.rz0 + (iz + 0.5) * st.res;
       if (z < H.zN + 4 && st.onMole(x, z)) st.floor[iz * st.rw + ix] = H.Q + 0.08;
     }
