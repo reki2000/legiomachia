@@ -79,3 +79,14 @@ if(existsSync(resolve(root,'src/camera-events.js'))) {
   assert.deepEqual(trace(CameraRig.prototype),trace(BaseRig.prototype));
   console.log('PASS: original camera event merging, cap, cooldown, score/ties, expiry and subject selection');
 }
+
+if(existsSync(resolve(root,'src/render/tree-geometries.js'))) {
+  const {makeTreeGeos}=await import('../src/terrain.js'),before=(await original('src/terrain.js')).makeTreeGeos();
+  const {setSeed}=await import('../src/util.js');setSeed(97);const tail=rand();setSeed(97);
+  const after=makeTreeGeos();assert.equal(rand(),tail,'tree geometry never advances simulation randomness');
+  for(const key of Object.keys(before)) {
+    for(const attr of ['position','normal','uv'])assert.equal(digest(after[key].getAttribute(attr)?.array),digest(before[key].getAttribute(attr)?.array),key+' '+attr);
+    assert.equal(digest(after[key].index?.array),digest(before[key].index?.array),key+' indices');
+  }
+  console.log('PASS: original tree position/normal/UV/index buffers and untouched simulation random stream');
+}
