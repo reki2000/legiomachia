@@ -89,11 +89,12 @@ export function headGeometry(profile = 'bare') {
       for (const side of [-1,1]) quad([side*.116,-.03,-.08],[side*.182,-.015,-.055],
         [side*.182,-.09,-.06],[side*.13,-.105,-.09]);
       if (kind === 'kabuto-officer') {
-        // A broad upturned crescent, with front/back faces and thick outer edges.
+        // Broad crescent horns sweep forward; each gilded plate has 6 cm of depth.
         for (const side of [-1,1]) {
-          const outline = [[0,.02],[side*.20,.16],[side*.29,.44],[side*.13,.23],[0,.13]];
-          const front = outline.map(([x,y])=>[x,y,-.205]);
-          const back = outline.map(([x,y])=>[x,y,-.165]);
+          const outline = [[0,.02],[side*.23,.16],[side*.34,.44],[side*.15,.23],[0,.13]];
+          const depth = x => -.185 - Math.abs(x) * .60;
+          const front = outline.map(([x,y])=>[x,y,depth(x)-.03]);
+          const back = outline.map(([x,y])=>[x,y,depth(x)+.03]);
           for (const ids of [[0,1,3],[1,2,3],[0,3,4]]) {
             tri(...ids.map(i=>front[i]),2); tri(...ids.toReversed().map(i=>back[i]),2,.94);
           }

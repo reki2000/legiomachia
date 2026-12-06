@@ -135,7 +135,21 @@ assert(transverse.size.x>=.59 && transverse.size.x>transverse.size.z*5,'centurio
 assert(longitudinal.size.z>=.45 && longitudinal.size.z>longitudinal.size.x*5,'horsehair crest runs front-to-back');
 assert(transverse.size.y>.34 && longitudinal.size.y>.26,'bold arched silhouette');
 assert(transverse.box.min.y<=.041 && crescent.box.min.y<=.021,'ornaments mount into the crown instead of floating');
-assert(crescent.size.x>.57 && crescent.size.y>.33,'large crescent maedate');
+assert(crescent.size.x>.67 && crescent.size.y>.33 && crescent.size.z>.26,'wide forward-swept crescent reads in profile');
+const crescentGeo=headGeometry('kabuto-officer'), crescentPos=crescentGeo.getAttribute('position'), crescentPart=crescentGeo.getAttribute('headPart'), slab=new Map();
+for(let i=0;i<crescentPos.count;i++) if(crescentPart.getX(i)===2) {
+  const key=[crescentPos.getX(i),crescentPos.getY(i)].map(n=>n.toFixed(5)).join(',');
+  const depths=slab.get(key)||[];depths.push(crescentPos.getZ(i));slab.set(key,depths);
+}
+for(const depths of slab.values())assert(Math.abs(Math.max(...depths)-Math.min(...depths)-.06)<1e-5,'each crescent plate is 6 cm thick');
+for(const angle of [0,Math.PI/6,Math.PI/3,Math.PI/2,2*Math.PI/3]) {
+  let area=0;
+  for(let i=0;i<crescentPos.count;i+=3) if(crescentPart.getX(i)===2) {
+    const p=[i,i+1,i+2].map(k=>[crescentPos.getX(k)*Math.cos(angle)+crescentPos.getZ(k)*Math.sin(angle),crescentPos.getY(k)]);
+    area+=Math.abs((p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[2][0]-p[0][0])*(p[1][1]-p[0][1]))/2;
+  }
+  assert(area>.04,'crescent has readable projected area from front, side and three-quarter views');
+}
 assert.equal(transverse.triangles,20);assert.equal(longitudinal.triangles,20);assert.equal(crescent.triangles,16);
 // The real batches share each profile and add exactly one mesh per profile.
 for (const name of new Set([...commanderProfiles,...[...eraProfiles.values()].flatMap(s=>[...s])])) {

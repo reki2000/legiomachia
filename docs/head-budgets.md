@@ -38,7 +38,7 @@ Commander counts compared with the merged head update (`544193d`), without optio
 
 At size M, seed 7, the default deployment has 35 marked heads out of 1,842 human heads in field (+594 middle triangles), and 41 out of 1,720 in siege (+678 middle triangles). These are spawn/deployment counts, not speed measurements; captains as well as army commanders carry marks.
 
-The centurion fan spans anatomical left/right, while the horsehair crest spans front/back with three curved panels. The crescent has thick outer horn edges. Ornament RGB still comes directly from `L.crest`; a 1.15 vertex-colour lift and gentle ornament-only emissive fill keep gold readable in shade. No simulation state or random stream changes.
+The centurion fan spans anatomical left/right, while the horsehair crest spans front/back with three curved panels. The crescent spans 68 cm, with both horns swept forward and 6 cm plate depth (26.4 cm total front/back span). Its 16 triangles and 64-triangle complete officer head are unchanged; the sweep preserves a broad gold silhouette from the side as well as front and three-quarter views. Ornament RGB still comes directly from `L.crest`; a 1.15 vertex-colour lift and gentle ornament-only emissive fill keep gold readable in shade. No simulation state or random stream changes.
 
 Distant crowns still use the existing cylinder batch. Near and middle officer ornaments share one cached head-profile batch; there is no additional batch per LOD. The transverse fan is one new shared profile. No separate face, beard or emissive batches are added.
 
