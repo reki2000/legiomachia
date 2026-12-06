@@ -9,7 +9,7 @@ Every step must pass `npm test`, `node tools/i18n-check.mjs`, `node tools/head-c
 | Step | Status | Independent change and files | Risk and additional verification |
 |---|---|---|---|
 | 1 | [x] | Separate immutable raster flags and polygon helpers into `src/sim/stage-flags.js` and `stage-geometry.js`; retain flag re-exports from `stage.js`. | Low. Compare every stage's generated data, sampled height/flags and post-build random value against the original module. Establish an oracle for later splits. |
-| 2 | [ ] | Move environmental, river and pass builders verbatim from `stage.js` into `src/sim/stages/environment.js`. Keep `buildStage` dispatch and baking order unchanged. | Low–medium. Stage oracle across every stage and S/M scales; imports use flag/helper modules, never the Stage class. |
+| 2 | [x] | Move environmental, river and pass builders verbatim from `stage.js` into `src/sim/stages/environment.js`. Keep `buildStage` dispatch and baking order unchanged. | Low–medium. Stage oracle across every stage and S/M scales; imports use flag/helper modules, never the Stage class. |
 | 3 | [ ] | Move the harbour builder verbatim into `src/sim/stages/harbor.js`. | Low. Compare harbour/naval structures, raster and random tail with the stage oracle. |
 | 4 | [ ] | Move the concentric siege builder verbatim into `src/sim/stages/siege.js`. | Medium. Stage oracle covers siege/camp geometry, gates, stairs and raster; retain local builder closures and their order. |
 | 5 | [ ] | Extract deployment `Builder` and spacing constants into `src/scenario-builder.js`; keep scenario dispatch and deployment functions in `scenario.js`. | Low. Exact simulation snapshot; compare seeded initial deployments for all stages, including agent identity/order, looks, regiments and random tail. |
@@ -19,4 +19,4 @@ Every step must pass `npm test`, `node tools/i18n-check.mjs`, `node tools/head-c
 
 These are mechanical responsibility splits, not rewrites. The large stage file is first because builder boundaries already exist and deterministic output can be compared without a browser. `command.js` and the static/dynamic renderer remain surveyed follow-ups: their shared mutable state deserves separate coverage before extracting siege AI or render closures. No dead-code deletion is planned without proof that all era/stage callers are covered.
 
-Progress: 1/8 steps completed and validated; no deferred steps.
+Progress: 2/8 steps completed and validated; no deferred steps.
