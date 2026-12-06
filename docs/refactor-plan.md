@@ -34,12 +34,12 @@ One green commit and push per row. Each step runs the exact Japanese and English
 | A3 | [x] | Move camera and camera-events into `src/camera/`; preserve historical oracle references. | Camera event oracle; no body changes. |
 | A4 | [x] | Move scenario and scenario-builder into `src/scenario/`; update app and all tools. | All initial deployment oracles; no body changes. |
 | B | [x] | Add a mid-run oracle against the full base module graph for field, escort and triple-wall siege. | Compare each tick's orders, target ids, event sequence and random tail; use an isolated git snapshot, not current collaborators. |
-| C1 | [ ] | Extract camera event wiring into `src/camera/camera-input.js`. | Compare listener registration and keyboard/mouse/touch state traces against base. |
-| C2 | [ ] | Extract escortPairing/escortAI into `src/sim/command/escort.js`, retaining receiver/ordering. | Mid-run escort oracle and exact snapshots. |
-| C3 | [ ] | Extract updateRegiment/followLeader/updateVolley into `src/sim/ai/regiment.js`, retaining exports. | Mid-run field/escort/siege oracles and exact snapshots. |
-| D1 | [ ] | If quota permits, extract camera shot composition into `src/camera/shots.js`. | Defer if motion/PRNG ownership cannot be isolated mechanically. |
-| D2 | [ ] | If quota permits, extract mounted AI into `src/sim/ai/mounted.js`. | Mid-run oracles; defer if helper-sharing becomes broad. |
-| D3 | [ ] | If quota permits, extract siege defence into `src/sim/command/siege-defence.js`. | Triple-wall mid-run oracle; defer if layer-state coupling grows. |
+| C1 | [x] | Extract camera event wiring into `src/camera/camera-input.js`. | Compare listener registration and keyboard/mouse/touch state traces against base. |
+| C2 | [x] | Extract escortPairing/escortAI into `src/sim/command/escort.js`, retaining receiver/ordering. | Mid-run escort oracle and exact snapshots. |
+| C3 | [x] | Extract updateRegiment/followLeader/updateVolley into `src/sim/ai/regiment.js`, retaining exports. | Mid-run field/escort/siege oracles and exact snapshots. |
+| D1 | [x] | If quota permits, extract camera shot composition into `src/camera/shots.js`. | Defer if motion/PRNG ownership cannot be isolated mechanically. |
+| D2 | [x] | If quota permits, extract mounted AI into `src/sim/ai/mounted.js`. | Mid-run oracles; defer if helper-sharing becomes broad. |
+| D3 | [x] | If quota permits, extract siege defence into `src/sim/command/siege-defence.js`. | Triple-wall mid-run oracle; defer if layer-state coupling grows. |
 
 ## Round 3
 
@@ -50,3 +50,4 @@ One green commit and push per row. Each step runs the exact Japanese and English
 - [x] D2. Separate mounted unit decisions and crew events.
 - [x] D3. Extract siege state and layered defence.
 - [x] E1. Separate overview framing and tour stops.
+- [x] E2. Separate army and wing construction.

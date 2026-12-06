@@ -19,24 +19,7 @@ export function diffFor(w, team) {
   return team === 1 ? (DIFF[w.difficulty] || DIFF.normal) : DIFF.normal;
 }
 
-export class Army {
-  constructor(team, name) {
-    this.team = team; this.name = name;
-    this.general = null; this.guard = null;
-    this.wings = [];
-    this.posture = 'attack';
-    this.fwdX = 0; this.fwdZ = team === 0 ? 1 : -1;
-  }
-}
-export class Wing {
-  constructor(army, name, role = 'line') {
-    this.army = army; this.name = name; this.role = role; // line | reserve | flank
-    this.commander = null; this.regs = [];
-    this.committed = role !== 'reserve';
-    this.aiT = rand();
-    this.cx = 0; this.cz = 0;
-  }
-}
+export { Army, Wing } from './command/formations.js';
 
 // where an escalade regiment waits out of bowshot: dist metres out from its
 // ladder spot along the wall normal, 9 m to the side of the ladder lane
