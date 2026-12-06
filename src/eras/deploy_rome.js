@@ -16,7 +16,7 @@ const ROSTER0 = [
   ['spear', 16, 5, 36, -78, L('古参兵 左', "Veterans Left"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.9 }],
   ['archer', 20, 4, -34, -95, L('クレタ弓兵', "Cretan Archers"), { wing: L('中央', "Centre"), q: 0.6 }],
   ['sling', 16, 3, 0, -92, L('バレアレス投石兵', "Balearic Slingers"), { wing: L('中央', "Centre"), q: 0.6 }],
-  ['archer', 20, 4, 34, -95, L('弓兵隊', "Archers"), { wing: L('中央', "Centre"), q: 0.5 }],
+  ['sling', 20, 4, 34, -95, L('ロドス投石兵', "Rhodian Slingers"), { wing: L('中央', "Centre"), q: 0.5 }],
   ['cav', 8, 3, -104, -62, L('騎兵 右翼', "Cavalry Right Wing"), { wing: L('右翼', "Right wing"), q: 0.6 }],
   ['dog', 10, 2, -84, -70, L('モロシアン犬', "Molossian Hounds"), { wing: L('右翼', "Right wing"), q: 0.6 }],
   ['cav', 8, 3, 104, -62, L('騎兵 左翼', "Cavalry Left Wing"), { wing: L('左翼', "Left wing"), q: 0.6 }],

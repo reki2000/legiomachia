@@ -191,7 +191,8 @@ function field(b, o = {}) {
   b.reg(0, 'spear', 16, 5, X(36), Z(-78), L('古参兵 左', "Veterans Left"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.9 });
   o.hills ? b.reg(0, 'archer', 20, 4, -100, -14, L('クレタ弓兵', "Cretan Archers"), { wing: L('中央', "Centre"), q: 0.6, fixed: true }) : b.reg(0, 'archer', 20, 4, X(-34), Z(-95), L('クレタ弓兵', "Cretan Archers"), { wing: L('中央', "Centre"), q: 0.6 });
   o.hills ? b.reg(0, 'sling', 16, 3, -72, -10, L('バレアレス投石兵', "Balearic Slingers"), { wing: L('中央', "Centre"), q: 0.6, fixed: true }) : b.reg(0, 'sling', 16, 3, X(0), Z(-92), L('バレアレス投石兵', "Balearic Slingers"), { wing: L('中央', "Centre"), q: 0.6 });
-  b.reg(0, 'archer', 20, 4, X(34), Z(-95), L('弓兵隊', "Archers"), { wing: L('中央', "Centre"), q: 0.5 });
+  // Republican legions fielded few archers: missiles came from velites, slingers and hired Cretans
+  b.reg(0, 'sling', 20, 4, X(34), Z(-95), L('ロドス投石兵', "Rhodian Slingers"), { wing: L('中央', "Centre"), q: 0.5 });
   b.reg(0, 'cav', 8, 3, X(-104), Z(-62), L('騎兵 右翼', "Cavalry Right Wing"), { wing: L('右翼', "Right wing"), q: 0.6 });
   b.reg(0, 'dog', 10, 2, X(-84), Z(-70), L('モロシアン犬', "Molossian Hounds"), { wing: L('右翼', "Right wing"), q: 0.6 });
   b.reg(0, 'cav', 8, 3, X(104), Z(-62), L('騎兵 左翼', "Cavalry Left Wing"), { wing: L('左翼', "Left wing"), q: 0.6 });
@@ -254,7 +255,7 @@ function river(b, st) {
   b.reg(0, 'sword', 16, 7, X(-34), -52, L('第1大隊', "1st Cohort"), { wing: L('中央', "Centre"), q: 0.6 });
   b.reg(0, 'sword', 16, 7, 0, -52, L('第2大隊', "2nd Cohort"), { wing: L('中央', "Centre"), q: 0.65 });
   b.reg(0, 'sword', 16, 7, X(34), -52, L('第3大隊', "3rd Cohort"), { wing: L('中央', "Centre"), q: 0.6 });
-  b.reg(0, 'archer', 20, 4, X(-40), -30, L('弓兵隊', "Archers"), { wing: L('中央', "Centre") });
+  b.reg(0, 'archer', 20, 4, X(-40), -30, L('クレタ弓兵', "Cretan Archers"), { wing: L('中央', "Centre") });
   b.reg(0, 'sling', 16, 3, X(40), -30, L('投石兵', "Slingers"), { wing: L('中央', "Centre") });
   b.reg(0, 'sword', 16, 6, wb, -50, L('第4大隊', "4th Cohort"), { wing: L('右翼', "Right wing"), q: 0.55 });
   b.reg(0, 'jav', 14, 3, wb + X(30), -34, L('軽装兵', "Light Infantry"), { wing: L('右翼', "Right wing"), q: 0.4 });
@@ -315,7 +316,7 @@ function harbor(b, st) {
   b.reg(0, 'sword', 16, 7, -E, zf, L('第1大隊', "1st Cohort"), { wing: L('右翼', "Right wing"), q: 0.65 });
   b.reg(0, 'sword', 16, 7, -E - X(52), zf, L('第2大隊', "2nd Cohort"), { wing: L('右翼', "Right wing"), q: 0.6 });
   b.reg(0, 'spear', 16, 6, -E - X(104), zf, L('第4大隊', "4th Cohort"), { wing: L('右翼', "Right wing"), q: 0.55 });
-  b.reg(0, 'archer', 20, 4, -E - X(26), zf + Z(20), L('弓兵隊', "Archers"), { wing: L('右翼', "Right wing") });
+  b.reg(0, 'archer', 20, 4, -E - X(26), zf + Z(20), L('クレタ弓兵', "Cretan Archers"), { wing: L('右翼', "Right wing") });
   b.reg(0, 'jav', 14, 3, -E - X(84), zf + Z(18), L('軽装兵', "Light Infantry"), { wing: L('右翼', "Right wing"), q: 0.4 });
   b.reg(0, 'dog', 10, 2, -E - X(104), zf - Z(20), L('軍用犬', "War Hounds"), { wing: L('右翼', "Right wing") });
   b.reg(0, 'sword', 16, 7, E, zf, L('第3大隊', "3rd Cohort"), { wing: L('左翼', "Left wing"), q: 0.65 });
@@ -387,8 +388,8 @@ function siege(b, st) {
   b.reg(0, 'sword', 18, 6, X(42), -14, L('第3大隊', "3rd Cohort"), { wing: L('中央', "Centre"), q: 0.65 });
   b.reg(0, 'spear', 18, 6, X(-86), -14, L('第4大隊', "4th Cohort"), { wing: L('右翼', "Right wing"), q: 0.55 });
   b.reg(0, 'axe', 16, 6, X(86), -14, L('同盟斧兵', "Allied Axemen"), { wing: L('左翼', "Left wing"), q: 0.45 });
-  b.reg(0, 'archer', 22, 4, X(-50), -2, L('弓兵隊 右', "Archers Right"), { wing: L('右翼', "Right wing") });
-  b.reg(0, 'archer', 22, 4, X(50), -2, L('弓兵隊 左', "Archers Left"), { wing: L('左翼', "Left wing") });
+  b.reg(0, 'archer', 22, 4, X(-50), -2, L('クレタ弓兵', "Cretan Archers"), { wing: L('右翼', "Right wing") });
+  b.reg(0, 'sling', 22, 4, X(50), -2, L('ロドス投石兵', "Rhodian Slingers"), { wing: L('左翼', "Left wing") });
   b.reg(0, 'sling', 20, 3, X(20), 2, L('投石兵', "Slingers"), { wing: L('中央', "Centre") });
   b.reg(0, 'engineer', 10, 2, X(-30), -28, L('梯子隊 I', "Ladder Crew I"), { wing: L('右翼', "Right wing"), q: 0.65 });
   b.reg(0, 'engineer', 10, 2, X(30), -28, L('梯子隊 II', "Ladder Crew II"), { wing: L('左翼', "Left wing"), q: 0.65 });
