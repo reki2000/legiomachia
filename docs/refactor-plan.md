@@ -48,3 +48,4 @@ One green commit and push per row. Each step runs the exact Japanese and English
 - [x] C3. Separate regiment movement and volley decisions.
 - [x] D1. Separate subject shot composition and verify camera frames.
 - [x] D2. Separate mounted unit decisions and crew events.
+- [x] D3. Extract siege state and layered defence.
