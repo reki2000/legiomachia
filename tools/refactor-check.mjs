@@ -1,0 +1,45 @@
+// Exact-output oracles for mechanical module splits. No timings or speed runs.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { buildStage, STAGE_NAMES } from '../src/sim/stage.js';
+import { rand } from '../src/util.js';
+const root=fileURLToPath(new URL('..',import.meta.url));
+async function original(file) {
+  let source;
+  try { source=execFileSync('git',['show',`4862d1d:${file}`],{encoding:'utf8'}); }
+  catch(e) { if(e.status===0 && typeof e.stdout==='string')source=e.stdout;else throw e; }
+  source=source.replace(/from ['"]([^'"]+)['"]/g,(_,spec)=>`from '${spec.startsWith('.')?pathToFileURL(resolve(root,file,'..',spec)).href:import.meta.resolve(spec)}'`);
+  return import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+}
+function digest(value) {
+  const h=createHash('sha256'), seen=new Map();
+  function visit(v) {
+    if(typeof v!=='object' || v===null) { h.update(`${typeof v}:${String(v)};`);return; }
+    if(seen.has(v)){h.update(`ref:${seen.get(v)};`);return;}seen.set(v,seen.size);
+    if(ArrayBuffer.isView(v)){h.update(v.constructor.name);h.update(Buffer.from(v.buffer,v.byteOffset,v.byteLength));return;}
+    if(v instanceof Map){h.update('Map');for(const [k,x]of v){visit(k);visit(x);}return;}
+    h.update(Array.isArray(v)?'Array':'Object');
+    for(const k of Object.keys(v)){h.update(k+':');visit(v[k]);}
+  }
+  visit(value);return h.digest('hex');
+}
+const baseStage=(await original('src/sim/stage.js')).buildStage;
+let cases=0;
+for(const id of Object.keys(STAGE_NAMES))for(const scale of [.4,1]) {
+  const before=baseStage(id,scale),tail=rand(),beforeHash=digest(before);
+  const after=buildStage(id,scale);
+  assert.equal(rand(),tail,`${id}/${scale} random tail`);
+  assert.equal(digest(after),beforeHash,`${id}/${scale} stage data/raster/order`);
+  for(let z=-300;z<=300;z+=43)for(let x=-300;x<=300;x+=47) {
+    assert.equal(after.terrainExact(x,z),before.terrainExact(x,z),id+' exact terrain');
+    assert.equal(after.terrain(x,z),before.terrain(x,z),id+' sampled terrain');
+    assert.equal(after.floorAt(x,z),before.floorAt(x,z),id+' floor');
+    assert.equal(after.flagAt(x,z),before.flagAt(x,z),id+' flags');
+  }
+  cases++;
+}
+console.log(`PASS: ${cases} original-stage oracles; exact data, raster, heights, flags, insertion order and random tails`);

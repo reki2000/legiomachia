@@ -5,37 +5,10 @@ import { nearestWallSpot, ladderBounds, onLadder, paintLadder, clearLadder } fro
 import { smoothstep, clamp, rand, setSeed, randRange } from '../util.js';
 import { L } from '../i18n.js';
 
-export const F_LADDER = 1, F_GATE = 2, F_BRIDGE = 4, F_WALL = 8, F_RAMP = 16, F_PONTOON = 32, F_HOUSE = 64, F_TOWER = 128, F_ICE = 256;
+import { F_LADDER, F_GATE, F_BRIDGE, F_WALL, F_RAMP, F_PONTOON, F_HOUSE, F_TOWER, F_ICE } from './stage-flags.js';
+export { F_LADDER, F_GATE, F_BRIDGE, F_WALL, F_RAMP, F_PONTOON, F_HOUSE, F_TOWER, F_ICE } from './stage-flags.js';
 
-// --- polygon traces (the siege rings): points are [x, z], closed loops
-function pip(poly, x, z) {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const xi = poly[i][0], zi = poly[i][1], xj = poly[j][0], zj = poly[j][1];
-    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
-  }
-  return inside;
-}
-function segNear(px, pz, ax, az, bx, bz) {
-  const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-  let t = ((px - ax) * dx + (pz - az) * dz) / L2;
-  t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const qx = ax + dx * t, qz = az + dz * t;
-  return { d: Math.hypot(px - qx, pz - qz), t, qx, qz };
-}
-function polySignedDist(poly, x, z) {
-  let d = 1e9;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const s = segNear(x, z, poly[j][0], poly[j][1], poly[i][0], poly[i][1]);
-    if (s.d < d) d = s.d;
-  }
-  return pip(poly, x, z) ? -d : d;
-}
-function segListDist(segs, x, z) {
-  let d = 1e9;
-  for (const s of segs) d = Math.min(d, segNear(x, z, s[0], s[1], s[2], s[3]).d);
-  return d;
-}
+import { pip, segNear, polySignedDist, segListDist } from './stage-geometry.js';
 
 export const STAGE_NAMES = {
   field: L('平原の会戦', 'Open Field'), hills: L('丘陵の会戦', 'Rolling Hills'), forest: L('森の会戦', 'Forest'), canyon: L('峡谷の隘路', 'Canyon Pass'),
