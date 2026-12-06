@@ -636,6 +636,7 @@ export class CameraRig {
       const px = g.cx + s.side * (11 + drift), pz = g.cz + 16;
       this.pos.set(px, Math.max(groundHeight(px, pz), baseY) + 6.5, pz);
       this.look.set(g.cx, baseY + 2.2, g.cz - 2);
+      this.ensureSightline(world);
       if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
       this.apply(dt, 3.5);
       return;
@@ -655,6 +656,7 @@ export class CameraRig {
       const baseY = Math.max(groundHeight(px, pz), groundHeight(s.fx, s.fz));
       this.pos.set(px, baseY + (s.type === 'deployVista' ? 38 + s.span * 0.16 : 26 + s.t * 0.4), pz);
       this.look.set(s.fx, groundHeight(s.fx, s.fz) + 2, s.fz);
+      this.ensureSightline(world);
       if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
       this.apply(dt, 2.5);
       return;
@@ -707,10 +709,13 @@ export class CameraRig {
         this.look.set(ax + fx * 10, gy, az + fz * 10);
         break;
       case 'wide': {
-        // high, slowly orbiting and backing off: the whole clash in frame
+        // high, slowly orbiting and backing off: the whole clash in frame, aimed at local ground
         const R = 50 + s.span * 0.5 + s.t * 2, ang = s.ang + s.t * 0.07;
-        this.pos.set(s.fx + Math.cos(ang) * R, gy + 28 + s.span * 0.2 + s.t, s.fz + Math.sin(ang) * R);
-        this.look.set(s.fx, 2, s.fz);
+        const px = s.fx + Math.cos(ang) * R, pz = s.fz + Math.sin(ang) * R;
+        const fy = groundHeight(s.fx, s.fz);
+        const baseY = Math.max(groundHeight(px, pz), fy);
+        this.pos.set(px, baseY + 28 + s.span * 0.2 + s.t, pz);
+        this.look.set(s.fx, fy + 2, s.fz);
         break;
       }
       case 'vista': {
@@ -720,8 +725,10 @@ export class CameraRig {
         const sx = -dz * s.side, sz = dx * s.side;
         const back = 55 + s.span * 0.3, drift = -12 + s.t * 2.2;
         const px = s.rx - dx * back + sx * (20 + drift), pz = s.rz - dz * back + sz * (20 + drift);
-        this.pos.set(px, groundHeight(px, pz) + 20 + s.span * 0.12, pz);
-        this.look.set(s.fx + dx * 10, 2, s.fz + dz * 10);
+        const lx = s.fx + dx * 10, lz = s.fz + dz * 10;
+        const ly = groundHeight(lx, lz);
+        this.pos.set(px, Math.max(groundHeight(px, pz), ly) + 20 + s.span * 0.12, pz);
+        this.look.set(lx, ly + 2, lz);
         break;
       }
       case 'crane': {
@@ -731,8 +738,29 @@ export class CameraRig {
         break;
       }
     }
+    this.ensureSightline(world);
     if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
     this.apply(dt, s.type === 'front' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5);
+  }
+  // Sample terrain between camera and subject and lift camera if a ridge blocks the sightline.
+  ensureSightline(world) {
+    const st = world && world.stage;
+    if (!st || !st.terrain) return;
+    const p = this.pos, l = this.look;
+    let reqY = p.y;
+    const steps = 7;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / (steps + 1);
+      const sx = p.x + (l.x - p.x) * t;
+      const sz = p.z + (l.z - p.z) * t;
+      const clearance = st.terrain(sx, sz) + 1.2;
+      const lineY = p.y * (1 - t) + l.y * t;
+      if (clearance > lineY) {
+        const need = (clearance - l.y * t) / (1 - t);
+        if (need > reqY) reqY = need;
+      }
+    }
+    if (reqY > p.y) p.y = Math.min(reqY, p.y + 35);
   }
   boatShot(dt, world) {
     const s = this.shot, b = s.boat, WL = world.stage.WL;
