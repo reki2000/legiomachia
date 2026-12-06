@@ -1,6 +1,6 @@
 // Agents (every soldier, animal and engine) and regiments.
 import { clamp, lerp, wrapAngle, rand, randRange } from '../util.js';
-import { AnimState, makeBasis, NJ, SEAT_RIDE, SEAT_STAND, SEAT_GROUND, SH_NONE, W_SWORD, W_SPEAR, W_BOW, W_HAMMER, W_BANNER } from '../anim/human.js';
+import { AnimState, makeBasis, NJ, SEAT_RIDE, SEAT_STAND, SEAT_GROUND, SH_NONE, W_SWORD, W_SPEAR, W_BOW, W_HAMMER, W_BANNER, W_DAGGER, W_NONE } from '../anim/human.js';
 import { QuadState } from '../anim/quadruped.js';
 import {
   TYPES, WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, SHIELD_FOR, shieldFor, genStats, genName, genNameFull, emblemFor,
@@ -48,6 +48,23 @@ export class Agent {
     this.target = null; this.attackers = 0; this.retarget = rand() * 0.6;
     this.attackCd = rand() * 1.5; this.atkTarget = null; this.tdist = 99;
     this.eager = randRange(0.86, 1.12);
+    this.traits = this.kind === K_INF ? {
+      aggression: randRange(0.9, 1.1),
+      caution: randRange(0.85, 1.15),
+      discipline: randRange(0.9, 1.1),
+      endurance: randRange(0.8, 1.2),
+      reaction: randRange(0.85, 1.2),
+      commitment: randRange(0.7, 1.3),
+    } : null;
+    // Reuse the eager roll: no extra PRNG calls, and 70% remain steady.
+    const temperament = (this.eager - 0.86) / 0.26;
+    this.behaviour = this.kind === K_INF && temperament >= 0.7 ?
+      ['hothead', 'shirker', 'veteran', 'stalwart', 'duellist', 'comrade'][Math.min(5, Math.floor((temperament - 0.7) / 0.05))] : 'steady';
+    this.targetHold = 0;
+    this.behaviourAt = 0; this.reformUntil = 0; this.coverUntil = 0;
+    this.coverX = 0; this.coverZ = 0; this.feintReady = false; this.duelFast = false;
+    this.bashAt = 0; this.primaryWeapon = W_NONE; this.sidearm = W_NONE;
+    this.closeThreat = null;
     this.cryT = 0; this.shootDelay = -1; this.shootTarget = null; this.ammo = 0; this.reloadT = 0;
     this.rag = null; this.frozen = false; this.downT = 0; this.getupT = 0; this.blendFrom = null; this.queued = false;
     this.roll = 0; this.rollSide = 1; this.rollPivot = 0; this.rollV = 0; this.dieT = 0;
@@ -80,6 +97,12 @@ export class Agent {
       if (this.nickLook === 'bald') this.look.hair = 0;
       if (reg) { const em = emblemFor(team, reg.id || 0); this.look.emblemCol = em.col; this.look.emblemShape = em.shape; }
       const R = WEAPONS[this.weapon].ranged;
+      if (R) {
+        this.primaryWeapon = this.weapon;
+        this.sidearm = S.str >= 55 ? W_SWORD : W_DAGGER;
+        this.look.sidearmWeapon = this.sidearm;
+        this.look.primaryWeapon = this.primaryWeapon;
+      }
       if (R && R.ammo) this.ammo = R.ammo;
     } else {
       this.q = new QuadState();
@@ -161,7 +184,7 @@ export class Regiment {
     this.waitT = 0;
     this.flank = null; this.flankReached = true; this.follow = null;
     this.slotMap = null; this.casualty = 0; this.noPath = false; this.pathTarget = null;
-    this.pendingOrder = null; this.bearerT = 0; this.assaultX = undefined; this.threatD = 0;
+    this.pendingOrder = null; this.bearerT = 0; this.assaultSpot = null; this.threatD = 0;
   }
   // Phase-1 buddies: pair up the regiment's foot soldiers (adjacent slots).
   // When one of a pair dies, the survivor reacts (see Combat.killInf):

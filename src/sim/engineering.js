@@ -3,6 +3,7 @@ import { clamp, lerp, rand, randRange, wrapAngle } from '../util.js';
 import { ACT_NONE, ACT_WORK } from '../anim/human.js';
 import { K_INF, K_ENG, P_ROCK } from './defs.js';
 import { isActive, S_ALIVE } from './agent.js';
+import { ladderHandle, onLadder } from './wall-geometry.js';
 
 export class Engineering {
   constructor(world) {
@@ -34,12 +35,14 @@ export class Engineering {
     } else if (spec.type === 'ladder') {
       const C = st.city;
       if (!C) return;
-      const xs = spec.xs || [spec.x];
+      // spots: wall spots or {x, z} points (snapped to the nearest front wall); xs: bare x on the south face
+      const spots = spec.spots || (spec.xs || [spec.x]).map(x0 => Math.round(x0 / 2) * 2 + 1);
       task = { type: 'ladders', reg, list: [] };
-      for (const x0 of xs) {
-        const x = Math.round(x0 / 2) * 2 + 1;
-        const l = st.addLadder(x, reg.team);
-        l.cx = reg.cx + randRange(-3, 3); l.cz = reg.cz; l.goalX = x; l.goalZ = C.z0 - 4;
+      for (const spot of spots) {
+        const l = st.addLadder(spot, reg.team);
+        if (!l) continue;
+        // carried up to a point 4 m out from the face, along its normal
+        l.cx = reg.cx + randRange(-3, 3); l.cz = reg.cz; l.goalX = l.topX + l.nx * 4; l.goalZ = l.topZ + l.nz * 4;
         l.carriers = [];
         task.list.push(l);
       }
@@ -98,7 +101,7 @@ export class Engineering {
       } else if (l.state === 'falling') {
         l.t += dt;
         l.angle = 1 - Math.min(1.25, l.t * l.t * 1.8);
-        if (l.angle <= -0.25) { l.state = 'fallen'; l.angle = -0.25; w.emit('thud', { x: l.x, z: l.z0 }); if (w.fx) w.fx.dustBurst(l.x, st.floorAt(l.x, l.z0 - 3), l.z0 - 3, 8, 1.2); }
+        if (l.angle <= -0.25) { l.state = 'fallen'; l.angle = -0.25; const tx = l.footX + l.nx * 3, tz = l.footZ + l.nz * 3; w.emit('thud', { x: tx, z: tz }); if (w.fx) w.fx.dustBurst(tx, st.floorAt(tx, tz), tz, 8, 1.2); }
       } else if (l.state === 'up') this.ladderDefence(l, dt);
     }
   }
@@ -147,10 +150,9 @@ export class Engineering {
       if (l.state === 'up' || l.state === 'falling') { this.release(a); return false; }
       a.carry = l.state === 'carried' ? l : null;
       const k = l.carriers.indexOf(a);
-      const side = k % 2 ? 0.55 : -0.55, along = k < 2 ? 1.6 : -1.6;
-      gx = l.cx + side; gz = l.cz + along; face = 0;
-      if (l.state === 'raising') { gx = l.x + side; gz = l.z0 - 1.2 - (k < 2 ? 0 : 0.9); a.carry = l; }
-      if (l.state === 'dropped' || l.state === 'fallen') { gx = l.cx + side; gz = l.cz + along; }
+      const hd = ladderHandle(l, k, l.state === 'raising');
+      gx = hd.x; gz = hd.z; face = l.heading;
+      if (l.state === 'raising') a.carry = l;
     } else if (task.type === 'demolish') {
       const b = task.bridge;
       if (!b.alive) { task.done = true; this.finish(task); return false; }
@@ -236,8 +238,8 @@ export class Engineering {
       // advance when the carriers are at their handles
       let ok = 0;
       for (const [k, c] of car.entries()) {
-        const side = k % 2 ? 0.55 : -0.55, along = k < 2 ? 1.6 : -1.6;
-        if (Math.hypot(l.cx + side - c.x, l.cz + along - c.z) < 1.9) ok++;
+        const hd = ladderHandle(l, k);
+        if (Math.hypot(hd.x - c.x, hd.z - c.z) < 1.9) ok++;
       }
       if (ok < Math.min(2, car.length)) continue;
       const nav = this.w.nav;
@@ -255,14 +257,14 @@ export class Engineering {
   }
   // defenders at the top shove unmanned ladders away
   ladderDefence(l, dt) {
-    const w = this.w, C = this.stage.city;
-    const n = w.query(l.x, C.z0 + 0.5, 3);
+    const w = this.w, H = l.h;
+    const n = w.query(l.topX - l.nx, l.topZ - l.nz, 3);
     let def = 0, att = 0;
     for (let k = 0; k < n; k++) {
       const a = w.agents[w.qbuf[k]];
       if (!isActive(a) || a.kind !== K_INF) continue;
-      if (a.team !== l.team && a.y > C.H - 1) def++;
-      if (a.team === l.team && a.y > C.H - 2.5) att++;
+      if (a.team !== l.team && a.y > H - 1) def++;
+      if (a.team === l.team && a.y > H - 2.5) att++;
     }
     if (def && !att) l.push = (l.push || 0) + dt * def;
     else l.push = Math.max(0, (l.push || 0) - dt * 2);
@@ -272,8 +274,8 @@ export class Engineering {
       w.emit('ladderfall', l);
       // anyone still on the rungs is thrown backwards by constrain()->fall()
       for (const a of w.agents) {
-        if (a.state === S_ALIVE && a.kind === K_INF && Math.abs(a.x - l.x) < 1.2 && a.z > l.z0 - 0.5 && a.z < l.z1 + 0.2 && a.y > 1) {
-          a.vx += randRange(-1, 1); a.vz -= 3.2;
+        if (a.state === S_ALIVE && a.kind === K_INF && onLadder(l, a.x, a.z, 0.5) && a.y > 1) {
+          a.vx += randRange(-1, 1) * -l.nz + l.nx * 3.2; a.vz += randRange(-1, 1) * l.nx + l.nz * 3.2;
         }
       }
     }

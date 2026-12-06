@@ -1,6 +1,7 @@
 // Battle stages: analytic terrain + a raster of man-made floors (walls, bridges,
 // ladders, pontoons...). Everything walkable is a single height field, so walls
 // are plateaus, ladders are steep ramps and a bridge is a causeway over water.
+import { nearestWallSpot, ladderBounds, onLadder, paintLadder, clearLadder } from './wall-geometry.js';
 import { smoothstep, clamp, rand, setSeed, randRange } from '../util.js';
 import { L } from '../i18n.js';
 
@@ -392,32 +393,36 @@ export class Stage {
 
   // ---------------------------------------------------------------- siege works
   wallTop() { return this.city.H; }
-  addLadder(x, team) {
-    const C = this.city;
-    // ladders only stand against ring 1's south face: keep the spot on
-    // it, and never on a gate — a ladder raised on the gate leaves its
-    // incline across the passage when the gate falls
-    if (C.southSpan) x = clamp(x, C.southSpan[0] + 2, C.southSpan[1] - 2);
-    if (this.rings) for (const g of this.gates) {
-      if (g.ring !== 0) continue;
-      const half = (g.x1 - g.x0) / 2 + 4;
-      if (Math.abs(x - g.cx) < half) x = g.cx + (x < g.cx ? -half : half);
-    }
-    const l = { x, team, state: 'carried', angle: 0, t: 0, alive: true, z1: C.z0, z0: C.z0 - 5, cx: x, cz: C.z0 - 8, heading: 0, carriers: [] };
+  // ladders stand against a front wall at any angle: spot is a wall spot
+  // ({x, z, nx, nz, h} from wall-geometry), a point {x, z} snapped to the
+  // nearest front wall, or a bare x (on the outer wall's south face)
+  addLadder(spot, team) {
+    if (typeof spot === 'number') spot = { x: spot, z: this.city.z0 };
+    if (spot.nx === undefined) spot = nearestWallSpot(this, spot.x, spot.z);
+    if (!spot) return null;
+    const { x, z, nx, nz, h } = spot;
+    const run = 5, footX = x + nx * run, footZ = z + nz * run;
+    const l = { team, state: 'carried', angle: 0, t: 0, alive: true,
+      x, z, topX: x, topZ: z, footX, footZ, nx, nz, h, run,
+      cx: footX + nx * 3, cz: footZ + nz * 3, heading: Math.atan2(-nx, -nz), carriers: [] };
     this.ladders.push(l);
     return l;
   }
   raiseLadder(l) {
-    const C = this.city, H = C.H;
     l.state = 'up'; l.angle = 1;
-    this.setRect(l.x - 1, l.z0, l.x + 1, l.z1, (x, z) => this.terrain(x, z) + (H - this.terrain(x, z)) * clamp((z - l.z0) / (l.z1 - l.z0), 0, 1), F_LADDER);
-    this.changed(l.x - 2, l.z0 - 2, l.x + 2, l.z1 + 2);
+    paintLadder(this, l, F_LADDER);
+    this.changed(...ladderBounds(l, 2));
   }
   dropLadder(l) {
     if (l.state !== 'up') return;
     l.state = 'falling'; l.t = 0;
-    this.setRect(l.x - 1, l.z0, l.x + 1, l.z1, null);
-    this.changed(l.x - 2, l.z0 - 2, l.x + 2, l.z1 + 2);
+    clearLadder(this, l, F_LADDER);
+    this.changed(...ladderBounds(l, 2));
+  }
+  // climbers face the wall their ladder leans on
+  ladderHeadingAt(x, z) {
+    for (const l of this.ladders) if (l.state === 'up' && onLadder(l, x, z, this.res)) return l.heading;
+    return 0;
   }
   breakGate(g) {
     if (!g.alive) return;
@@ -487,10 +492,8 @@ function buildMarsh(st) {
 function buildIce(st) {
   st.ice = true;
   const R = st.river;
-  const bx0 = Math.max(0, Math.floor((-R1.L - 16 - st.rx0) / st.res)), bx1 = Math.min(st.rw - 1, Math.ceil((R1.L + 16 - st.rx0) / st.res) - 1);
-  const bz0 = Math.max(0, Math.floor((R1.zS - 18 - st.rz0) / st.res)), bz1 = Math.min(st.rh - 1, Math.ceil((R1.zN + 12 - st.rz0) / st.res) - 1);
-  for (let iz = bz0; iz <= bz1; iz++) {
-    for (let ix = bx0; ix <= bx1; ix++) {
+  for (let iz = 0; iz < st.rh; iz++) {
+    for (let ix = 0; ix < st.rw; ix++) {
       const x = st.rx0 + (ix + 0.5) * st.res, z = st.rz0 + (iz + 0.5) * st.res;
       if (Math.abs(z - st.riverZ(x)) > R.half + 2) continue;
       let onBridge = false;

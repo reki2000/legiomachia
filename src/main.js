@@ -579,7 +579,7 @@ function rightClick(e) {
     for (const r of engs) {
       if (stage.river && stage.WL - stage.floorAt(p.x, p.z) > 0.5 && !(fl & F_BRIDGE)) world.issue(r, 'task', { type: 'pontoon', x: p.x });
       else if (fl & F_BRIDGE) { const b = stage.bridges.find(b => p.x > b.x0 - 1 && p.x < b.x1 + 1); if (b) world.issue(r, 'task', { type: 'demolish', bridge: b }); }
-      else if (stage.city && (fl & (F_WALL | F_TOWER) || (p.z > stage.city.z0 - 8 && p.z < stage.city.z0 && Math.abs(p.x) < stage.city.L))) world.issue(r, 'task', { type: 'ladder', xs: [p.x] });
+      else if (stage.city && (fl & (F_WALL | F_TOWER) || (p.z > stage.city.z0 - 8 && p.z < stage.city.z0 && Math.abs(p.x) < stage.city.L))) world.issue(r, 'task', { type: 'ladder', spots: [{ x: p.x, z: p.z }] });
       else world.issue(r, 'task', { type: 'stakes', x: p.x, z: p.z, facing: Math.atan2(world.armies[0].fwdX, world.armies[0].fwdZ) });
     }
     if (!others.length) return;
@@ -620,7 +620,7 @@ function engineerTask(t) {
     if (t === 'stakes') {
       const f = Math.atan2(world.armies[0].fwdX, world.armies[0].fwdZ);
       world.issue(r, 'task', { type: 'stakes', x: r.cx + Math.sin(f) * 25, z: r.cz + Math.cos(f) * 25, facing: f });
-    } else if (t === 'ladder' && stage.city) world.issue(r, 'task', { type: 'ladder', xs: [r.cx - 8, r.cx + 8] });
+    } else if (t === 'ladder' && stage.city) world.issue(r, 'task', { type: 'ladder', spots: [{ x: r.cx - 8, z: r.cz }, { x: r.cx + 8, z: r.cz }] });
     else if (t === 'pontoon' && stage.river) world.issue(r, 'task', { type: 'pontoon', x: r.cx });
     else if (t === 'demolish' && stage.river) {
       const b = stage.bridges.filter(b => b.alive && b.wood).sort((a, c) => Math.abs(a.cx - r.cx) - Math.abs(c.cx - r.cx))[0];
