@@ -71,7 +71,10 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       }
     }
   }
-  box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
+  if (lod === 0 && S.head) {
+    const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
+    S.head('bare', hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
+  } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
     box.seg(j[9], j[10], j[11], j[15], j[16], j[17], fx, fy, fz, 0.1, 0.1, L.sleeve);
     box.seg(j[18], j[19], j[20], j[24], j[25], j[26], fx, fy, fz, 0.1, 0.1, L.sleeve);

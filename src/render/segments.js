@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { headGeometry, headMaterial } from './head-profiles.js';
 
 // Everything with a skeleton (humans, horses, elephants, chariots, arrows)
 // is drawn as "segments": a unit primitive stretched from point A to point B,
@@ -122,6 +123,22 @@ export class SegmentSet {
     this.taper = new SegPool(scene, taperGeo(), mat, caps.taper);
     this.cyl = new SegPool(scene, cylGeo(8), mat, caps.cyl);
     this.pools = [this.box, this.taper, this.cyl];
+    this.headPools = new Map(); this.headScene = scene;
+    this.headCap = caps.cyl; this.headMat = headMaterial();
+  }
+  head(profile, x, y, z, ux, uy, uz, rx, ry, rz, L) {
+    let p = this.headPools.get(profile);
+    if (!p) {
+      // Instance attributes belong to the batch; cached profile geometry is shared.
+      const geo = headGeometry(profile).clone();
+      geo.setAttribute('headSkin', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 3), 3));
+      p = new SegPool(this.headScene, geo, this.headMat, this.headCap);
+      this.headPools.set(profile, p); this.pools.push(p);
+    }
+    if (p.n >= p.cap) return;
+    const skin = p.mesh.geometry.getAttribute('headSkin');
+    skin.array.set(L.skin, p.n * 3); skin.needsUpdate = true;
+    p.seg(x, y, z, x + ux, y + uy, z + uz, rx, ry, rz, 1, 1, L.helmCol || L.skin);
   }
   reset() { for (const p of this.pools) p.reset(); }
   flush() { for (const p of this.pools) p.flush(); }
