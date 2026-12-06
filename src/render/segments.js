@@ -170,7 +170,7 @@ export class SegmentSet {
       geo.boundingSphere = base.boundingSphere;
       geo.setAttribute('headSkin', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 3), 3));
       geo.setAttribute('headBeard', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 4), 4));
-      geo.setAttribute('headCrest', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 3), 3));
+      geo.setAttribute('headCrest', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap * 4), 4));
       geo.setAttribute('headCrestScale', new THREE.InstancedBufferAttribute(new Float32Array(this.headCap), 1));
       p = new SegPool(this.headScene, geo, this.headMat, this.headCap);
       p.extraAttributes = ['headSkin','headBeard','headCrest','headCrestScale'];
@@ -184,9 +184,10 @@ export class SegmentSet {
     beard.array.set(L.beardCol || L.hairCol || L.skin, p.n * 4);
     beard.array[p.n * 4 + 3] = L.beard ? 1 : 0;
     const crest = p.mesh.geometry.getAttribute('headCrest');
-    crest.array.set(L.crest || L.shield || L.hairCol, p.n * 3);
+    crest.array.set(L.crest || L.shield || L.hairCol, p.n * 4);
+    crest.array[p.n * 4 + 3] = L.crest ? L.bigCrest ? .28 : .12 : 0;
     const scale = p.mesh.geometry.getAttribute('headCrestScale');
-    scale.array[p.n] = (L.crestScale || 1) * (L.bigCrest ? 1.45 : .75);
+    scale.array[p.n] = (L.crestScale || 1) * (L.bigCrest ? 1.15 : .95);
     p.seg(x, y, z, x + ux, y + uy, z + uz, rx, ry, rz, 1, 1, L.helmCol || L.skin);
   }
   reset() { for (const p of this.pools) p.reset(); }
