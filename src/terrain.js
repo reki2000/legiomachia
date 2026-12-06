@@ -28,9 +28,30 @@ export function isLadder(x, z) { return (STAGE.flagAt(x, z) & F_LADDER) !== 0; }
 
 export const WORLD_HALF = 500;
 
+// Era-aware ground palettes for paved city streets, town yards, and country roads.
+// Stone-paved cities (Rome, Greece, Ottoman, Carthage, medieval/late EU, China, Korea,
+// India, Aztec) get distinct flagstone/cobble hues; Japan/early-EU/Mongol and rural
+// villages/farmland use packed earth/gravel.
+const GROUND_PAL = {
+  rome:     { stone: true,  paved: 0x9c9282, curb: 0x6d6558, yard: 0x927d5e, road: 0xa08964, rut: 0x7b6647, verge: 0x65543a },
+  greece:   { stone: true,  paved: 0xbab3a2, curb: 0x868072, yard: 0xa29172, road: 0xa89572, rut: 0x837254, verge: 0x6b5d44 },
+  ottoman:  { stone: true,  paved: 0xa99e8c, curb: 0x766c5d, yard: 0x988566, road: 0xa08c6a, rut: 0x7b6a4d, verge: 0x64553d },
+  carthage: { stone: true,  paved: 0xbaa888, curb: 0x86765a, yard: 0xab9470, road: 0xb29a72, rut: 0x8a7553, verge: 0x705e42 },
+  japan:    { stone: false, paved: 0x988a72, curb: 0x6a5f4d, yard: 0x8d7b5e, road: 0x968262, rut: 0x736247, verge: 0x5d4f38 },
+  china:    { stone: true,  paved: 0x969186, curb: 0x68645b, yard: 0x8f7d60, road: 0x988464, rut: 0x756449, verge: 0x5f503a },
+  korea:    { stone: true,  paved: 0x989388, curb: 0x6a665d, yard: 0x907e61, road: 0x988565, rut: 0x75654a, verge: 0x5f513b },
+  eu1:      { stone: false, paved: 0x8b795d, curb: 0x5f513c, yard: 0x847052, road: 0x8f7958, rut: 0x6d5b40, verge: 0x574832 },
+  eu2:      { stone: true,  paved: 0x948e82, curb: 0x676259, yard: 0x8c7a5e, road: 0x968160, rut: 0x736146, verge: 0x5d4e37 },
+  eu3:      { stone: true,  paved: 0x928e84, curb: 0x64615a, yard: 0x8c7b60, road: 0x958162, rut: 0x726147, verge: 0x5c4e38 },
+  mongol:   { stone: false, paved: 0x8f7d60, curb: 0x62543e, yard: 0x887456, road: 0x947e5c, rut: 0x715f43, verge: 0x5b4c35 },
+  india:    { stone: true,  paved: 0xa88a70, curb: 0x785e49, yard: 0x9b7f60, road: 0xa28564, rut: 0x7d6448, verge: 0x665039 },
+  aztec:    { stone: true,  paved: 0xa39b8b, curb: 0x726b5f, yard: 0x958468, road: 0x9c896a, rut: 0x78684e, verge: 0x62543e },
+};
+
 export function buildTerrain(scene, stage) {
   setSeed(99);
   const group = new THREE.Group();
+  const pal = GROUND_PAL[stage.arch] || GROUND_PAL.rome;
   const seg = 250;
   const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, seg, seg);
   geo.rotateX(-Math.PI / 2);
@@ -38,13 +59,28 @@ export function buildTerrain(scene, stage) {
   const colors = new Float32Array(pos.count * 3);
   const grass = new THREE.Color(0x6f8a3c), dry = new THREE.Color(0x9c9a55), dirt = new THREE.Color(0x8a7048);
   const rock = new THREE.Color(0x8a7f70), rockDark = new THREE.Color(0x625a50), rockWarm = new THREE.Color(0xa68560), rockPale = new THREE.Color(0xb2a58e);
-  const mud = new THREE.Color(0x5a4a34), sand = new THREE.Color(0xb0a070), paved = new THREE.Color(0x8c8272);
-  const roadCol = new THREE.Color(0x9a845e), wheat = new THREE.Color(0xb8a258), loam = new THREE.Color(0x755c3c), fallow = new THREE.Color(0x7e9044);
+  const mud = new THREE.Color(0x5a4a34), sand = new THREE.Color(0xb0a070), paved = new THREE.Color(pal.paved);
+  const yardCol = new THREE.Color(pal.yard);
+  const wheat = new THREE.Color(0xb8a258), loam = new THREE.Color(0x755c3c), fallow = new THREE.Color(0x7e9044);
   const c = new THREE.Color(), tmp = new THREE.Color();
   const hash2 = (a, b) => {
     const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
     return v - Math.floor(v);
   };
+  // Collect house/warehouse footprints once so any stage with buildings turns the ground
+  // between houses into packed-earth yard rather than meadow grass.
+  const houses = [];
+  let hx0 = 1e9, hz0 = 1e9, hx1 = -1e9, hz1 = -1e9;
+  for (const s of stage.structs) {
+    if (s.type !== 'house' && s.type !== 'warehouse') continue;
+    houses.push(s);
+    if (s.x0 < hx0) hx0 = s.x0;
+    if (s.z0 < hz0) hz0 = s.z0;
+    if (s.x1 > hx1) hx1 = s.x1;
+    if (s.z1 > hz1) hz1 = s.z1;
+  }
+  const hasHouses = houses.length > 0;
+  hx0 -= 22; hz0 -= 22; hx1 += 22; hz1 += 22;
   const showFields = stage.id === 'field' || stage.id === 'hills';
   const fieldCos = Math.cos(0.32), fieldSin = Math.sin(0.32);
   for (let i = 0; i < pos.count; i++) {
@@ -88,45 +124,74 @@ export function buildTerrain(scene, stage) {
         c.lerp(rock, smoothstep(0.28, 0.68, slope) * 0.82);
       }
     }
-    // roads & worn tracks per stage
+    // subtle ground verge darkening under country roads (crisp bordered roads sit on top)
     let road = 0;
-    if (stage.river) {
+    if (stage.river && stage.id !== 'farmland') {
       for (const b of stage.bridges) {
-        const w = b.width * 0.5 + 1.5;
+        const w = b.width * 0.5 + 2.2;
         const dx = Math.abs(x - b.cx - Math.sin(z * 0.018) * 3 * smoothstep(18, 90, Math.abs(z - b.zc)));
-        road = Math.max(road, smoothstep(w + 3.5, w, dx) * smoothstep(260, 190, Math.abs(z)));
+        road = Math.max(road, smoothstep(w + 3.2, w - 0.5, dx) * smoothstep(260, 190, Math.abs(z)));
       }
       if (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000) {
         const fx = stage.river.fordX;
         const dx = Math.abs(x - fx - Math.sin(z * 0.022) * 4 * smoothstep(16, 80, Math.abs(z - stage.riverZ(fx))));
-        road = Math.max(road, smoothstep(9, 4, dx) * smoothstep(210, 150, Math.abs(z)) * 0.72);
+        road = Math.max(road, smoothstep(8.5, 3.5, dx) * smoothstep(210, 150, Math.abs(z)) * 0.72);
       }
     } else if (stage.forestLanes) {
       for (const l of stage.forestLanes) {
         const dx = Math.abs(x - l - 4 * Math.sin(z * 0.08));
-        road = Math.max(road, smoothstep(5.5, 2.2, dx) * smoothstep(140, 80, Math.abs(z)) * 0.75);
+        road = Math.max(road, smoothstep(5.5, 2.2, dx) * smoothstep(150, 90, Math.abs(z)) * 0.75);
       }
     } else if (stage.wallpass) {
       const dx = Math.abs(x - Math.sin(z * 0.015) * 4 * smoothstep(24, 120, Math.abs(z - 18)));
-      road = Math.max(road, smoothstep(8, 3.8, dx) * smoothstep(260, 180, Math.abs(z)));
+      road = Math.max(road, smoothstep(7.5, 3.5, dx) * smoothstep(260, 180, Math.abs(z)));
     } else if (stage.id === 'field' || stage.id === 'hills') {
       const rx = -38 + Math.sin(z * 0.011 + 0.4) * 18;
-      road = Math.max(road, smoothstep(6.5, 3.0, Math.abs(x - rx)) * 0.55);
+      road = Math.max(road, smoothstep(6.2, 2.8, Math.abs(x - rx)) * 0.65);
     }
-    if (road > 0.01) c.lerp(roadCol, road * 0.65);
+    if (road > 0.01) c.lerp(dirt, road * 0.35);
 
     if (stage.hasWater) {
       const d = stage.WL - h;
       if (d > -0.6) c.lerp(sand, smoothstep(-0.6, 0.1, d));
       if (d > 0.3) c.lerp(mud, smoothstep(0.3, 1.5, d));
     }
-    if (stage.city && stage.insideCity(x, z)) c.lerp(paved, 0.58);
+    // town ground between houses: packed-earth yard rather than meadow; grass stays outside
+    if (hasHouses && x >= hx0 && x <= hx1 && z >= hz0 && z <= hz1) {
+      let minD = 1e9;
+      for (let k = 0; k < houses.length; k++) {
+        const s = houses[k];
+        const dx = x < s.x0 ? s.x0 - x : (x > s.x1 ? x - s.x1 : 0);
+        const dz = z < s.z0 ? s.z0 - z : (z > s.z1 ? z - s.z1 : 0);
+        const d2 = dx * dx + dz * dz;
+        if (d2 < minD) minD = d2;
+      }
+      const dist = Math.sqrt(minD);
+      const yardF = smoothstep(15.5, 4.5, dist);
+      if (yardF > 0.01 && (!stage.hasWater || h > stage.WL + 0.35)) {
+        tmp.copy(yardCol).lerp(dirt, 0.25 + 0.2 * n);
+        c.lerp(tmp, yardF * 0.88);
+      }
+    }
+    if (stage.city && stage.insideCity(x, z)) {
+      if (stage.wallpass) {
+        // muster yard directly behind the pass gate
+        const ap = smoothstep(28 * stage.S, 14 * stage.S, Math.abs(x)) * smoothstep(52 * stage.S, 24, z) * smoothstep(16, 21, z);
+        if (ap > 0.01) c.lerp(yardCol, ap * 0.82);
+      } else {
+        // walled city wards (siege / firestorm): strong era-aware stone paving or packed earth
+        const cityCol = pal.stone ? paved : yardCol;
+        tmp.copy(cityCol).lerp(yardCol, 0.18 + 0.12 * n);
+        c.lerp(tmp, 0.92);
+      }
+    }
     if (stage.harbor) {
       const Hb = stage.harbor, s = z - stage.shoreZ(x), d = stage.basinD(x, z);
       c.lerp(sand, smoothstep(30, 8, s) * smoothstep(-2, 6, d - 20) * 0.8);
+      const quay = smoothstep(24, 12, d) * smoothstep(-4, 6, s);
       const town = Math.abs(x) < Hb.townX + 6 && z > Hb.townZ0 - 6 && z < Hb.townZ1 + 6;
-      const onStreet = town && (Math.abs(x) < 9 * stage.S || Math.abs(z - Math.round(42 * stage.S)) < 6 * stage.S || Math.hypot(x - Hb.square.x, z - Hb.square.z) < Hb.square.r);
-      c.lerp(paved, Math.max(smoothstep(24, 12, d) * smoothstep(-4, 6, s), onStreet ? 0.78 : (town ? 0.52 : 0)));
+      if (town) c.lerp(yardCol, 0.86);
+      if (quay > 0.01) c.lerp(paved, quay * 0.94);
     }
     if (stage.coastal) {
       const s = z - stage.coastalShoreZ(x);
@@ -153,6 +218,7 @@ export function buildTerrain(scene, stage) {
   const mesh = new THREE.Mesh(geo, mat);
   group.add(mesh);
   buildGroundPaint(group, stage);
+  buildRoadsAndSquares(group, stage, pal);
 
   const deepSea = new THREE.Color(0x1f4b6e), deepRiv = new THREE.Color(0x255675);
   const shallowCol = new THREE.Color(0x4d8fa0), foamCol = new THREE.Color(0xdce8ec);
@@ -242,9 +308,9 @@ export function buildTerrain(scene, stage) {
   return { group, ground: mesh };
 }
 
-// Ground paint (siege): terrain-conforming ribbons (the castle road,
-// hedge lines) and field patches, lifted a few cm off the ground with a
-// polygon offset so they never z-fight the height field.
+// Ground paint (siege, farmland): terrain-conforming field patches and hedge ribbons,
+// lifted a few cm off the ground with a polygon offset so they never z-fight the height field.
+// Road ribbons (color 0x8f7350) are upgraded in buildRoadsAndSquares with crisp verges and ruts.
 function buildGroundPaint(group, stage) {
   const GP = stage.groundPaint;
   if (!GP) return;
@@ -275,6 +341,7 @@ function buildGroundPaint(group, stage) {
     return g;
   };
   for (const r of GP.ribbons) {
+    if (r.color === 0x8f7350) continue; // rendered with crisp verges/ruts in buildRoadsAndSquares
     const m = new THREE.Mesh(ribbonGeo(r.pts, r.w), mat(r.color));
     m.renderOrder = 1;
     group.add(m);
@@ -290,6 +357,167 @@ function buildGroundPaint(group, stage) {
     m.renderOrder = 1;
     group.add(m);
   }
+}
+
+// Crisp bordered roads, town streets, and paved/packed-earth squares merged into one static
+// vertex-colored mesh (zero per-frame cost, 1 draw call). Each road has a 6-point cross-section
+// (dark verge/curb -> wheel rut/gutter -> crown -> wheel rut/gutter -> dark verge/curb).
+function buildRoadsAndSquares(group, stage, pal) {
+  const pos = [], col = [];
+  const cEdge = new THREE.Color(), cRut = new THREE.Color(), cMid = new THREE.Color(), tmp = new THREE.Color();
+  const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, colA, colB, colC) => {
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    col.push(colA.r, colA.g, colA.b, colB.r, colB.g, colB.b, colC.r, colC.g, colC.b);
+  };
+  const shade = (x, z) => 0.95 + 0.09 * (0.5 + 0.5 * Math.sin(x * 0.13 + z * 0.17));
+
+  // Bordered terrain-conforming ribbon: paved=true uses era stone + curb; paved=false uses packed earth + wheel ruts
+  const addRibbon = (pts, w, paved = false, lift = 0.075) => {
+    if (pts.length < 2) return;
+    const P = [];
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
+      for (let i = k ? 1 : 0; i <= n; i++) P.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+    }
+    if (P.length < 2) return;
+    cMid.setHex(paved ? pal.paved : pal.road);
+    cRut.setHex(paved ? pal.paved : pal.rut);
+    if (paved) cRut.multiplyScalar(0.92);
+    cEdge.setHex(paved ? pal.curb : pal.verge);
+    const offs = [-0.5, -0.37, -0.17, 0.17, 0.37, 0.5];
+    const cols = [cEdge, cRut, cMid, cMid, cRut, cEdge];
+    const rows = [];
+    for (let i = 0; i < P.length; i++) {
+      const [x, z] = P[i];
+      const [qx, qz] = P[Math.max(0, i - 1)], [nx, nz] = P[Math.min(P.length - 1, i + 1)];
+      let dx = nx - qx, dz = nz - qz;
+      const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      const px = -dz * w, pz = dx * w;
+      const sh = shade(x, z);
+      const row = [];
+      for (let j = 0; j < offs.length; j++) {
+        const vx = x + px * offs[j], vz = z + pz * offs[j];
+        const vy = stage.terrain(vx, vz) + lift;
+        const cc = tmp.copy(cols[j]).multiplyScalar(sh).clone();
+        row.push([vx, vy, vz, cc]);
+      }
+      rows.push(row);
+    }
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const r0 = rows[i], r1 = rows[i + 1];
+      for (let j = 0; j < offs.length - 1; j++) {
+        const a = r0[j], b = r0[j + 1], c = r1[j], d = r1[j + 1];
+        pushTri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[3], b[3], c[3]);
+        pushTri(b[0], b[1], b[2], d[0], d[1], d[2], c[0], c[1], c[2], b[3], d[3], c[3]);
+      }
+    }
+  };
+
+  // Bordered terrain-conforming circular/polygonal square or plaza with a crisp curb/verge rim
+  const addSquare = (cx, cz, r, paved = false, segs = 20, lift = 0.068) => {
+    cMid.setHex(paved ? pal.paved : pal.road);
+    cEdge.setHex(paved ? pal.curb : pal.verge);
+    const ri = Math.max(1, r - Math.min(1.6, r * 0.14));
+    const cy = stage.terrain(cx, cz) + lift;
+    const cCenter = cMid.clone().multiplyScalar(1.03);
+    const inner = [], outer = [];
+    for (let k = 0; k < segs; k++) {
+      const a = (k / segs) * Math.PI * 2;
+      const cs = Math.cos(a), sn = Math.sin(a);
+      const ix = cx + cs * ri, iz = cz + sn * ri;
+      const ox = cx + cs * r, oz = cz + sn * r;
+      const sh = shade(ix, iz);
+      inner.push([ix, stage.terrain(ix, iz) + lift, iz, cMid.clone().multiplyScalar(sh)]);
+      outer.push([ox, stage.terrain(ox, oz) + lift, oz, cEdge.clone().multiplyScalar(sh)]);
+    }
+    for (let k = 0; k < segs; k++) {
+      const k2 = (k + 1) % segs;
+      const a = inner[k], b = inner[k2], c = outer[k], d = outer[k2];
+      pushTri(cx, cy, cz, b[0], b[1], b[2], a[0], a[1], a[2], cCenter, b[3], a[3]);
+      pushTri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[3], b[3], c[3]);
+      pushTri(b[0], b[1], b[2], d[0], d[1], d[2], c[0], c[1], c[2], b[3], d[3], c[3]);
+    }
+  };
+
+  const samplePts = (z0, z1, step, xFn) => {
+    const pts = [];
+    for (let z = z0; z <= z1; z += step) pts.push([xFn(z), z]);
+    if (pts.length && pts[pts.length - 1][1] < z1 - 0.5) pts.push([xFn(z1), z1]);
+    return pts;
+  };
+
+  const S = stage.S;
+  const cityPaved = pal.stone;
+
+  // Upgrade road ribbons from stage.groundPaint (siege castle road/spur, farmland country lanes)
+  if (stage.groundPaint && stage.groundPaint.ribbons) {
+    for (const r of stage.groundPaint.ribbons) {
+      if (r.color === 0x8f7350) addRibbon(r.pts, r.w * 1.15, false, 0.075);
+    }
+  }
+
+  // Stage-specific streets, squares, and country roads
+  if (stage.rings && stage.corridors) {
+    // Siege / firestorm: era-aware paved or gravel avenues inside the walls (gate 1 -> gate 2 -> gate 3);
+    // gate 1's outer approach is already drawn from stage.groundPaint.ribbons
+    for (let i = 1; i < stage.corridors.length; i++) {
+      const [x0, z0, x1, z1] = stage.corridors[i];
+      addRibbon([[x0, z0], [x1, z1]], 5.6, cityPaved, 0.08);
+    }
+  } else if (stage.harbor) {
+    const Hb = stage.harbor;
+    addSquare(Hb.square.x, Hb.square.z, Hb.square.r - 0.5, cityPaved, 24, 0.068);
+    addRibbon([[0, Hb.zN + 2], [0, Hb.townZ1 + 32]], 10.5 * S, cityPaved, 0.076);
+    addRibbon([[-Hb.townX - 8, Math.round(42 * S)], [Hb.townX + 8, Math.round(42 * S)]], 6.8 * S, cityPaved, 0.076);
+    addRibbon([[-Hb.townX, Hb.zN + 4.5], [Hb.townX, Hb.zN + 4.5]], 7.5, cityPaved, 0.074);
+  } else if (stage.id === 'village') {
+    const sq = stage.villageSquare || { x: 0, z: 10, r: 24 };
+    addSquare(sq.x, sq.z, sq.r - 1, false, 22, 0.068);
+    addRibbon([[0, -175], [0, 180]], 9.2, false, 0.076);
+    addRibbon([[-150, 52], [145, 52]], 6.4, false, 0.076);
+  } else if (stage.id === 'farmland') {
+    // Packed-earth hamlet crossroads/squares where the country lanes meet the four hamlets
+    for (const [hx, hz] of [[0, 34 * S], [-112 * S, -42 * S], [114 * S, 44 * S], [-96 * S, 86 * S]]) {
+      addSquare(hx, hz, 12.5, false, 16, 0.068);
+    }
+  } else if (stage.wallpass) {
+    const rx = z => Math.sin(z * 0.015) * 4 * smoothstep(24, 120, Math.abs(z - 18));
+    addRibbon(samplePts(-260, 260, 10, rx), 7.2, cityPaved, 0.076);
+    // short packed-earth tracks behind the wall to the garrison barracks
+    addRibbon([[-42 * S, 44 * S], [42 * S, 44 * S]], 4.8, false, 0.072);
+  } else if (stage.river) {
+    for (const b of stage.bridges) {
+      const rx = z => b.cx + Math.sin(z * 0.018) * 3 * smoothstep(18, 90, Math.abs(z - b.zc));
+      addRibbon(samplePts(-255, b.z0 + 1, 10, rx), b.width + 1.8, false, 0.075);
+      addRibbon(samplePts(b.z1 - 1, 255, 10, rx), b.width + 1.8, false, 0.075);
+    }
+    if (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000) {
+      const fx = stage.river.fordX, rz = stage.riverZ(fx), rh = stage.river.half + 2;
+      const rx = z => fx + Math.sin(z * 0.022) * 4 * smoothstep(16, 80, Math.abs(z - rz));
+      addRibbon(samplePts(-210, rz - rh, 10, rx), 6.0, false, 0.075);
+      addRibbon(samplePts(rz + rh, 210, 10, rx), 6.0, false, 0.075);
+    }
+  } else if (stage.forestLanes) {
+    for (const l of stage.forestLanes) {
+      addRibbon(samplePts(-145, 145, 7, z => l + 4 * Math.sin(z * 0.08)), 5.0, false, 0.075);
+    }
+  } else if (stage.id === 'field' || stage.id === 'hills') {
+    addRibbon(samplePts(-370, 370, 12, z => -38 + Math.sin(z * 0.011 + 0.4) * 18), 6.6, false, 0.075);
+  }
+
+  if (!pos.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const mat = new THREE.MeshLambertMaterial({
+    vertexColors: true, flatShading: true, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.renderOrder = 1;
+  group.add(mesh);
 }
 
 function mergeGeos(list) {
