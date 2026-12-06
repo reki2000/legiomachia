@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import * as THREE from 'three';
-import { headGeometry } from '../src/render/head-profiles.js';
+import { headGeometry, headProfileFor } from '../src/render/head-profiles.js';
 import { SegmentSet } from '../src/render/segments.js';
 import { emitHuman } from '../src/render/bodies.js';
-import { humanLook, baseHumanLook, TYPES, setActiveLooks, K_CAV } from '../src/sim/defs.js';
+import { humanLook, baseHumanLook, TYPES, setActiveLooks, commanderLook, K_CAV } from '../src/sim/defs.js';
 import { ERA_LIST, applyEraTables } from '../src/eras/index.js';
 import { setSeed, rand } from '../src/util.js';
 import { Agent, Regiment } from '../src/sim/agent.js';
@@ -41,6 +41,10 @@ function triangles(emit, L, lod, modern) {
   if (modern) { S.head = profile => { n += headGeometry(profile).userData.triangles; }; S.crown = () => { n += 32; }; }
   emit(S, joints, L, W_SWORD, SH_NONE, false, false, lod, st); return n;
 }
+// Only marked commanders may add up to 22 triangles at middle LOD.
+function budget(L,lod,before) {
+  return lod===0 ? Math.floor(before*1.3) : before+(lod===1 && L.helm && L.bigCrest && L.crest ? 22 : 0);
+}
 function oldHead(L,lod) {
   let n=12;
   if (L.helm) n+=32;
@@ -55,7 +59,7 @@ function oldHead(L,lod) {
   return n;
 }
 const csv = ['era,role,team,seed,lod,head_before,head_after,complete_before,complete_after'];
-const nicknameFixtures=[];
+const nicknameFixtures=[], commanderProfiles=new Set();
 let checked=0; const rows = new Map(), eraProfiles = new Map();
 for (const pack of ERA_LIST) {
   const file = pack.id.startsWith('europe-') ? 'europe' : pack.id.startsWith('china-') ? 'china' : pack.id;
@@ -76,8 +80,8 @@ for (const pack of ERA_LIST) {
       const before=triangles(oldEmit,old,lod,false), after=triangles(emitHuman,L,lod,true);
       const headBefore=oldHead(old,lod), headAfter=headBefore+after-before;
       csv.push([pack.id,role,team,seed,lod,headBefore,headAfter,before,after].join(','));
-      assert(headAfter<= (lod===0?Math.floor(headBefore*1.3):headBefore), `${pack.id}/${role}/LOD${lod}: head ${headBefore}->${headAfter}`);
-      assert(after <= (lod===0?Math.floor(before*1.3):before), 'complete soldier budget');
+      assert(headAfter<= budget(L,lod,headBefore), `${pack.id}/${role}/LOD${lod}: head ${headBefore}->${headAfter}`);
+      assert(after <= budget(L,lod,before), 'complete soldier budget');
       if (lod===0) {
         const key = L.helm ? L.helmProfile || 'bowl' : L.headPlume ? 'feathers' : 'bare';
         const row=rows.get(key)||{beforeMin:Infinity,beforeMax:0,afterMin:Infinity,afterMax:0};
@@ -97,11 +101,44 @@ for(const f of nicknameFixtures) for(const hair of [0,1,2,3]) for(const beard of
   const old={...f.old,hair,beard,eyepatch}, L={...f.L,hair,beard,eyepatch};
   for(const lod of [0,1,2]) {
     const before=triangles(oldEmit,old,lod,false),after=triangles(emitHuman,L,lod,true), hb=oldHead(old,lod),ha=hb+after-before;
-    assert(ha<=(lod===0?Math.floor(hb*1.3):hb),f.tag+` nickname head budget ${hb}->${ha}`);
+    assert(ha<=budget(L,lod,hb),f.tag+` nickname head budget ${hb}->${ha}`);
   }
 }
+// Scenario commanders are decorated AFTER era looks; cover that actual path.
+for(const f of nicknameFixtures) for(const rank of [0,1,2]) {
+  setSeed(21); const old=commanderLook({...f.old},0,rank);
+  setSeed(21); const L=commanderLook({...f.L},0,rank);
+  for(const lod of [0,1,2]) {
+    const before=triangles(oldEmit,old,lod,false),after=triangles(emitHuman,L,lod,true),hb=oldHead(old,lod),ha=hb+after-before;
+    assert(ha<=budget(L,lod,hb),f.tag+` commander LOD${lod} ${hb}->${ha}`);
+    assert(after<=budget(L,lod,before),'complete commander budget');
+    let headCount=0,crownCount=0;
+    const record={head(profile){headCount++; commanderProfiles.add(profile);},crown(){crownCount++;},box:{seg(){}},taper:{seg(){}},cyl:{seg(){}}};
+    emitHuman(record,joints,L,W_SWORD,SH_NONE,false,false,lod,st);
+    assert.equal(headCount,lod<2?1:0,'officer mark persists through middle only');
+    assert.equal(crownCount,lod===2?1:0,'no duplicate crown with officer mark');
+    assert(ha<=66,'commander head + helmet + ornament stays <=66 triangles');
+  }
+}
+setSeed(19);
+const { japan } = await import('../src/eras/japan.js');
+const promotedFoot = commanderLook(japan.look(0,'jp_yari'),0,0);
+assert.equal(headProfileFor(promotedFoot),'kabuto-officer','promoted foot captains also receive a crescent');
+function ornamentBounds(profile) {
+  const g=headGeometry(profile), p=g.getAttribute('position'), part=g.getAttribute('headPart'), box=new THREE.Box3();
+  let triangles=0;
+  for(let i=0;i<p.count;i++) if(part.getX(i)===2) { box.expandByPoint(new THREE.Vector3().fromBufferAttribute(p,i)); if(i%3===0)triangles++; }
+  return {box,size:box.getSize(new THREE.Vector3()),triangles};
+}
+const transverse=ornamentBounds('galea-transverse'), longitudinal=ornamentBounds('galea-crest'), crescent=ornamentBounds('kabuto-officer');
+assert(transverse.size.x>=.59 && transverse.size.x>transverse.size.z*5,'centurion fan runs side-to-side');
+assert(longitudinal.size.z>=.45 && longitudinal.size.z>longitudinal.size.x*5,'horsehair crest runs front-to-back');
+assert(transverse.size.y>.34 && longitudinal.size.y>.26,'bold arched silhouette');
+assert(transverse.box.min.y<=.041 && crescent.box.min.y<=.021,'ornaments mount into the crown instead of floating');
+assert(crescent.size.x>.57 && crescent.size.y>.33,'large crescent maedate');
+assert.equal(transverse.triangles,20);assert.equal(longitudinal.triangles,20);assert.equal(crescent.triangles,16);
 // The real batches share each profile and add exactly one mesh per profile.
-for (const name of new Set([...eraProfiles.values()].flatMap(s=>[...s]))) {
+for (const name of new Set([...commanderProfiles,...[...eraProfiles.values()].flatMap(s=>[...s])])) {
   const L=baseHumanLook(0,'sword');
   batches.head(name,0,0,0,0,1,0,-1,0,0,L);
   batches.head(name,0,0,0,0,1,0,-1,0,0,L);
@@ -113,6 +150,11 @@ batches.crown('jingasa',0,0,0,0,1,0,-1,0,0,baseHumanLook(0,'sword'));
 assert.equal(batches.cyl.crownKinds[0],2);
 batches.reset(); batches.cyl.seg(0,0,0,0,1,0,1,0,0,1,1,[1,1,1]);
 assert.equal(batches.cyl.crownKinds[0],0,'ordinary cylinders never inherit crown deformation');
+const goldLook=commanderLook(humanLook(0,'rider'),0,0), savedGold=[...goldLook.crest];
+batches.reset(); batches.head(headProfileFor(goldLook),0,0,0,0,1,0,-1,0,0,goldLook);
+const gold=batches.headPools.get(headProfileFor(goldLook)).mesh.geometry.getAttribute('headCrest');
+for(let i=0;i<3;i++)assert(Math.abs(gold.getComponent(0,i)-savedGold[i])<1e-6,'preserve seeded crest hue');
+assert(gold.getW(0)>.25,'officer crest has gentle emissive fill');
 // Nose direction follows an actual turning mounted rider and a tumbling ragdoll.
 const cavType=Object.keys(TYPES).find(k=>TYPES[k].kind===K_CAV);
 const reg=new Regiment({regs:[]},0,cavType,1,1,1,0,0,0,'test');
@@ -164,7 +206,7 @@ for (const profile of ['bowl','galea','corinthian','jingasa','kabuto','kabuto-of
 }
 console.log('profile, before near head tris (range), after near head tris (range)');
 for(const [name,r] of rows) console.log(`${name}, ${r.beforeMin}-${r.beforeMax}, ${r.afterMin}-${r.afterMax}`);
-console.log(`PASS: ${checked} seeded loadouts; near <=130%, middle/far <=100%; unchanged rand; rider/ragdoll forward; plate clearance; one batch/profile`);
+console.log(`PASS: ${checked} seeded loadouts; near <=130%, middle commanders <=+22 tris, others/far <=100%; unchanged rand; rider/ragdoll forward; plate clearance; one batch/profile`);
 
 const csvPath = process.argv.find(arg=>arg.startsWith('--csv='))?.slice(6);
 if(csvPath) writeFileSync(csvPath, csv.join('\n')+'\n');

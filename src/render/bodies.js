@@ -10,6 +10,7 @@ import { K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from '../sim/defs
 import { S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE } from '../sim/agent.js';
 import { computeMount, computeCrew, CHARIOT_CAR_Z, CHARIOT_HORSE_Z, CHARIOT_HORSE_X } from '../sim/mounts.js';
 import { col } from './segments.js';
+import { headProfileFor } from './head-profiles.js';
 import { clamp } from '../util.js';
 
 const C_DARK = col(0x14100c);
@@ -71,13 +72,11 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       }
     }
   }
+  const detailedHead = S.head && (lod === 0 || lod === 1 && L.helm && L.bigCrest && L.crest);
   if (hideHead) { /* POV: the eye sits inside this head */ }
-  else if (S.head && lod === 0) {
+  else if (detailedHead) {
     const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
-    const profile = L.helm ? (L.helmProfile === 'kabuto' && L.bigCrest ? 'kabuto-officer' : L.helmProfile || 'bowl') :
-      (L.headPlume && (L.hair || L.beard || L.eyepatch) ? 'feathers' : 'bare');
-    const crested = L.crest && (L.helm === 1 || L.bigCrest || profile === 'corinthian') && ['bowl', 'galea', 'corinthian', 'nasal', 'great', 'kettle'].includes(profile);
-    S.head(profile + (crested ? '-crest' : ''), hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
+    S.head(headProfileFor(L), hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
   } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
     box.seg(j[9], j[10], j[11], j[15], j[16], j[17], fx, fy, fz, 0.1, 0.1, L.sleeve);
@@ -109,7 +108,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   let hdx = hx - nx, hdy = hy - ny, hdz = hz - nz;
   const hl = Math.sqrt(hdx * hdx + hdy * hdy + hdz * hdz) || 1;
   hdx /= hl; hdy /= hl; hdz /= hl;
-  if (S.head && lod > 0 && L.helm) S.crown(L.helmProfile || 'bowl', hx,hy,hz,hdx,hdy,hdz,rx,ry,rz,L);
+  if (S.head && !detailedHead && lod > 0 && L.helm) S.crown(L.helmProfile || 'bowl', hx,hy,hz,hdx,hdy,hdz,rx,ry,rz,L);
   if (!S.head) {
   if (L.helm === 1) {
     if (!S.head) cyl.seg(hx - hdx * 0.13, hy - hdy * 0.13, hz - hdz * 0.13, hx + hdx * 0.02, hy + hdy * 0.02, hz + hdz * 0.02, rx, ry, rz, 0.25, 0.27, L.helmCol);
