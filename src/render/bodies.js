@@ -40,7 +40,7 @@ function emitFlag(S, tx, ty, tz, px, py, pz, colr, size, phase) {
 }
 
 // ---------------------------------------------------------------- human
-export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extra) {
+export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extra, hideHead = false) {
   const box = S.box, taper = S.taper, cyl = S.cyl;
   const px = j[0], py = j[1], pz = j[2];
   const nx = j[3], ny = j[4], nz = j[5];
@@ -71,7 +71,8 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       }
     }
   }
-  if (S.head && lod === 0) {
+  if (hideHead) { /* POV: the eye sits inside this head */ }
+  else if (S.head && lod === 0) {
     const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
     const profile = L.helm ? (L.helmProfile === 'kabuto' && L.bigCrest ? 'kabuto-officer' : L.helmProfile || 'bowl') :
       (L.headPlume && (L.hair || L.beard || L.eyepatch) ? 'feathers' : 'bare');
@@ -104,6 +105,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
     box.seg(j[36], j[37], j[38], j[39], j[40], j[41], rx, ry, rz, 0.14, 0.14, L.skin);
     box.seg(j[39], j[40], j[41], j[42], j[43], j[44], rx, ry, rz, 0.1, 0.1, L.legs);
   }
+  if (!hideHead) {
   let hdx = hx - nx, hdy = hy - ny, hdz = hz - nz;
   const hl = Math.sqrt(hdx * hdx + hdy * hdy + hdz * hdz) || 1;
   hdx /= hl; hdy /= hl; hdz /= hl;
@@ -153,6 +155,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
     }
     if (!S.head && L.beard) box.seg(hx + fx * 0.09 - hdx * 0.03, hy + fy * 0.09 - hdy * 0.03, hz + fz * 0.09 - hdz * 0.03, hx + fx * 0.11 - hdx * 0.16, hy + fy * 0.11 - hdy * 0.16, hz + fz * 0.11 - hdz * 0.16, rx, ry, rz, 0.14, 0.09, L.beardCol);
     if (L.eyepatch) box.seg(hx - rx * 0.1 + fx * 0.1, hy - ry * 0.1 + fy * 0.1, hz - rz * 0.1 + fz * 0.1, hx + rx * 0.1 + fx * 0.1, hy + ry * 0.1 + fy * 0.1, hz + rz * 0.1 + fz * 0.1, hdx, hdy, hdz, 0.055, 0.03, C_DARK);
+  }
   }
   if (L.cape && lod < 2) {
     const ax = nx - fx * 0.13, ay = ny - fy * 0.13, az = nz - fz * 0.13;
@@ -495,7 +498,7 @@ export class BodyRenderer {
     sphere.center.set(x, y, z); sphere.radius = r;
     return this.frustum.intersectsSphere(sphere);
   }
-  emit(world, camera, selection, stageR) {
+  emit(world, camera, selection, stageR, povAgent = null) {
     T_NOW = world.time;
     this.frame++;
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -579,7 +582,7 @@ export class BodyRenderer {
             L.tunic = L.tunicBase.map(v => v * kt); L.sleeve = L.tunic;
           }
         }
-        emitHuman(S, j, a.look, a.weapon, a.shield, weaponHidden(st2, a.weapon), nocked, a.state === S_ALIVE ? lod : Math.min(lod, 1), st2);
+        emitHuman(S, j, a.look, a.weapon, a.shield, weaponHidden(st2, a.weapon), nocked, a.state === S_ALIVE ? lod : Math.min(lod, 1), st2, a === povAgent);
         if (a.carry && a.state === S_ALIVE) { /* ladders drawn by the stage renderer */ }
         if (dist < 160) {
           if (a.state === S_ALIVE || a.state === S_GETUP) {
@@ -605,7 +608,7 @@ export class BodyRenderer {
           if (!cr.alive) continue;
           const cj = cr.joints;
           const nocked = cr.st.action === ACT_SHOOT && cr.st.actionT > 0.1 && cr.st.actionT < 0.8;
-          emitHuman(S, cj, cr.look, cr.weapon, cr.shield, cr.hideWeapon, nocked, lod, cr.st);
+          emitHuman(S, cj, cr.look, cr.weapon, cr.shield, cr.hideWeapon, nocked, lod, cr.st, a === povAgent && c === 0);
           // commanders carry a banner on their back
           if (a.T.commander && c === 0) {
             const pb = [cj[0] - a.basis.fx * 0.25, cj[1], cj[2] - a.basis.fz * 0.25];

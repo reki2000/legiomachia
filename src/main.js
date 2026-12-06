@@ -146,11 +146,12 @@ world.on((type, data) => onWorldEvent(type, data));
 const simStep = world.agents.length > 6000 ? 1 / 30 : 1 / 60;
 
 const rig = new CameraRig(camera, renderer.domElement);
+rig.bindWorld(world);
 // before the battle the camera always looks down on the whole field; the chosen mode
 // (cinematic by default, ?cam=free or follow) takes over when the battle starts
 // 'follow' is no longer a selectable camera (removed from the selector and this
 // validation list); the rig still implements it internally for T-key soldier tracking
-let battleCam = ['free', 'cine', 'overview'].includes(params.get('cam')) ? params.get('cam') : 'cine';
+let battleCam = ['free', 'cine', 'overview', 'pov'].includes(params.get('cam')) ? params.get('cam') : 'cine';
 $('sCam').value = battleCam;
 rig.setMode('overview', world);
 // the overview sits far back: push the haze away with it so the field stays clear
@@ -159,6 +160,14 @@ weather.fogScale = weather.fogScaleTarget = overviewFog();
 weather.apply();
 function setCam(m) {
   $('sCam').value = m;
+  if (m === 'pov') {
+    if (soldier && isActive(soldier)) rig.follow = soldier;
+    else if (selection.size === 1) {
+      const reg = [...selection][0];
+      const front = reg.agents.find(isActive);
+      if (front) rig.follow = front;
+    }
+  }
   if (world.phase === 'deploy') battleCam = m; // remembered for the start
   else rig.setMode(m, world);
 }
@@ -446,6 +455,7 @@ window.addEventListener('keydown', e => {
     case 'Digit2': setCam('follow'); break;
     case 'Digit3': setCam('cine'); break;
     case 'Digit4': setCam('overview'); break;
+    case 'Digit5': setCam('pov'); break;
     case 'KeyZ': slowmo = !slowmo; break;
     case 'KeyH': issueOrder('hold'); break;
     case 'KeyC': issueOrder('charge'); break;
@@ -806,7 +816,7 @@ function frame(now) {
   }
   weather.fogScaleTarget = overviewFog();
   camera.updateMatrixWorld();
-  bodies.emit(world, camera, selection, stageR);
+  bodies.emit(world, camera, selection, stageR, rig.povAgent);
   fx.uScale.value = window.innerHeight * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   fx.flush();
   renderer.render(scene, camera);

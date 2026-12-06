@@ -27,7 +27,7 @@ npm run build      # static build in dist/
 | `era0` / `era1` | per-army pack override (dream matchup) |
 | `scenario` | `nightraid` (Japan pack, siege) |
 | `size` | `S` (~800) `M` (~2,000) `L` (~4,500) `XL` (~10,000) `XXL` (~20,000) |
-| `cam` | `cine` (default) `free` `overview` |
+| `cam` | `cine` (default) `free` `overview` `pov` |
 | `speed` | `0.5` `1` (default) `2` `4` — playback speed |
 | `seed` | number; same stage/size/mode/era/seed reproduces the same battle (determinism, below) |
 | `diff` | `easy` `normal` (default) `hard` — enemy command only (reaction interval, reserve timing, aura strength), never unit stats; panel-less, URL only |

@@ -18,7 +18,7 @@ const MAP = {
   '殲滅戦': 'Annihilation', '拠点占領': 'Capture', '増援': 'Reinforcements', '輜重護衛': 'Escort',
   '小 (~800)': 'Small (~800)', '中 (~2000)': 'Medium (~2000)', '大 (~4500)': 'Large (~4500)',
   '特大 (~10000)': 'Huge (~10000)', '超大 (~20000)': 'Massive (~20000)',
-  '映画 (3)': 'Cinematic (3)', '自由 (1)': 'Free (1)', '俯瞰 (4)': 'Overview (4)',
+  '映画 (3)': 'Cinematic (3)', '自由 (1)': 'Free (1)', '俯瞰 (4)': 'Overview (4)', '主観 (5)': 'POV (5)',
   '戦況の経過': 'How the battle went', '同じシードで再戦': 'Rematch (same seed)', 'この戦いのURLをコピー': 'Copy link to this battle',
   '閉じる': 'Close', '[閉じる]': '[close]',
   '停止 (H)': 'Hold (H)', '前進 (V)': 'Advance (V)', '突撃 (C)': 'Charge (C)', '射撃 (X)': 'Fire (X)', '後退 (B)': 'Fall back (B)', 'AIに任せる': 'Let the AI command',

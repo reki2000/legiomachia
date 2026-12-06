@@ -73,7 +73,7 @@ function kamikaze(b, st) {
     const mgTeam = w.eraPacks[0].id === 'mongol' ? 0 : 1;
     for (const r of ww.regs) {
       if (r.team !== mgTeam || r.galley === undefined || r.galley === null || r.galley < 0) continue;
-      for (const a of r.members) if (a.alive && rand() < 0.55) a.hp = 0;   // drowned with their ship
+      for (const a of r.agents) if (a.alive && rand() < 0.55) a.hp = 0;   // drowned with their ship
     }
   });
 }
