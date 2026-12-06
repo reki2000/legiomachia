@@ -41,6 +41,7 @@ export class CameraRig {
     this.recentRouts = [];
     this.recentTypes = [];
     this.recentRegs = [];
+    this.anticipatedRegs = new WeakMap();
     this.axisX = 0; this.axisZ = 1;
     this.axisSide = 1;
     this.firstClashT = null;
@@ -124,6 +125,7 @@ export class CameraRig {
     this.recentRouts = [];
     this.recentTypes = [];
     this.recentRegs = [];
+    this.anticipatedRegs = new WeakMap();
     this.axisX = 0; this.axisZ = 1;
     this.axisSide = 1;
     this.firstClashT = null;
@@ -381,6 +383,34 @@ export class CameraRig {
     }
     return bs >= 3 ? best : null;
   }
+  // Detect charging cavalry/elephants/chariots 2-4 s before impact for an anticipation cut.
+  findIncomingCharge(world) {
+    let best = null, bestTti = 99;
+    for (const r of world.regs) {
+      if (!r || r.alive <= 0 || r.order !== 'charge' || !r.targetReg || r.targetReg.alive <= 0) continue;
+      const lastT = this.anticipatedRegs.get(r);
+      if (lastT !== undefined && world.time - lastT < 16) continue;
+      let lead = null, bestD = 1e9;
+      const tr = r.targetReg;
+      for (const m of r.members) {
+        if (!isActive(m)) continue;
+        if (m.kind !== K_CAV && m.kind !== K_ELE && m.kind !== K_CHR) break;
+        if (m.mode !== 'charge') continue;
+        const d = Math.hypot(tr.cx - m.x, tr.cz - m.z);
+        if (d < bestD) { bestD = d; lead = m; }
+      }
+      if (!lead) continue;
+      const dx = tr.cx - lead.x, dz = tr.cz - lead.z, dist = Math.hypot(dx, dz) || 1;
+      const vClose = (lead.vx * dx + lead.vz * dz) / dist;
+      if (vClose < 4.5) continue;
+      const tti = Math.max(0, dist - 6) / vClose;
+      if (tti >= 2.0 && tti <= 4.2 && tti < bestTti) {
+        bestTti = tti;
+        best = { subject: lead, reg: r, targetReg: tr, tti };
+      }
+    }
+    return best;
+  }
   pickInteresting(world) {
     const cands = [];
     for (const a of world.agents) {
@@ -507,14 +537,22 @@ export class CameraRig {
       }
     }
     const inOpeningClash = this.firstClashT !== null && world.time - this.firstClashT < 18;
-    // Periodically check commanders in danger and enqueue into the event priority queue
+    // Periodically check commanders in danger & oncoming heavy charges for anticipation cuts
     this.dangerT = (this.dangerT || 0) - dt;
     if (this.dangerT <= 0) {
-      this.dangerT = 1.0;
+      this.dangerT = 0.6;
       const cmd = this.commanderInDanger(world);
       if (cmd) {
         const spec = EVENT_SPEC.commander_danger;
         this.pushEvent('commander_danger', { x: cmd.x, z: cmd.z, subject: cmd, reg: cmd.reg, weight: spec.weight, ttl: spec.ttl, interrupt: true }, world.time);
+      }
+      const inc = this.findIncomingCharge(world);
+      if (inc) {
+        this.anticipatedRegs.set(inc.reg, world.time);
+        this.pushEvent('anticipate', {
+          x: inc.targetReg.cx, z: inc.targetReg.cz, subject: inc.subject, reg: inc.reg, targetReg: inc.targetReg,
+          weight: 7.4, ttl: 3.5, interrupt: true,
+        }, world.time);
       }
     }
     // Check whether a high-priority event should interrupt the current shot
@@ -550,6 +588,15 @@ export class CameraRig {
           };
           this.shotT = camRange(8, 11);
           this.cut = true;
+        } else if (ev.type === 'anticipate' && ev.subject && ev.targetReg) {
+          // Anticipation shot: plant behind the receiving line watching the heavy charge thunder in
+          this.shot = {
+            a: ev.subject, tr: ev.targetReg, evType: 'anticipate', importance: ev.score,
+            type: 'anticipate', side: this.consistentSide(ev.subject), t: 0, ang: 0,
+          };
+          this.recordShot('anticipate', ev.reg);
+          this.shotT = camRange(5.5, 7.0);
+          this.cut = true;
         } else {
           const a = this.resolveEventAgent(ev, world);
           if (a) {
@@ -566,7 +613,16 @@ export class CameraRig {
             this.recordShot(type, a.reg);
             this.shotT = dwell;
             this.cut = true;
-          } else {
+          } else if (ev.type === 'anticipate' && ev.subject && ev.targetReg) {
+          // Anticipation shot: plant behind the receiving line watching the heavy charge thunder in
+          this.shot = {
+            a: ev.subject, tr: ev.targetReg, evType: 'anticipate', importance: ev.score,
+            type: 'anticipate', side: this.consistentSide(ev.subject), t: 0, ang: 0,
+          };
+          this.recordShot('anticipate', ev.reg);
+          this.shotT = camRange(5.5, 7.0);
+          this.cut = true;
+        } else {
             this.shot = null;
           }
         }
@@ -693,6 +749,20 @@ export class CameraRig {
         this.look.set(ax + fx * 2, gy + h * 0.6, az + fz * 2);
         break;
       }
+      case 'anticipate': {
+        // Planted just behind the receiving line looking over their shoulders at the incoming charge
+        if (s.px === undefined && s.tr) {
+          let dx = s.tr.cx - ax, dz = s.tr.cz - az;
+          const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+          const sx = -dz * s.side, sz = dx * s.side;
+          s.px = s.tr.cx + dx * 10 + sx * 3.5;
+          s.pz = s.tr.cz + dz * 10 + sz * 3.5;
+        }
+        const px = s.px ?? (ax + fx * 26), pz = s.pz ?? (az + fz * 26);
+        this.pos.set(px, groundHeight(px, pz) + 2.6, pz);
+        this.look.set(ax, gy + h * 0.75, az);
+        break;
+      }
       case 'front': {
         // camera planted ahead of the charge; the unit comes straight at it
         if (!s.px) { s.px = ax + fx * 30 * sc + rx * 4 * s.side; s.pz = az + fz * 30 * sc + rz * 4 * s.side; }
@@ -740,7 +810,7 @@ export class CameraRig {
     }
     this.ensureSightline(world);
     if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-    this.apply(dt, s.type === 'front' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5);
+    this.apply(dt, s.type === 'front' || s.type === 'anticipate' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5);
   }
   // Sample terrain between camera and subject and lift camera if a ridge blocks the sightline.
   ensureSightline(world) {
