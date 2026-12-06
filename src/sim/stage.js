@@ -782,57 +782,75 @@ function buildSiege(st) {
   for (const rs of rampSpecs) st.structs.push({ type: 'ramp', x0: rs.x0, z0: rs.z0, x1: rs.x1, z1: rs.z1, w: rs.w, base: rs.base, h: rs.top });
 
   // houses between the rings (they feed the firestorm variant), sampled
-  // inside each ward, clear of the walls, the stairs and the corridors
-  const house = (x0, hz0, w, d, base) => {
+  // inside each ward, clear of the walls, the stairs and the corridors;
+  // attach a second lower wing where space allows for denser ward clusters
+  const house = (x0, hz0, w, d, base, dense = false) => {
     const top = base + randRange(3.5, 6);
     st.setRect(x0, hz0, x0 + w, hz0 + d, top, F_HOUSE);
-    st.structs.push({ type: 'house', x0, z0: hz0, x1: x0 + w, z1: hz0 + d, h: top, roof: rand() });
+    st.structs.push({ type: 'house', x0, z0: hz0, x1: x0 + w, z1: hz0 + d, h: top, roof: rand(), dense });
   };
   const rampSegs = rampSpecs.map(r => [r.x0, r.z0, r.x1, r.z1]);
   const tryHouses = (count, zone) => {
     let placed = 0, guard = 0;
-    while (placed < count && guard++ < count * 60) {
-      const w = randRange(9, 12), d = randRange(9, 12);
-      const x = randRange(-R1.L + 6, R1.L - 6 - w), z = randRange(R1.zS + 8, R1.zN - 8 - d);
+    const inWard = (px, pz, mIn, mOut) => {
+      const d1 = st.ringDist(R1, px, pz), d2 = st.ringDist(R2, px, pz), d3 = st.ringDist(R3, px, pz);
+      return zone === 1 ? (d1 < -mIn && d2 > mOut) : (d2 < -mIn && d3 > mOut * 0.8);
+    };
+    const fitsRect = (x, z, w, d) => {
       const cx = x + w / 2, cz = z + d / 2;
-      const inWard = (px, pz, mIn, mOut) => {
-        const d1 = st.ringDist(R1, px, pz), d2 = st.ringDist(R2, px, pz), d3 = st.ringDist(R3, px, pz);
-        return zone === 1 ? (d1 < -mIn && d2 > mOut) : (d2 < -mIn && d3 > mOut * 0.8);
-      };
-      if (!inWard(cx, cz, 6, 6)) continue;
-      if (segListDist(st.corridors, cx, cz) < 15) continue;
-      if (segListDist(rampSegs, cx, cz) < 9) continue;
-      let ok = true;
+      if (!inWard(cx, cz, 5.5, 5.5)) return false;
+      if (segListDist(st.corridors, cx, cz) < 15) return false;
+      if (segListDist(rampSegs, cx, cz) < 9) return false;
       for (const [qx, qz] of [[x + 1, z + 1], [x + w - 1, z + 1], [x + 1, z + d - 1], [x + w - 1, z + d - 1]]) {
-        if (!inWard(qx, qz, 3, 3)) { ok = false; break; }
+        if (!inWard(qx, qz, 3, 3)) return false;
       }
-      if (!ok) continue;
-      house(x, z, w, d, zone === 1 ? R1.terr : R2.terr);
+      return true;
+    };
+    while (placed < count && guard++ < count * 65) {
+      const w = randRange(8.5, 11.5), d = randRange(8.5, 11.5);
+      const x = randRange(-R1.L + 6, R1.L - 6 - w), z = randRange(R1.zS + 8, R1.zN - 8 - d);
+      if (!fitsRect(x, z, w, d)) continue;
+      const base = zone === 1 ? R1.terr : R2.terr;
+      house(x, z, w, d, base, true);
+      // attach a neighbour sharing a wall when room allows (dense terraced ward feel)
+      const aw = randRange(6.5, 8.5), ad = randRange(6.5, 9);
+      const ax = rand() < 0.5 ? x + w : x - aw;
+      if (fitsRect(ax, z, aw, ad)) house(ax, z, aw, ad, base, true);
       placed++;
     }
   };
-  tryHouses(24, 1);
-  tryHouses(10, 2);
+  tryHouses(28, 1);
+  tryHouses(12, 2);
 
   // --- the worked landscape below the walls. A castle town (faubourg)
   // straddles the road where the slope levels out, SOUTH of the ground
-  // the besiegers deploy on: real houses (F_HOUSE obstacles, era-styled
-  // by the renderer, flammable in the firestorm like the ward houses),
-  // grouped round a small square at the end of the spur. A miller's hut
-  // stands on the pond's south-east shore, an orchard east of the town.
-  const outHouse = (x0, z0, w, d) => {
+  // the besiegers deploy on: attached row-house clusters and courtyard
+  // plots (F_HOUSE obstacles, era-styled by the renderer, flammable in
+  // the firestorm like the ward houses), a miller's hut at the pond
+  // shore, an orchard, walled gardens, and roadside tombs.
+  const outHouse = (x0, z0, w, d, dense = false) => {
     const wx0 = x0 * S, wz0 = ZX(z0), wx1 = (x0 + w) * S, wz1 = ZX(z0 + d);
-    const top = st.terrainExact((wx0 + wx1) / 2, (wz0 + wz1) / 2) + randRange(3.4, 5.4);
+    const top = st.terrainExact((wx0 + wx1) / 2, (wz0 + wz1) / 2) + randRange(3.4, 5.6);
     st.setRect(wx0, wz0, wx1, wz1, top, F_HOUSE);
-    st.structs.push({ type: 'house', x0: wx0, z0: wz0, x1: wx1, z1: wz1, h: top, roof: rand() });
+    st.structs.push({ type: 'house', x0: wx0, z0: wz0, x1: wx1, z1: wz1, h: top, roof: rand(), dense });
   };
-  outHouse(-2, -128, 10, 9); outHouse(12, -129, 9, 10);
-  outHouse(24, -146, 10, 9); outHouse(25, -132, 9, 9);
-  outHouse(0, -158, 11, 9); outHouse(16, -157, 9, 10);
-  outHouse(-16, -152, 9, 9); outHouse(-14, -124, 10, 9);
-  outHouse(34, -150, 10, 10); outHouse(-40, -162, 9, 9);
-  outHouse(-35, -118, 9, 9); outHouse(-2, -178, 10, 9);
-  outHouse(-138, 40, 9, 8); // the miller's hut at the pond shore
+  // attached townhouses & small courtyard clusters around the faubourg square (asymmetric)
+  outHouse(-2, -128, 10, 9); outHouse(8, -128, 8, 8, true); outHouse(16, -129, 9, 10, true);
+  outHouse(24, -146, 10, 9); outHouse(25, -137, 9, 9, true); outHouse(34, -145, 8, 9, true);
+  outHouse(0, -158, 11, 9); outHouse(11, -158, 8, 8, true); outHouse(19, -157, 9, 10, true);
+  outHouse(-16, -152, 9, 9); outHouse(-16, -143, 8, 7, true); outHouse(-14, -124, 10, 9);
+  outHouse(34, -156, 10, 9); outHouse(-40, -162, 9, 9); outHouse(-40, -153, 8, 7, true);
+  outHouse(-35, -118, 9, 9); outHouse(-2, -178, 10, 9); outHouse(8, -177, 9, 8, true);
+  // asymmetric eastern hamlet cluster & miller's compound at the pond shore
+  outHouse(44, -126, 9, 8, true); outHouse(53, -127, 8, 9, true);
+  outHouse(-138, 40, 9, 8); outHouse(-138, 32, 7, 7, true);
+  // roadside tombs along the castle approach road & walled suburban gardens
+  for (const [tx, tz] of [[-46, -95], [-10, -86], [-48, -62], [-18, -38], [-50, -24]]) {
+    st.decor.push({ type: 'tomb', x: tx * S, z: ZX(tz), s: randRange(0.95, 1.35) });
+  }
+  for (const [gx, gz, gw, gd] of [[68, -124, 22, 18], [-62, -148, 20, 16], [116, -68, 22, 18]]) {
+    st.decor.push({ type: 'garden', x: gx * S, z: ZX(gz), w: gw * S, d: gd * S });
+  }
   // orchard rows east of the town (solid trees, like the forest's)
   st.trees = [];
   for (const tx of [52, 60, 68]) for (const tz of [-156, -148, -140, -132]) {
