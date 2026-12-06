@@ -46,3 +46,4 @@ One green commit and push per row. Each step runs the exact Japanese and English
 - [x] C1. Extract camera input registration and compare keyboard, mouse and multi-touch state after each event.
 - [x] C2. Extract escort assignments and decisions.
 - [x] C3. Separate regiment movement and volley decisions.
+- [x] D1. Separate subject shot composition and verify camera frames.
