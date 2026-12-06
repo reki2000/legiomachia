@@ -71,10 +71,11 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       }
     }
   }
-  if (S.head && (lod === 0 || L.helm)) {
+  if (S.head && lod === 0) {
     const dx = hx - nx, dy = hy - ny, dz = hz - nz, len = Math.hypot(dx, dy, dz) || 1;
-    const profile = L.helm ? (L.helmProfile || 'bowl') : (lod === 0 && L.headPlume ? 'feathers' : 'bare');
-    const crested = lod === 0 && L.crest && ['bowl', 'galea', 'corinthian', 'nasal', 'great', 'kettle'].includes(profile);
+    const profile = L.helm ? (L.helmProfile === 'kabuto' && L.bigCrest ? 'kabuto-officer' : L.helmProfile || 'bowl') :
+      (L.headPlume && (L.hair || L.beard || L.eyepatch) ? 'feathers' : 'bare');
+    const crested = L.crest && (L.helm === 1 || L.bigCrest || profile === 'corinthian') && ['bowl', 'galea', 'corinthian', 'nasal', 'great', 'kettle'].includes(profile);
     S.head(profile + (crested ? '-crest' : ''), hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
   } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
@@ -106,6 +107,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   let hdx = hx - nx, hdy = hy - ny, hdz = hz - nz;
   const hl = Math.sqrt(hdx * hdx + hdy * hdy + hdz * hdz) || 1;
   hdx /= hl; hdy /= hl; hdz /= hl;
+  if (S.head && lod > 0 && L.helm) S.crown(L.helmProfile || 'bowl', hx,hy,hz,hdx,hdy,hdz,rx,ry,rz,L);
   if (!S.head) {
   if (L.helm === 1) {
     if (!S.head) cyl.seg(hx - hdx * 0.13, hy - hdy * 0.13, hz - hdz * 0.13, hx + hdx * 0.02, hy + hdy * 0.02, hz + hdz * 0.02, rx, ry, rz, 0.25, 0.27, L.helmCol);
@@ -142,10 +144,14 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   if (lod === 0) {
     // hair where no helm covers it, beard, eyepatch (phase 1 looks)
     if (L.helm === 0 && L.hair) {
-      box.seg(hx - hdx * 0.04, hy - hdy * 0.04, hz - hdz * 0.04, hx + hdx * 0.1, hy + hdy * 0.1, hz + hdz * 0.1, rx, ry, rz, 0.21, 0.2, L.hairCol);
-      if (L.hair === 3) cyl.seg(hx + hdx * 0.1, hy + hdy * 0.1, hz + hdz * 0.1, hx + hdx * 0.2, hy + hdy * 0.2, hz + hdz * 0.2, rx, ry, rz, 0.07, 0.07, L.hairCol);
+      if (S.head) {
+        const nape = L.hair === 2 ? .14 : .07, crown = L.hair === 3 ? .075 : .045;
+        taper.seg(hx - hdx * nape - fx * .035, hy - hdy * nape - fy * .035, hz - hdz * nape - fz * .035,
+          hx + hdx * crown, hy + hdy * crown, hz + hdz * crown, rx, ry, rz, .218, .24, L.hairCol);
+      } else box.seg(hx - hdx * 0.04, hy - hdy * 0.04, hz - hdz * 0.04, hx + hdx * 0.1, hy + hdy * 0.1, hz + hdz * 0.1, rx, ry, rz, 0.21, 0.2, L.hairCol);
+      if (!S.head && L.hair === 3) cyl.seg(hx + hdx * 0.1, hy + hdy * 0.1, hz + hdz * 0.1, hx + hdx * 0.2, hy + hdy * 0.2, hz + hdz * 0.2, rx, ry, rz, 0.07, 0.07, L.hairCol);
     }
-    if (L.beard) box.seg(hx + fx * 0.09 - hdx * 0.03, hy + fy * 0.09 - hdy * 0.03, hz + fz * 0.09 - hdz * 0.03, hx + fx * 0.11 - hdx * 0.16, hy + fy * 0.11 - hdy * 0.16, hz + fz * 0.11 - hdz * 0.16, rx, ry, rz, 0.14, 0.09, L.beardCol);
+    if (!S.head && L.beard) box.seg(hx + fx * 0.09 - hdx * 0.03, hy + fy * 0.09 - hdy * 0.03, hz + fz * 0.09 - hdz * 0.03, hx + fx * 0.11 - hdx * 0.16, hy + fy * 0.11 - hdy * 0.16, hz + fz * 0.11 - hdz * 0.16, rx, ry, rz, 0.14, 0.09, L.beardCol);
     if (L.eyepatch) box.seg(hx - rx * 0.1 + fx * 0.1, hy - ry * 0.1 + fy * 0.1, hz - rz * 0.1 + fz * 0.1, hx + rx * 0.1 + fx * 0.1, hy + ry * 0.1 + fy * 0.1, hz + rz * 0.1 + fz * 0.1, hdx, hdy, hdz, 0.055, 0.03, C_DARK);
   }
   if (L.cape && lod < 2) {
