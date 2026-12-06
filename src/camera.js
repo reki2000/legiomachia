@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, lerp, wrapAngle } from './util.js';
 import { groundHeight, waterLevel } from './terrain.js';
 import { K_INF, K_CAV, K_ELE, K_CHR } from './sim/defs.js';
+import { F_WALL, F_TOWER, F_HOUSE } from './sim/stage.js';
 import { isActive } from './sim/world.js';
 
 // Private PRNG for camera choices so the director never touches the sim rand() stream.
@@ -47,6 +48,10 @@ export class CameraRig {
     this.recentTypes = [];
     this.recentRegs = [];
     this.anticipatedRegs = new WeakMap();
+    this.subjectCooldown = new WeakMap();
+    this.curSubjectKey = null;
+    this.subjectDwell = 0;
+    this.nextPovAt = 55;
     this.axisX = 0; this.axisZ = 1;
     this.axisSide = 1;
     this.firstClashT = null;
@@ -131,6 +136,10 @@ export class CameraRig {
     this.recentTypes = [];
     this.recentRegs = [];
     this.anticipatedRegs = new WeakMap();
+    this.subjectCooldown = new WeakMap();
+    this.curSubjectKey = null;
+    this.subjectDwell = 0;
+    this.nextPovAt = world.time + camRange(50, 75);
     this.axisX = 0; this.axisZ = 1;
     this.axisSide = 1;
     this.firstClashT = null;
@@ -247,10 +256,22 @@ export class CameraRig {
       if (now - e.t > e.ttl) this.events.splice(i, 1);
     }
   }
+  subjectKey(a, reg) { return reg || (a && a.reg) || a || null; }
+  isSubjectOnCooldown(key, now) {
+    if (!key) return false;
+    const until = this.subjectCooldown.get(key);
+    return until !== undefined && until > now;
+  }
   eventScore(e, now) {
     const age = Math.max(0, now - e.t);
     const fresh = Math.max(0.15, 1 - age / e.ttl);
-    return e.weight * fresh;
+    let sc = e.weight * fresh;
+    // Penalize events for a subject that just hit its dwell cap (except gatebreak/generaldeath)
+    if (e.type !== 'gatebreak' && e.type !== 'generaldeath') {
+      const k = this.subjectKey(e.subject, e.reg);
+      if (this.isSubjectOnCooldown(k, now)) sc *= 0.2;
+    }
+    return sc;
   }
   popBestEvent(now) {
     this.pruneEvents(now);
@@ -496,7 +517,9 @@ export class CameraRig {
       if (a.job) s += 1.5;
       if (a.kind === 5 && (a.mode === 'batter' || a.mode === 'approach')) s += 4;
       if (a.rank >= 2 && a.target) s += 3;
-      if (a.reg && this.recentRegs.includes(a.reg)) s -= 2.2;
+      const sk = this.subjectKey(a, a.reg);
+      if (this.isSubjectOnCooldown(sk, world.time) || sk === this.curSubjectKey) s -= 8.0;
+      else if (a.reg && this.recentRegs.includes(a.reg)) s -= 2.2;
       if (s > 0) cands.push([s + camRand() * 2, a]);
     }
     if (!cands.length) {
@@ -595,6 +618,19 @@ export class CameraRig {
     // cinematic director
     this.shotT -= dt;
     this.updateBattleAxis(world, dt);
+    // Track continuous dwell on the same subject and cap at ~14 s so the camera moves on
+    const activeKey = this.shot && !this.shot.anchor && !this.shot.boat ? this.subjectKey(this.shot.a, this.shot.a && this.shot.a.reg) : null;
+    if (activeKey && activeKey === this.curSubjectKey) {
+      this.subjectDwell += dt;
+    } else {
+      this.curSubjectKey = activeKey;
+      this.subjectDwell = activeKey ? dt : 0;
+    }
+    const dwellExceeded = activeKey && this.subjectDwell >= 14.0;
+    if (dwellExceeded) {
+      this.subjectCooldown.set(activeKey, world.time + 22);
+      this.shotT = 0;
+    }
     // Story arc: battle end -> winner vista; deploy -> vista over both formations
     if (world.ended) {
       if (!this.shot || this.shot.type !== 'winnerVista') {
@@ -631,7 +667,8 @@ export class CameraRig {
     if (this.dangerT <= 0) {
       this.dangerT = 0.6;
       const cmd = this.commanderInDanger(world);
-      if (cmd) {
+      const cmdKey = cmd ? this.subjectKey(cmd, cmd.reg) : null;
+      if (cmd && cmd !== (this.shot && this.shot.a) && !this.isSubjectOnCooldown(cmdKey, world.time)) {
         const spec = EVENT_SPEC.commander_danger;
         this.pushEvent('commander_danger', { x: cmd.x, z: cmd.z, subject: cmd, reg: cmd.reg, weight: spec.weight, ttl: spec.ttl, interrupt: true }, world.time);
       }
@@ -654,88 +691,80 @@ export class CameraRig {
       (topEv.score >= 9.0 && curElapsed >= 1.2 && curImp < 9.0) ||
       (curElapsed >= 2.0 && topEv.score > curImp + 2.2)
     );
-    if (shouldInterrupt || subjectGone || (this.shotT <= 0 && canCutOrdinary) || !this.shot) {
-      const ev = this.popBestEvent(world.time);
-      const L = world.landing;
-      const boats = L ? L.boats.filter(b => b.state === 'out' || b.state === 'unload') : [];
-      const fighting = world.regs.some(r => r.engaged);
-      if (ev) {
-        const dwell = clamp(4.2 + ev.score * 0.45, 4.5, 10.0);
-        if (ev.type === 'gatebreak' && ev.gate) {
-          // Gate breach hold: anchor to the shattered gate until troops finish pouring through
-          this.shot = {
-            anchor: true, gate: ev.gate, evType: 'gatebreak', importance: 10.5,
-            type: 'gatebreach', side: camRand() < 0.5 ? 1 : -1, t: 0, quietT: 0, maxHold: 22, ang: camRand() * 6.28,
-          };
-          this.shotT = 6.0;
-          this.cut = true;
-        } else if (ev.type === 'rout_cascade') {
-          // Several neighbouring routs: widen out to frame the collapsing flank
-          this.shot = {
-            anchor: true, evType: 'rout_cascade', importance: ev.score,
-            type: 'wide', fx: ev.x, fz: ev.z, span: 95, side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28,
-          };
-          this.shotT = camRange(8, 11);
-          this.cut = true;
-        } else if (ev.type === 'anticipate' && ev.subject && ev.targetReg) {
-          // Anticipation shot: plant behind the receiving line watching the heavy charge thunder in
-          this.shot = {
-            a: ev.subject, tr: ev.targetReg, evType: 'anticipate', importance: ev.score,
-            type: 'anticipate', side: this.consistentSide(ev.subject), t: 0, ang: 0,
-          };
-          this.recordShot('anticipate', ev.reg);
-          this.shotT = camRange(5.5, 7.0);
-          this.cut = true;
-        } else {
-          const a = this.resolveEventAgent(ev, world);
-          if (a) {
-            const types = ev.type === 'rout' || ev.type === 'standardlost'
-              ? ['high', 'crane', 'side']
-              : ev.type === 'ladder'
-                ? ['side', 'high', 'crane']
-                : ['side', 'high', 'crane', 'chase'];
-            const type = this.pickShotType(types);
+    if (shouldInterrupt || subjectGone || dwellExceeded || (this.shotT <= 0 && canCutOrdinary) || !this.shot) {
+      // Schedule a cinematic POV cut roughly once every 60-90 s during battle when a good candidate exists
+      const emergency = topEv && topEv.score >= 9.0;
+      const povDue = world.phase === 'battle' && !world.ended && !emergency && world.time >= this.nextPovAt;
+      const povCand = povDue ? this.pickPovCandidate(world, null, true) : null;
+      if (povCand) {
+        this.shot = { a: povCand, type: 'pov', importance: 5.0, t: 0, side: 1, ang: 0 };
+        this.recordShot('pov', povCand.reg);
+        this.nextPovAt = world.time + camRange(60, 90);
+        this.shotT = camRange(4.5, 6.0);
+        this.cut = true;
+      } else {
+        const ev = this.popBestEvent(world.time);
+        const L = world.landing;
+        const boats = L ? L.boats.filter(b => b.state === 'out' || b.state === 'unload') : [];
+        const fighting = world.regs.some(r => r.engaged);
+        if (ev) {
+          const dwell = clamp(4.2 + ev.score * 0.45, 4.5, 10.0);
+          if (ev.type === 'gatebreak' && ev.gate) {
+            // Gate breach hold: anchor to the shattered gate until troops finish pouring through
             this.shot = {
-              a, danger: ev.type === 'commander_danger', evType: ev.type, importance: ev.score,
-              type, side: this.consistentSide(a), t: 0, ang: camRand() * 6.28,
+              anchor: true, gate: ev.gate, evType: 'gatebreak', importance: 10.5,
+              type: 'gatebreach', side: camRand() < 0.5 ? 1 : -1, t: 0, quietT: 0, maxHold: 22, ang: camRand() * 6.28,
             };
-            this.recordShot(type, a.reg);
-            this.shotT = dwell;
+            this.shotT = 6.0;
+            this.cut = true;
+          } else if (ev.type === 'rout_cascade') {
+            // Several neighbouring routs: widen out to frame the collapsing flank
+            this.shot = {
+              anchor: true, evType: 'rout_cascade', importance: ev.score,
+              type: 'wide', fx: ev.x, fz: ev.z, span: 95, side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28,
+            };
+            this.shotT = camRange(8, 11);
             this.cut = true;
           } else if (ev.type === 'anticipate' && ev.subject && ev.targetReg) {
-          // Anticipation shot: plant behind the receiving line watching the heavy charge thunder in
-          this.shot = {
-            a: ev.subject, tr: ev.targetReg, evType: 'anticipate', importance: ev.score,
-            type: 'anticipate', side: this.consistentSide(ev.subject), t: 0, ang: 0,
-          };
-          this.recordShot('anticipate', ev.reg);
-          this.shotT = camRange(5.5, 7.0);
-          this.cut = true;
-        } else {
-            this.shot = null;
+            // Anticipation shot: plant behind the receiving line watching the heavy charge thunder in
+            this.shot = {
+              a: ev.subject, tr: ev.targetReg, evType: 'anticipate', importance: ev.score,
+              type: 'anticipate', side: this.consistentSide(ev.subject), t: 0, ang: 0,
+            };
+            this.recordShot('anticipate', ev.reg);
+            this.shotT = camRange(5.5, 7.0);
+            this.cut = true;
+          } else {
+            const a = this.resolveEventAgent(ev, world);
+            const evKey = a ? this.subjectKey(a, a.reg) : null;
+            if (a && (!dwellExceeded || evKey !== activeKey)) {
+              const types = ev.type === 'rout' || ev.type === 'standardlost'
+                ? ['high', 'crane', 'side']
+                : ev.type === 'ladder'
+                  ? ['side', 'high', 'crane']
+                  : ['side', 'high', 'crane', 'chase'];
+              const type = this.pickShotType(types);
+              this.shot = {
+                a, danger: ev.type === 'commander_danger', evType: ev.type, importance: ev.score,
+                type, side: this.consistentSide(a), t: 0, ang: camRand() * 6.28,
+              };
+              this.recordShot(type, a.reg);
+              this.shotT = dwell;
+              this.cut = true;
+            } else {
+              this.shot = null;
+            }
           }
-        }
-      } else if (boats.length && camRand() < (fighting ? 0.12 : 0.35)) {
-        const b = boats[Math.floor(camRand() * boats.length)];
-        const types = b.state === 'unload' ? ['beach', 'beach', 'boatHigh'] : ['boatChase', 'boatSide', 'boatHigh', 'boatFront'];
-        this.shot = { boat: b, importance: 3.0, type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28 };
-        this.shotT = camRange(6, 9);
-        this.cut = true;
-      } else this.shot = null; // an ordinary shot, picked below
-    }
-    if (this.shot && this.shot.boat) { this.povAgent = null; this.setFov(this.baseFov, dt); this.boatShot(dt, world); return; }
-    if (!this.shot || (!this.shot.anchor && (!this.shot.a || this.shot.a.state === 4))) {
-      // Occasionally cut to a 4-6 s first-person POV of a front-rank fighter, climber, or charging rider
-      const povCand = !this.recentTypes.slice(-2).includes('pov') && camRand() < 0.18
-        ? this.pickPovCandidate(world, null, true)
-        : null;
-      if (povCand) {
-        this.shot = { a: povCand, type: 'pov', importance: 4.0, t: 0, side: 1, ang: 0 };
-        this.recordShot('pov', povCand.reg);
-        this.shotT = camRange(4.0, 6.0);
-        this.cut = true;
+        } else if (boats.length && camRand() < (fighting ? 0.12 : 0.35)) {
+          const b = boats[Math.floor(camRand() * boats.length)];
+          const types = b.state === 'unload' ? ['beach', 'beach', 'boatHigh'] : ['boatChase', 'boatSide', 'boatHigh', 'boatFront'];
+          this.shot = { boat: b, importance: 3.0, type: types[Math.floor(camRand() * types.length)], side: camRand() < 0.5 ? 1 : -1, t: 0, ang: camRand() * 6.28 };
+          this.shotT = camRange(6, 9);
+          this.cut = true;
+        } else this.shot = null; // an ordinary shot, picked below
       }
     }
+    if (this.shot && this.shot.boat) { this.povAgent = null; this.setFov(this.baseFov, dt); this.boatShot(dt, world); return; }
     if (!this.shot || (!this.shot.anchor && (!this.shot.a || this.shot.a.state === 4))) {
       const a = this.pickInteresting(world);
       if (!a) return;
@@ -921,18 +950,35 @@ export class CameraRig {
     if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
     this.apply(dt, s.type === 'front' || s.type === 'anticipate' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5);
   }
-  // Sample terrain between camera and subject and lift camera if a ridge blocks the sightline.
+  // Sample both terrain and raster structures (walls, towers, houses) at the camera and
+  // along the sightline ray, lifting the camera clear of walls, roofs, and ridges.
   ensureSightline(world) {
     const st = world && world.stage;
     if (!st || !st.terrain) return;
     const p = this.pos, l = this.look;
+    const STRUCT = F_WALL | F_TOWER | F_HOUSE;
+    const surfClear = (x, z) => {
+      const th = st.terrain(x, z);
+      const fh = st.floorAt ? st.floorAt(x, z) : th;
+      const fl = st.flagAt ? st.flagAt(x, z) : 0;
+      const extra = (fl & STRUCT) ? 2.4 : 1.2;
+      return Math.max(th, fh) + extra;
+    };
+    // Keep the camera itself clear of walls, towers, merlons, and house roofs (2.2 m halo)
     let reqY = p.y;
+    for (const [ox, oz] of [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]]) {
+      const c = surfClear(p.x + ox, p.z + oz);
+      if (c > reqY) reqY = c;
+    }
+    if (reqY > p.y) p.y = reqY;
+    // Check sightline samples along camera -> look (stop slightly before subject on a wall)
     const steps = 7;
     for (let i = 1; i <= steps; i++) {
       const t = i / (steps + 1);
+      if (t > 0.82 && st.flagAt && (st.flagAt(l.x, l.z) & STRUCT)) continue;
       const sx = p.x + (l.x - p.x) * t;
       const sz = p.z + (l.z - p.z) * t;
-      const clearance = st.terrain(sx, sz) + 1.2;
+      const clearance = surfClear(sx, sz);
       const lineY = p.y * (1 - t) + l.y * t;
       if (clearance > lineY) {
         const need = (clearance - l.y * t) / (1 - t);
