@@ -283,7 +283,7 @@ $('cPerf').onchange = e => { $('perfHud').hidden = !e.target.checked; $('hud').c
 // (minimap, help, selection, perf HUD) are positioned from it, so any change in
 // the bar's height (coarse-pointer padding, font metrics, wrapping) moves them
 // with it instead of letting the bar slide underneath them
-const syncBar = () => document.documentElement.style.setProperty('--bar', $('controls').offsetHeight + 'px');
+const syncBar = () => { if (!$('controls').classList.contains('open')) document.documentElement.style.setProperty('--bar', $('controls').offsetHeight + 'px'); };
 new ResizeObserver(syncBar).observe($('controls'));
 syncBar();
 $('bCloseResults').onclick = () => { $('results').hidden = true; };

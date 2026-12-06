@@ -193,3 +193,11 @@ label select { color: var(--ink); }
 @media (pointer: coarse) { .pClose { opacity: 0.45; } }
 #log { font-size: 14px; }
 #log div:nth-last-child(n+4) { display: none; }
+/* every screen size: the bar keeps start/pause, speed and 設定; setup and display
+   options open as a sheet above it (left column on wide screens) */
+#bMore { display: inline-block; }
+#controls > .sec { display: none; }
+#controls.open { z-index: 60; flex-wrap: wrap; white-space: normal; overflow-x: hidden; overflow-y: auto; max-height: 75vh; align-content: flex-end; padding-top: 14px; background: rgba(10, 9, 7, 0.92); }
+#controls.open > .sec { display: flex; order: -1; flex: 1 1 100%; justify-content: space-between; align-items: center; gap: 8px; }
+#controls.open > #advFold { display: block; }
+@media (min-width: 701px) and (min-height: 501px) { #controls.open { right: auto; width: 400px; } }
