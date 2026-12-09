@@ -3,6 +3,7 @@
 import { Music } from './music.js';
 import { trackFor } from './tracks.js';
 import { cosmeticRand } from '../util.js'; // audio dressing only, never simulation
+import { ramp, gain, env, filter, osc, noise, noiseBurst } from './synth.js';
 
 export class Sound {
   constructor() {
@@ -62,8 +63,7 @@ export class Sound {
     if (!AC) return;
     const ctx = new AC();
     this.ctx = ctx;
-    this.master = ctx.createGain(); this.master.gain.value = 0.55;
-    this.master.connect(ctx.destination);
+    this.master = gain(ctx, 0.55, ctx.destination);
     // shared noise buffer
     const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -73,20 +73,16 @@ export class Sound {
     this.music = new Music(ctx, buf, this.master);
     this.applyMusicContext();
     if (this.musicOn) this.music.setEnabled(true);
-    // continuous battle bed: filtered noise (crowd + hooves)
-    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
-    this.bed = ctx.createGain(); this.bed.gain.value = 0;
-    src.connect(lp).connect(this.bed).connect(this.master); src.start();
-    const src2 = ctx.createBufferSource(); src2.buffer = buf; src2.loop = true; src2.playbackRate.value = 0.5;
-    const lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 90;
-    this.hoof = ctx.createGain(); this.hoof.gain.value = 0;
-    src2.connect(lp2).connect(this.hoof).connect(this.master); src2.start();
-    // rain: a steady hiss
-    const src3 = ctx.createBufferSource(); src3.buffer = buf; src3.loop = true; src3.playbackRate.value = 1.3;
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
-    this.rain = ctx.createGain(); this.rain.gain.value = this.rainLevel * 0.16;
-    src3.connect(hp).connect(this.rain).connect(this.master); src3.start();
+    // continuous beds of looped filtered noise: battle crowd, hooves, and the rain hiss
+    const bed = (rate, type, f, v) => {
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.playbackRate.value = rate;
+      const g = gain(ctx, v, this.master);
+      src.connect(filter(ctx, type, f)).connect(g); src.start();
+      return g;
+    };
+    this.bed = bed(1, 'lowpass', 420, 0);
+    this.hoof = bed(0.5, 'lowpass', 90, 0);
+    this.rain = bed(1.3, 'highpass', 1800, this.rainLevel * 0.16);
   }
   gainAt(data, camera) {
     if (!data || data.x === undefined && data.cx === undefined) return 0.6;
@@ -102,59 +98,28 @@ export class Sound {
     b.n++; return true;
   }
   noiseBurst(g, dur, f, q, type = 'bandpass', delay = 0) {
-    const ctx = this.ctx, t = ctx.currentTime + delay;
-    const s = ctx.createBufferSource(); s.buffer = this.noise;
-    s.playbackRate.value = 0.8 + cosmeticRand() * 0.4;
-    const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(g, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(flt).connect(gn).connect(this.master);
-    s.start(t, cosmeticRand() * 1.5); s.stop(t + dur + 0.05);
+    noiseBurst(this.ctx, this.noise, this.master, this.ctx.currentTime + delay, dur, g, f, q, type, 0.8 + cosmeticRand() * 0.4);
   }
   metal(g) {
     const ctx = this.ctx, t = ctx.currentTime;
     const base = 900 + cosmeticRand() * 1400;
-    for (const m of [1, 2.76, 5.4]) {
-      const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = base * m;
-      const gn = ctx.createGain();
-      gn.gain.setValueAtTime(g * 0.05 / m, t); gn.gain.exponentialRampToValueAtTime(0.0005, t + 0.25 / m + 0.05);
-      o.connect(gn).connect(this.master); o.start(t); o.stop(t + 0.35);
-    }
+    for (const m of [1, 2.76, 5.4]) osc(ctx, 'square', base * m, env(ctx, this.master, [[g * 0.05 / m, t], [0.0005, t + 0.25 / m + 0.05, 'e']]), t, t + 0.35);
     this.noiseBurst(g * 0.5, 0.08, 3500, 1.5);
   }
   horn(g, pitch = 110, dur = 2.2) {
-    const ctx = this.ctx, t = ctx.currentTime;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g * 0.2, t + 0.25);
-    gn.gain.setValueAtTime(g * 0.2, t + dur - 0.4); gn.gain.linearRampToValueAtTime(0, t + dur);
-    lp.connect(gn).connect(this.master);
-    for (const [m, det] of [[1, 0], [1.5, 3], [2, -4]]) {
-      const o = ctx.createOscillator(); o.type = 'sawtooth';
-      o.frequency.setValueAtTime(pitch * m * 0.94, t); o.frequency.linearRampToValueAtTime(pitch * m, t + 0.3);
-      o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + dur + 0.1);
-    }
+    const ctx = this.ctx, t = ctx.currentTime, lp = filter(ctx, 'lowpass', 900);
+    lp.connect(env(ctx, this.master, [[0, t], [g * 0.2, t + 0.25, 'l'], [g * 0.2, t + dur - 0.4], [0, t + dur, 'l']]));
+    for (const [m, det] of [[1, 0], [1.5, 3], [2, -4]]) ramp(osc(ctx, 'sawtooth', pitch * m, lp, t, t + dur + 0.1, det).frequency, [[pitch * m * 0.94, t], [pitch * m, t + 0.3, 'l']]);
   }
   cry(g) {
     // many voices shouting: detuned formant-filtered noise swell
     const ctx = this.ctx, t = ctx.currentTime;
-    for (const f of [520, 900, 1400]) {
-      const s = ctx.createBufferSource(); s.buffer = this.noise; s.loop = true;
-      const flt = ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = f; flt.Q.value = 4;
-      const gn = ctx.createGain();
-      gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g * 0.5, t + 0.5);
-      gn.gain.linearRampToValueAtTime(0, t + 2.6);
-      s.connect(flt).connect(gn).connect(this.master); s.start(t); s.stop(t + 2.7);
-    }
+    for (const f of [520, 900, 1400]) noise(ctx, this.noise, this.master, t, t + 2.7, [[0, t], [g * 0.5, t + 0.5, 'l'], [0, t + 2.6, 'l']], 'bandpass', f, 4, 1, true);
   }
   trumpet(g) {
-    const ctx = this.ctx, t = ctx.currentTime;
-    const o = ctx.createOscillator(); o.type = 'sawtooth';
-    o.frequency.setValueAtTime(380, t); o.frequency.linearRampToValueAtTime(620, t + 0.3); o.frequency.linearRampToValueAtTime(480, t + 1.1);
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 2;
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g * 0.35, t + 0.1); gn.gain.linearRampToValueAtTime(0, t + 1.2);
-    o.connect(bp).connect(gn).connect(this.master); o.start(t); o.stop(t + 1.3);
+    const ctx = this.ctx, t = ctx.currentTime, bp = filter(ctx, 'bandpass', 1100, 2);
+    bp.connect(env(ctx, this.master, [[0, t], [g * 0.35, t + 0.1, 'l'], [0, t + 1.2, 'l']]));
+    ramp(osc(ctx, 'sawtooth', 380, bp, t, t + 1.3).frequency, [[380, t], [620, t + 0.3, 'l'], [480, t + 1.1, 'l']]);
   }
   event(type, data, camera) {
     if (!this.ctx || this.ctx.state !== 'running') return;
