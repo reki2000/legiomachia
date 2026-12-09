@@ -81,7 +81,7 @@ export function damageInf(w, t, dmg, dx, dz, force, att, knock = 0) {
       dmg *= dot > 0.5 ? 0.6 : dot < -0.3 ? 1.35 : 1.15;
     }
     t.hp -= dmg;
-    // a heavily wounded man may fumble his weapon away (phase 1): he
+    // a heavily wounded man may fumble his weapon away: he
     // fights on at reduced effect with the weapon hidden from his hand
     if (!t.droppedWeapon && t.hp > 0 && t.hp < t.maxHp * 0.22 && t.kind === K_INF && rand() < 0.22) {
       t.droppedWeapon = true; if (t.st) t.st.hideW = true;
@@ -312,7 +312,7 @@ export function impact(w, a, b, relv, nx, nz) {
   }
 export function killInf(w, a, vx, vy, vz, ix, iy, iz, topple) {
     if (a.state === S_DEAD || a.state === S_GONE) return;
-    // buddy reaction (phase 1): the surviving partner flies into a rage
+    // buddy reaction: the surviving partner flies into a rage
     // or breaks, weighted by his trait. Emitted as a world event so the
     // results-screen timeline can tell the story.
     const bd = a.buddy;

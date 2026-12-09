@@ -1,4 +1,4 @@
-// Phase 13: Conquistadors vs Aztecs — the ultra-asymmetric pack.
+// Conquistadors vs Aztecs — the ultra-asymmetric pack.
 // Spain fields a handful of steel: elite swordsmen in morions,
 // arquebusiers (teppo-class guns), cavalry, war dogs and a small
 // cannon. The Aztecs answer with mass: macuahuitl warriors (W_MACUAH
@@ -13,14 +13,11 @@
 // Spain lands, the Aztecs hold the town end of the causeways.
 import { W_SWORD, W_SPEAR, W_GUN, W_CANNON, W_JAV, W_MACUAH, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
 import { K_INF, K_CAV, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('spain0', {
   bMode: 'epithet',
   nick: [['隻眼', 'eyepatch'], ['赤毛', 'redhair'], ['禿頭', 'bald'], ['鉄拳', null], ['沈黙', null], ['笑顔', null], ['傷痕', null], ['早足', null], ['長髪', null], ['髭面', null], ['大男', null], ['老師', null], ['若者', null], ['冒険者', null], ['銃士', null], ['剣士', null]],
@@ -40,14 +37,10 @@ registerNameSet('aztec0', {
 });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0x8a2a20); L.armor = jit(0xb8bcc4, 0.03); L.shield = jit(0x9a8a6a); L.helm = 2; L.helmCol = jit(0xc8ccd4); }
-  else { L.tunic = jit(0xd8b040); L.armor = jit(0xc8a858, 0.06); L.shield = jit(0x30a0c0); L.helm = 0; L.hair = 2; }
-  L.crest = null;
+  const L = eraLook(team, role, [[0x8a2a20, 0xb8bcc4, 0x9a8a6a, 0.03], [0xd8b040, 0xc8a858, 0x30a0c0, 0.06]], { helm: team === 0 ? 2 : 0, helmCol: [0xc8ccd4] });
+  if (team === 1) L.hair = 2;
   L.helmProfile = team === 0 ? 'kettle' : null;
   L.headPlume = team === 1 && role === 'az_eagle';
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
 }
 const TYPES_AZ = {

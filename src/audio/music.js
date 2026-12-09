@@ -8,7 +8,8 @@
 // enters above 0.25, the drums above 0.35, the lead above 0.55 and the harmony
 // voice above 0.8, all eased smoothly towards the target level.
 import { TRACKS, JINGLES } from './tracks.js';
-import { cosmeticRand, mulberryMix } from '../util.js'; // noise-offset choice is audio dressing only
+import { mulberryMix } from '../util.js';
+import { ramp, gain, env, filter, osc, noiseBurst } from './synth.js';
 
 const hz = (root, semis) => root * Math.pow(2, semis / 12);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -80,16 +81,14 @@ export class Music {
 
     // music bus: a lowpass between the music output and the destination, so
     // weather can muffle the whole song (rain) without touching the instruments
-    this.out = ctx.createGain(); this.out.gain.value = 0;
-    this.bus = ctx.createBiquadFilter(); this.bus.type = 'lowpass'; this.bus.frequency.value = 18000;
-    this.out.connect(this.bus); this.bus.connect(dest);
+    this.bus = filter(ctx, 'lowpass', 18000); this.bus.connect(dest);
+    this.out = gain(ctx, 0, this.bus);
     // echo for the melody
     this.echo = ctx.createDelay(1); this.echo.delayTime.value = this.stepDur * 3;
-    const fb = ctx.createGain(); fb.gain.value = 0.32;
-    const echoLp = ctx.createBiquadFilter(); echoLp.type = 'lowpass'; echoLp.frequency.value = 1800;
-    this.echo.connect(echoLp).connect(fb).connect(this.echo);
-    this.echoWetGain = ctx.createGain(); this.echoWetGain.gain.value = this.track.echoWet ?? 0.5;
-    echoLp.connect(this.echoWetGain).connect(this.out);
+    const echoLp = filter(ctx, 'lowpass', 1800);
+    this.echo.connect(echoLp).connect(gain(ctx, 0.32, this.echo));
+    this.echoWetGain = gain(ctx, this.track.echoWet ?? 0.5, this.out);
+    echoLp.connect(this.echoWetGain);
     this.enabled = false; this.running = false;
     this.intensity = 0.4; this.level = 0.4;
     this.step = 0; this.next = 0; this.timer = null;
@@ -292,135 +291,65 @@ export class Music {
   // sustained chord (root, fifth, major third an octave up), slow attack.
   // On chant tracks the chord sings through a formant bandpass instead.
   pad(root, t, dur, g) {
-    const ctx = this.ctx;
-    const chantPad = this.track.leadInstrument === 'chant';
-    const lp = ctx.createBiquadFilter(); lp.Q.value = chantPad ? 2 : 0.7;
-    if (chantPad) { lp.type = 'bandpass'; lp.frequency.value = 800; }
-    else {
-      lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(380, t); lp.frequency.linearRampToValueAtTime(900, t + dur * 0.6);
-      lp.frequency.linearRampToValueAtTime(420, t + dur);
-    }
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(g, t + dur * 0.35);
-    gn.gain.linearRampToValueAtTime(0.0001, t + dur + 0.2);
-    lp.connect(gn).connect(this.out);
-    for (const [iv, det] of [[0, -6], [0, 6], [7, -4], [7, 5], [16, 0]]) {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(this.track.root * 2, root + iv); o.detune.value = det;
-      o.connect(lp); o.start(t); o.stop(t + dur + 0.3);
-    }
+    const ctx = this.ctx, chantPad = this.track.leadInstrument === 'chant';
+    const lp = filter(ctx, chantPad ? 'bandpass' : 'lowpass', 800, chantPad ? 2 : 0.7);
+    if (!chantPad) ramp(lp.frequency, [[380, t], [900, t + dur * 0.6, 'l'], [420, t + dur, 'l']]);
+    lp.connect(env(ctx, this.out, [[0.0001, t], [g, t + dur * 0.35, 'l'], [0.0001, t + dur + 0.2, 'l']]));
+    for (const [iv, det] of [[0, -6], [0, 6], [7, -4], [7, 5], [16, 0]]) osc(ctx, 'sawtooth', hz(this.track.root * 2, root + iv), lp, t, t + dur + 0.3, det);
   }
-
   bass(f, t, dur, g) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
-    const o2 = ctx.createOscillator(); o2.type = 'square'; o2.frequency.value = f / 2;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 3;
-    lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(180, t + dur);
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.012);
-    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    const g2 = ctx.createGain(); g2.gain.value = 0.6;
-    o.connect(lp); o2.connect(g2).connect(lp);
-    lp.connect(gn).connect(this.out);
-    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+    const ctx = this.ctx, lp = filter(ctx, 'lowpass', 900, 3);
+    ramp(lp.frequency, [[900, t], [180, t + dur, 'e']]);
+    lp.connect(env(ctx, this.out, [[0.0001, t], [g, t + 0.012, 'e'], [0.0001, t + dur, 'e']]));
+    osc(ctx, 'sawtooth', f, lp, t, t + dur + 0.05);
+    osc(ctx, 'square', f / 2, gain(ctx, 0.6, lp), t, t + dur + 0.05);
   }
   kick(t, g) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.16);
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(g, t); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-    o.connect(gn).connect(this.out); o.start(t); o.stop(t + 0.4);
+    const o = osc(this.ctx, 'sine', 130, env(this.ctx, this.out, [[g, t], [0.001, t + 0.34, 'e']]), t, t + 0.4);
+    ramp(o.frequency, [[130, t], [42, t + 0.16, 'e']]);
     this.burst(t, 0.05, 0.25 * g, 2200, 0.8, 'lowpass');
   }
   // frame drum: a tom voiced higher and shorter (river / harbour / forest drums)
   frameDrum(t, g) { this.tom(t, 1.2, g * 0.85, 1.6, 0.16); }
   tom(t, k, g, pitch = 1, decay = 0.28) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(); o.type = 'sine';
     const f = 95 * pitch * (0.9 + k * 0.15);
-    o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.1);
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(g * 0.9, t); gn.gain.exponentialRampToValueAtTime(0.001, t + decay);
-    o.connect(gn).connect(this.out); o.start(t); o.stop(t + decay + 0.04);
+    const o = osc(this.ctx, 'sine', f, env(this.ctx, this.out, [[g * 0.9, t], [0.001, t + decay, 'e']]), t, t + decay + 0.04);
+    ramp(o.frequency, [[f * 1.6, t], [f, t + 0.1, 'e']]);
   }
   clap(t, g) { this.burst(t, 0.16, g, 1500, 0.9, 'bandpass'); this.burst(t + 0.012, 0.1, g * 0.6, 900, 0.7, 'bandpass'); }
   shaker(t, g) { this.burst(t, 0.045, g, 7000, 1.2, 'highpass'); }
-  burst(t, dur, g, f, q, type) {
-    const ctx = this.ctx;
-    const s = ctx.createBufferSource(); s.buffer = this.noise;
-    const flt = ctx.createBiquadFilter(); flt.type = type; flt.frequency.value = f; flt.Q.value = q;
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(g, t); gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(flt).connect(gn).connect(this.out);
-    s.start(t, cosmeticRand() * 1.5); s.stop(t + dur + 0.05);
+  burst(t, dur, g, f, q, type) { noiseBurst(this.ctx, this.noise, this.out, t, dur, g, f, q, type); }
+  // melodic voices sound dry and into the echo
+  voice(pts) { const gn = env(this.ctx, this.out, pts); gn.connect(this.echo); return gn; }
+  // vibrato of `depth` Hz at `rate`, swelling in over `rise` s
+  vibrato(rate, depth, rise, t, end, ...oscs) {
+    const lg = gain(this.ctx, 0); ramp(lg.gain, [[0, t], [depth, t + rise, 'l']]);
+    osc(this.ctx, 'sine', rate, lg, t, end);
+    for (const o of oscs) lg.connect(o.frequency);
   }
   lead(f, t, dur, g = 0.13) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
-    const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = f * 1.004;
+    const ctx = this.ctx, end = t + dur + 0.1, lp = filter(ctx, 'lowpass', 1700, 1.2);
+    lp.connect(this.voice([[0.0001, t], [g, t + 0.03, 'e'], [g, t + Math.max(0.04, dur - 0.08)], [0.0001, t + dur + 0.05, 'e']]));
     // gentle vibrato that sets in after the attack
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 5.2;
-    const lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.008, t + 0.25);
-    lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700; lp.Q.value = 1.2;
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.03);
-    gn.gain.setValueAtTime(g, t + Math.max(0.04, dur - 0.08));
-    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
-    o.connect(lp); o2.connect(lp); lp.connect(gn);
-    gn.connect(this.out); gn.connect(this.echo);
-    o.start(t); o2.start(t); lfo.start(t);
-    o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1); lfo.stop(t + dur + 0.1);
+    this.vibrato(5.2, f * 0.008, 0.25, t, end, osc(ctx, 'sawtooth', f, lp, t, end), osc(ctx, 'triangle', f * 1.004, lp, t, end));
   }
   // flute (shinobue-ish): sine fundamental with breath noise and a
   // vibrato that blooms after the attack
   flute(f, t, dur, g = 0.13) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
-    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = f * 2;
-    const g2 = ctx.createGain(); g2.gain.value = 0.25;
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 5.6;
-    const lg = ctx.createGain(); lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.01, t + 0.3);
-    lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.06);
-    gn.gain.setValueAtTime(g * 0.9, t + Math.max(0.08, dur - 0.1));
-    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
-    o.connect(gn); o2.connect(g2).connect(gn);
-    gn.connect(this.out); gn.connect(this.echo);
-    o.start(t); o2.start(t); lfo.start(t);
-    o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1); lfo.stop(t + dur + 0.1);
+    const ctx = this.ctx, end = t + dur + 0.1;
+    const gn = this.voice([[0.0001, t], [g, t + 0.06, 'e'], [g * 0.9, t + Math.max(0.08, dur - 0.1)], [0.0001, t + dur + 0.05, 'e']]);
+    this.vibrato(5.6, f * 0.01, 0.3, t, end, osc(ctx, 'sine', f, gn, t, end), osc(ctx, 'sine', f * 2, gain(ctx, 0.25, gn), t, end));
   }
   // plucked string: triangle with a fast decay and a slightly detuned twin
   pluck(f, t, dur, g = 0.13) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
-    const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = f * 1.007;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 0.8;
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.exponentialRampToValueAtTime(g, t + 0.008);
-    gn.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.12, dur * 0.9));
-    o.connect(lp); o2.connect(lp); lp.connect(gn);
-    gn.connect(this.out); gn.connect(this.echo);
-    o.start(t); o2.start(t);
-    o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
+    const ctx = this.ctx, end = t + dur + 0.1, lp = filter(ctx, 'lowpass', 2400, 0.8);
+    lp.connect(this.voice([[0.0001, t], [g, t + 0.008, 'e'], [0.0001, t + Math.max(0.12, dur * 0.9), 'e']]));
+    osc(ctx, 'triangle', f, lp, t, end); osc(ctx, 'triangle', f * 1.007, lp, t, end);
   }
   // chant: two saws through a formant bandpass, swelling in slowly (siege voices)
   chant(f, t, dur, g = 0.13) {
-    const ctx = this.ctx;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 800; bp.Q.value = 2;
-    const gn = ctx.createGain();
-    const atk = Math.min(0.45, dur * 0.35);
-    gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(g, t + atk);
-    gn.gain.setValueAtTime(g, t + Math.max(atk, dur - 0.12));
-    gn.gain.linearRampToValueAtTime(0.0001, t + dur + 0.08);
-    bp.connect(gn);
-    gn.connect(this.out); gn.connect(this.echo);
-    for (const det of [-5, 5]) {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det;
-      o.connect(bp); o.start(t); o.stop(t + dur + 0.12);
-    }
+    const atk = Math.min(0.45, dur * 0.35), bp = filter(this.ctx, 'bandpass', 800, 2);
+    bp.connect(this.voice([[0.0001, t], [g, t + atk, 'l'], [g, t + Math.max(atk, dur - 0.12)], [0.0001, t + dur + 0.08, 'l']]));
+    for (const det of [-5, 5]) osc(this.ctx, 'sawtooth', f, bp, t, t + dur + 0.12, det);
   }
 }

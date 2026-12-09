@@ -221,7 +221,7 @@ export function baseHumanLook(team, role) {
   }
   L.sleeve = L.tunic;
   L.hips = L.tunic.map(v => v * 0.72);
-  // ---- individuality (phase 1): hair / beard / crest / build / grime ----
+  // ---- individuality: hair / beard / crest / build / grime ----
   L.hair = rand() < 0.28 ? 0 : 1 + Math.floor(rand() * 3);      // 0 bald, 1 short, 2 long-ish, 3 topknot-ish cap
   L.hairCol = jit(pick([0x2a1c12, 0x4a2f1a, 0x6a4a28, 0x8a6a3a, 0xb09a78, 0x3a3a3a]));
   L.beard = rand() < 0.38;
@@ -265,7 +265,7 @@ export function horseLook(team, barding) {
     coat: jit(coat, 0.06), mane: jit(coat === 0xb8b0a0 ? 0x9a9088 : 0x1e1612),
     hoof: jit(0x2a2420), cloth: jit(team === 0 ? 0xa02a22 : 0x2a4a8a), trim: jit(team === 0 ? 0xd8b040 : 0xd0c090),
     barding: barding ? jit(team === 0 ? 0x8a8a92 : 0xb0985a, 0.05) : null,
-    // markings (phase 1): white socks, a face blaze, or a spotted flank
+    // markings: white socks, a face blaze, or a spotted flank
     socks: rand() < 0.3 ? jit(0xe8e2d4, 0.03) : null,
     blaze: rand() < 0.25 ? jit(0xe8e2d4, 0.03) : null,
     spots: rand() < 0.12 ? jit(coat === 0xb8b0a0 ? 0x4a3a30 : 0xd8d0c0, 0.04) : null,

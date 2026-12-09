@@ -1,17 +1,21 @@
-// Shared deployment helpers for era packs. Rosters are written in
-// team-0 coordinates (the south/attacker side, z < 0 on the field);
-// team 1 is mirrored. Officers and the general use the base types and
-// the pack's look function, like the standard armies.
+// Shared deployment helpers for era packs and the standard armies. Field
+// rosters are written in team-0 coordinates (the south side, z < 0, right
+// wing at -x); team 1 is turned round (x and z mirrored). Roster entries:
+// [type, cols, rows, x, z, name, opts]; opts.hill is the raw post a
+// missile company takes on the hills stage. Officers and the
+// general use the base types and the pack's look function.
 import { L } from '../i18n.js';
-export function fieldArmy(b, team, roster) {
-  const X = v => v * Math.max(1, b.sq * 0.8);
-  const Z = v => v * Math.max(1, b.sq * 0.35);
-  const mz = team === 0 ? 1 : -1;
-  for (const [type, cols, rows, x, z, name, o] of roster) {
-    b.reg(team, type, cols, rows, X(x), Z(z) * mz, name, o || {});
+
+export function fieldArmy(b, team, roster, o = {}) {
+  const m = team === 0 ? 1 : -1;
+  const X = v => v * Math.max(1, b.sq * 0.8) * (o.kx || 1) * m;
+  const Z = v => v * Math.max(1, b.sq * 0.35) * (o.kz || 1) * m;
+  for (const [type, cols, rows, x, z, name, opt = {}] of roster) {
+    if (o.hills && opt.hill) b.reg(team, type, cols, rows, opt.hill[0] * m, opt.hill[1] * m, name, { ...opt, fixed: true });
+    else b.reg(team, type, cols, rows, X(x), Z(z), name, opt);
   }
-  b.officers(team, ['R', X(-70), Z(-85) * mz], ['C', X(0), Z(-80) * mz], ['L', X(70), Z(-85) * mz], ['Res', X(0), Z(-120) * mz]);
-  b.general(team, X(0), Z(-130) * mz, 6);
+  b.officers(team, ['R', X(-70), Z(-85)], ['C', X(0), Z(-80)], ['L', X(70), Z(-85)], ['Res', X(0), Z(-120)]);
+  b.general(team, X(0), Z(-130), 6);
 }
 
 // Siege helpers: the defender mans the south wall (wz) and keeps
@@ -25,8 +29,9 @@ export function siegeDefence(b, team, C, wall, inside, extra) {
   const st = b.w.stage, rings = st.rings;
   const tag = (r, layer, wallPost) => { r.layer = layer; r.home = { x: r.cx, z: r.cz }; if (wallPost) r.wallPost = true; };
   // wall garrisons stand on the ring traces (nearest point to the post)
-  const R1 = rings[0];
-  for (const [type, cols, x, name, o] of wall) { const tp = st.tracePoint(R1, x, R1.zS); tag(b.reg(team, type, cols, 2, tp.x, tp.z, name, { wing: L('城壁', "Wall"), ...(o || {}) }), 1, true); }
+  // (the walled pass has a single straight cross-wall and no rings)
+  const R1 = rings && rings[0];
+  for (const [type, cols, x, name, o] of wall) { const tp = R1 ? st.tracePoint(R1, x, R1.zS) : { x, z: (C.z0 + C.z1) / 2 }; tag(b.reg(team, type, cols, 2, tp.x, tp.z, name, { wing: L('城壁', "Wall"), ...(o || {}) }), 1, true); }
   for (const [type, cols, rows, x, dz, name, o] of inside) {
     const r = b.reg(team, type, cols, rows, x, C.z1 + dz, name, { wing: L('城内', "Town"), role: 'reserve', ...(o || {}) });
     tag(r, Math.max(1, st.zoneAt(r.cx, r.cz)), false);
@@ -54,7 +59,7 @@ export function castleSiege(b, st, team, D) {
   b.armies[1].posture = 'defend';
   siegeDefence(b, team, C, D.wall, D.inside, D.extra);
   st.reskin = D.reskin;
-  st.structs.push({ type: D.keep, x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: D.keepH });
+  if (C.keepRect) st.structs.push({ type: D.keep, x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: D.keepH });
   if (D.after) D.after(b, st);
   return true;
 }

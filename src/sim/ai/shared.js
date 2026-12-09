@@ -15,7 +15,7 @@ export function reembark(st, a) {
 export function updateMorale(w, a, dt, rider) {
   const reg = a.reg;
   const fear = a.fear || 0;
-  // personality (phase 1): traits shift the morale target and the flee /
+  // personality: traits shift the morale target and the flee /
   // rally thresholds; veterans steady the whole regiment a little (the
   // aura is accumulated in updateRegiment); the loyal hold near a living
   // standard; a buddy's death-rage overrides fear while it burns.
@@ -57,7 +57,7 @@ export function scanThreats(w, a) {
     if (r.alive > 0 && Math.hypot(r.cx - a.x, r.cz - a.z) < 25) { fear += 0.15; break; }
   }
   if (a.lastHitT > w.time - 3) fear += 0.05;
-  // horses fear fire (phase 1): burning ground nearby spooks them,
+  // horses fear fire: burning ground nearby spooks them,
   // scaled by the individual's temperament
   if (a.kind === K_CAV && a.T.animal === 'horse' && w.fire && w.fire.smokeMulAt(a.x, a.z) < 0.9) {
     fear += 0.08 * (a.stats.temper === 'nervous' ? 1.6 : a.stats.temper === 'bold' ? 0.5 : 1);

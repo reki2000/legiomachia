@@ -36,6 +36,17 @@ function emitFlag(S, tx, ty, tz, px, py, pz, colr, size, phase) {
 }
 
 // ---------------------------------------------------------------- human
+// limb segments [joint offset a, joint offset b, width, look colour]: arms
+// (offsets < 27) are squared to the body's forward axis, legs to its right axis
+const LIMBS = [[9, 12, 0.1, 'sleeve'], [12, 15, 0.08, 'skin'], [18, 21, 0.1, 'sleeve'], [21, 24, 0.08, 'skin'],
+  [27, 30, 0.14, 'skin'], [30, 33, 0.1, 'legs'], [36, 39, 0.14, 'skin'], [39, 42, 0.1, 'legs']];
+const LIMBS_FAR = [[9, 15, 0.1, 'sleeve'], [18, 24, 0.1, 'sleeve'], [27, 33, 0.13, 'legs'], [36, 42, 0.13, 'legs']];
+function limbs(box, j, list, L, fx, fy, fz, rx, ry, rz) {
+  for (const [a, b, w, c] of list) {
+    if (a < 27) box.seg(j[a], j[a + 1], j[a + 2], j[b], j[b + 1], j[b + 2], fx, fy, fz, w, w, L[c]);
+    else box.seg(j[a], j[a + 1], j[a + 2], j[b], j[b + 1], j[b + 2], rx, ry, rz, w, w, L[c]);
+  }
+}
 export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extra, hideHead = false) {
   const box = S.box, taper = S.taper, cyl = S.cyl;
   const px = j[0], py = j[1], pz = j[2];
@@ -74,10 +85,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
     S.head(headProfileFor(L), hx, hy, hz, dx / len, dy / len, dz / len, rx, ry, rz, L);
   } else box.seg(nx, ny, nz, hx, hy, hz, rx, ry, rz, 0.19, 0.22, L.skin);
   if (lod === 2) {
-    box.seg(j[9], j[10], j[11], j[15], j[16], j[17], fx, fy, fz, 0.1, 0.1, L.sleeve);
-    box.seg(j[18], j[19], j[20], j[24], j[25], j[26], fx, fy, fz, 0.1, 0.1, L.sleeve);
-    box.seg(j[27], j[28], j[29], j[33], j[34], j[35], rx, ry, rz, 0.13, 0.13, L.legs);
-    box.seg(j[36], j[37], j[38], j[42], j[43], j[44], rx, ry, rz, 0.13, 0.13, L.legs);
+    limbs(box, j, LIMBS_FAR, L, fx, fy, fz, rx, ry, rz);
     taper.seg(px, py + 0.06, pz, px, py - 0.3, pz, rx, ry, rz, 0.4, 0.3, L.tunic);
   } else {
     taper.seg(px + ux * 0.06, py + uy * 0.06, pz + uz * 0.06, px - ux * 0.3, py - uy * 0.3, pz - uz * 0.3, rx, ry, rz, 0.4, 0.3, L.tunic);
@@ -90,14 +98,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
       box.seg(j[27] - hx2 * e, j[28] - hy2 * e, j[29] - hz2 * e, j[36] + hx2 * e, j[37] + hy2 * e, j[38] + hz2 * e, ux, uy, uz, 0.2, 0.23, L.hips || L.legs);
       if (lod === 0) box.seg(px - rx * 0.6, py + uy * 0.04, pz - rz * 0.6, px + rx * 0.6, py + uy * 0.04, pz + rz * 0.6, ux, uy, uz, 0.07, 0.27, L.belt || L.wood);
     }
-    box.seg(j[9], j[10], j[11], j[12], j[13], j[14], fx, fy, fz, 0.1, 0.1, L.sleeve);
-    box.seg(j[12], j[13], j[14], j[15], j[16], j[17], fx, fy, fz, 0.08, 0.08, L.skin);
-    box.seg(j[18], j[19], j[20], j[21], j[22], j[23], fx, fy, fz, 0.1, 0.1, L.sleeve);
-    box.seg(j[21], j[22], j[23], j[24], j[25], j[26], fx, fy, fz, 0.08, 0.08, L.skin);
-    box.seg(j[27], j[28], j[29], j[30], j[31], j[32], rx, ry, rz, 0.14, 0.14, L.skin);
-    box.seg(j[30], j[31], j[32], j[33], j[34], j[35], rx, ry, rz, 0.1, 0.1, L.legs);
-    box.seg(j[36], j[37], j[38], j[39], j[40], j[41], rx, ry, rz, 0.14, 0.14, L.skin);
-    box.seg(j[39], j[40], j[41], j[42], j[43], j[44], rx, ry, rz, 0.1, 0.1, L.legs);
+    limbs(box, j, LIMBS, L, fx, fy, fz, rx, ry, rz);
   }
   if (!hideHead) {
   let hdx = hx - nx, hdy = hy - ny, hdz = hz - nz;
@@ -105,7 +106,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   hdx /= hl; hdy /= hl; hdz /= hl;
   if (!detailedHead && lod > 0 && L.helm) S.crown(L.helmProfile || 'bowl', hx,hy,hz,hdx,hdy,hdz,rx,ry,rz,L);
   if (lod === 0) {
-    // hair where no helm covers it, beard, eyepatch (phase 1 looks)
+    // hair where no helm covers it, beard, eyepatch
     if (L.helm === 0 && L.hair) {
       const nape = L.hair === 2 ? .14 : .07, crown = L.hair === 3 ? .075 : .045;
       taper.seg(hx - hdx * nape - fx * .035, hy - hdy * nape - fy * .035, hz - hdz * nape - fz * .035,
@@ -234,7 +235,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
         cyl.seg(ax + sx * 0.05, ay + sy * 0.05, az + sz * 0.05, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ux, uy, uz, dmt - rim, dmt - rim, L.shield);
       } else cyl.seg(ax, ay, az, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ux, uy, uz, dmt, dmt, L.shield);
       if (lod === 0) cyl.seg(ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ax + sx * 0.1, ay + sy * 0.1, az + sz * 0.1, ux, uy, uz, 0.18, 0.18, L.shieldBoss || L.shieldRim);
-      // regiment emblem: a painted disc on the boss (phase 1)
+      // regiment emblem: a painted disc on the boss
       if (lod === 0 && L.emblemCol) cyl.seg(ax + sx * 0.1, ay + sy * 0.1, az + sz * 0.1, ax + sx * 0.13, ay + sy * 0.13, az + sz * 0.13, ux, uy, uz, L.emblemShape === 1 ? 0.3 : 0.2, L.emblemShape === 1 ? 0.3 : 0.2, L.emblemCol);
     } else {
       if (lod === 0 && L.shieldWear !== undefined) {
@@ -314,20 +315,16 @@ export function emitQuad(S, j, L, B, P, cloth, lod) {
 }
 
 // ---------------------------------------------------------------- elephant
+// fixed parts [from joint, to joint, width, depth, look colour]
+const ELE_PARTS = [['RUMP', 'CHEST', 1.9, 2.1, 'skin'], ['HEADTOP', 'HEADLOW', 1.1, 1.0, 'skin'],
+  ['HEADLOW', 'T1', 0.42, 0.42, 'skin'], ['T1', 'T2', 0.34, 0.34, 'skin'], ['T2', 'T3', 0.27, 0.27, 'skin'], ['T3', 'T4', 0.21, 0.21, 'skin'],
+  ['TUSKLR', 'TUSKL', 0.1, 0.1, 'tusk'], ['TUSKRR', 'TUSKR', 0.1, 0.1, 'tusk'],
+  ['EARLR', 'EARL', 0.95, 0.08, 'ear'], ['EARRR', 'EARR', 0.95, 0.08, 'ear'], ['TAIL0', 'TAIL1', 0.1, 0.1, 'dark']];
 export function emitElephant(S, j, L, B, lod) {
   const box = S.box, cyl = S.cyl;
   const rx = B.rx, ry = B.ry, rz = B.rz, fx = B.fx, fy = B.fy, fz = B.fz, ux = B.ux, uy = B.uy, uz = B.uz;
-  jseg(box, j, E.RUMP, E.CHEST, rx, ry, rz, 1.9, 2.1, L.skin);
-  jseg(box, j, E.HEADTOP, E.HEADLOW, rx, ry, rz, 1.1, 1.0, L.skin);
-  jseg(box, j, E.HEADLOW, E.T1, rx, ry, rz, 0.42, 0.42, L.skin);
-  jseg(box, j, E.T1, E.T2, rx, ry, rz, 0.34, 0.34, L.skin);
-  jseg(box, j, E.T2, E.T3, rx, ry, rz, 0.27, 0.27, L.skin);
-  jseg(box, j, E.T3, E.T4, rx, ry, rz, 0.21, 0.21, L.skin);
-  jseg(box, j, E.TUSKLR, E.TUSKL, rx, ry, rz, 0.1, 0.1, L.tusk);
-  jseg(box, j, E.TUSKRR, E.TUSKR, rx, ry, rz, 0.1, 0.1, L.tusk);
-  jseg(box, j, E.EARLR, E.EARL, fx, fy, fz, 0.95, 0.08, L.dark);
-  jseg(box, j, E.EARRR, E.EARR, fx, fy, fz, 0.95, 0.08, L.dark);
-  jseg(box, j, E.TAIL0, E.TAIL1, rx, ry, rz, 0.1, 0.1, L.dark);
+  // the ears hang flat, squared to the forward axis
+  for (const [a, b, w, d, c] of ELE_PARTS) if (c === 'ear') jseg(box, j, E[a], E[b], fx, fy, fz, w, d, L.dark); else jseg(box, j, E[a], E[b], rx, ry, rz, w, d, L[c]);
   for (let k = 0; k < 4; k++) {
     const i0 = E.FL0 + k * 3;
     jseg(box, j, i0, i0 + 1, rx, ry, rz, 0.55, 0.6, L.skin);
@@ -394,12 +391,8 @@ export function emitRam(S, a, lod) {
   for (const sx of [-1.15, 1.15]) for (const sz of [-1.8, 1.8]) {
     lseg(cyl, B, sx - 0.08, 0.5, sz, sx + 0.08, 0.5, sz, 0, cw, sw, 1.0, 1.0, L.dark);
   }
-  lseg(box, B, -1.0, 0.7, -2.8, -1.0, 0.7, 2.8, 1, 0, 0, 0.25, 0.25, L.wood);
-  lseg(box, B, 1.0, 0.7, -2.8, 1.0, 0.7, 2.8, 1, 0, 0, 0.25, 0.25, L.wood);
-  for (const z of [-2.6, 0, 2.6]) {
-    lseg(box, B, -1.0, 0.7, z, -1.0, 2.1, z, 1, 0, 0, 0.2, 0.2, L.wood);
-    lseg(box, B, 1.0, 0.7, z, 1.0, 2.1, z, 1, 0, 0, 0.2, 0.2, L.wood);
-  }
+  for (const x of [-1.0, 1.0]) lseg(box, B, x, 0.7, -2.8, x, 0.7, 2.8, 1, 0, 0, 0.25, 0.25, L.wood);
+  for (const z of [-2.6, 0, 2.6]) for (const x of [-1.0, 1.0]) lseg(box, B, x, 0.7, z, x, 2.1, z, 1, 0, 0, 0.2, 0.2, L.wood);
   // hide-covered roof
   for (const s of [-1, 1]) {
     const len = Math.hypot(1.35, 0.9);
@@ -527,7 +520,7 @@ export class BodyRenderer {
           a.poseValid = false;
         } else if (a.rag) { j = a.rag.x; a.poseValid = false; }
         const nocked = st2.action === ACT_SHOOT && st2.actionT > 0.1 && st2.actionT < 0.8;
-        // wounded gait + blood/mud grime (phase 1): limp follows HP, and
+        // wounded gait + blood/mud grime: limp follows HP, and
         // armour/tunic darken in two steps as the man is cut up
         st2.limp = a.state === S_ALIVE ? clamp(1 - a.hp / a.maxHp, 0, 1) ** 1.5 : 0;
         {

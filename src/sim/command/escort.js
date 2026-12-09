@@ -50,9 +50,8 @@ export function escortAI(command, army, reg, obj) {
       } else if (reg.order === 'charge' && (!reg.targetReg || reg.targetReg.alive === 0)) w.orderHold(reg);
       return true;
     }
-    // intercept: anything within 70 m of MY wagon (missile troops matter —
-    // they used to shell the wagons from outside the old 45 m ring), or
-    // within 45 m of my own regiment
+    // intercept: anything within 70 m of MY wagon (missile troops shell it
+    // from well outside 45 m), or within 45 m of my own regiment
     const threat = command.threatNear(mine.x, mine.z, 70, 0) || command.nearestThreat(reg, 45);
     if (threat) { if (reg.order !== 'charge' || reg.targetReg !== threat) w.orderCharge(reg, threat); return true; }
     // ride with the wagon: offset slot around it, re-issued as it moves

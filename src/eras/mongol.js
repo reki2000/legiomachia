@@ -1,4 +1,4 @@
-// Phase 6: the Mongol pack, and the flagship Genko scenario.
+// The Mongol pack, and the flagship Genko scenario.
 // Horse archers ride the existing hcav circling-fire behaviour,
 // strengthened, plus a new regiment-level FEIGNED RETREAT (defs flag
 // `feigned` -> Regiment.feigned -> Command.kiteRegiments): they keep
@@ -6,14 +6,12 @@
 // pursuers out of formation. Siege engineers borrow the onager.
 import { W_SPEAR, W_SWORD, W_BOW, SH_ROUND, SH_NONE } from '../anim/human.js';
 import { K_CAV, K_ENG, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('mongol0', {
   bMode: 'epithet',
   nick: [['隻眼', 'eyepatch'], ['禿頭', 'bald'], ['蒼き狼', null], ['鉄蹄', null], ['疾風', null], ['鷹', null], ['嵐', null], ['千里馬', null], ['沈黙', null], ['笑顔', null], ['傷痕', null], ['早馬', null], ['長髪', null], ['老兵', null], ['若者', null], ['赤毛', 'redhair']],
@@ -25,13 +23,8 @@ registerNameSet('mongol0', {
 });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0x6a4a28); L.armor = jit(0x7a6a54, 0.05); L.shield = jit(0x8a6a30); }
-  else { L.tunic = jit(0x4a3a5a); L.armor = jit(0x6a6a72, 0.05); L.shield = jit(0x5a4a7a); }
-  L.helm = 3; L.helmCol = jit(0x9a7a4a); L.crest = null;   // fur-trimmed cap profile
-  L.helmProfile = 'fur';
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.7);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
+  const L = eraLook(team, role, [[0x6a4a28, 0x7a6a54, 0x8a6a30], [0x4a3a5a, 0x6a6a72, 0x5a4a7a]], { helm: 3, helmCol: 0x9a7a4a, hips: 0.7 });
+  L.helmProfile = 'fur';   // fur-trimmed cap
   return L;
 }
 const TYPES_MG = {

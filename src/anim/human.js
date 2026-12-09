@@ -14,7 +14,7 @@ export const J = {
 export const NJ = 18;
 
 export const W_SWORD = 0, W_SPEAR = 1, W_BOW = 2, W_AXE = 3, W_MACE = 4, W_PIKE = 5,
-  W_GUN = 12, W_HANDGUN = 13, W_LANCE = 14, W_FIRELANCE = 15, W_FLAME = 16,   // era-pack weapons (phase 2+)
+  W_GUN = 12, W_HANDGUN = 13, W_LANCE = 14, W_FIRELANCE = 15, W_FLAME = 16,   // era-pack weapons
   W_CANNON = 18, W_FIREBOW = 19, W_LONGBOW = 20, W_MACUAH = 21,
   W_JAV = 6, W_SLING = 7, W_XBOW = 8, W_HAMMER = 9, W_BANNER = 10, W_NONE = 11, W_DAGGER = 22;
 export const SH_NONE = 0, SH_ROUND = 1, SH_RECT = 2, SH_SMALL = 3;

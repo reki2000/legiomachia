@@ -1,4 +1,4 @@
-// Phase 7: Carthage, sister pack to Rome. Massed war elephants,
+// Carthage, sister pack to Rome. Massed war elephants,
 // Numidian javelin cavalry, camels in the desert (field reskin), and
 // a Cannae scenario hook: at the start of a field battle the
 // Carthaginian cavalry wings receive timed orders to swing wide
@@ -9,13 +9,10 @@
 import { L } from '../i18n.js';
 import { W_SPEAR, W_SWORD, W_JAV, SH_ROUND, SH_SMALL } from '../anim/human.js';
 import { K_INF, K_CAV, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
 import { fieldArmy } from './deploy.js';
+import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('carthage0', {
   bMode: 'epithet',
   nick: [['隻眼', 'eyepatch'], ['若獅子', null], ['象使い', null], ['砂漠の狐', null], ['鉄拳', null], ['沈黙', null], ['笑顔', null], ['傷痕', null], ['早足', null], ['長駆', null], ['大男', null], ['老師', null], ['赤毛', 'redhair'], ['禿頭', 'bald'], ['商人', null], ['船長', null]],
@@ -27,14 +24,7 @@ registerNameSet('carthage0', {
 });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0xe0d8c8); L.armor = jit(0x9a7a4a, 0.05); L.shield = jit(0xb03030); }
-  else { L.tunic = jit(0xd8c8a8); L.armor = jit(0x8a8a92, 0.04); L.shield = jit(0x3060a0); }
-  L.helm = 2; L.helmCol = jit(0xa8843c); L.crest = null;
-  if (role === 'officer' || role === 'general') L.crest = jit(0xd8b040);
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.74);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
-  return L;
+  return eraLook(team, role, [[0xe0d8c8, 0x9a7a4a, 0xb03030], [0xd8c8a8, 0x8a8a92, 0x3060a0, 0.04]], { helm: 2, helmCol: 0xa8843c, crest: 0xd8b040, hips: 0.74 });
 }
 const TYPES_CA = {
   ca_spear: { kind: K_INF, name: L('カルタゴ槍兵', "Carthaginian Spearmen"), weapon: W_SPEAR, hp: 125, run: 5.4, march: 1.9, mass: 80, chargeDist: 50, disc: 0.6, radius: 0.34 },

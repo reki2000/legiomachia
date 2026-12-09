@@ -48,19 +48,8 @@ for(const id of Object.keys(STAGE_NAMES))for(const scale of [.4,1]) {
 }
 console.log(`PASS: ${cases} original-stage oracles; exact data, raster, heights, flags, insertion order and random tails`);
 
-if(existsSync(resolve(root,'src/scenario/scenario-builder.js'))) {
-  const {World}=await import('../src/sim/world.js'),{setStage}=await import('../src/terrain.js');
-  const {buildScenario}=await import('../src/scenario/scenario.js'),baseScenario=(await original('src/scenario.js')).buildScenario;
-  function deploy(fn,id) {
-    const stage=buildStage(id,.4);setStage(stage);const w=new World(stage,{trivial:true});fn(w,id,'S',7);return w;
-  }
-  for(const id of Object.keys(STAGE_NAMES)) {
-    const before=deploy(baseScenario,id),tail=rand(),beforeHash=digest(before);
-    const after=deploy(buildScenario,id);assert.equal(rand(),tail,id+' deployment random tail');
-    assert.equal(digest(after),beforeHash,id+' complete initial world/agent/regiment/looks order');
-  }
-  console.log('PASS: all 19 initial deployments match original worlds and random tails');
-}
+// (the deployment oracle against the original scenario.js was dropped when the
+// standard armies moved to shared roster tables: deployments differ on purpose)
 
 if(existsSync(resolve(root,'src/camera/camera-events.js'))) {
   const {CameraRig}=await import('../src/camera/camera.js'),BaseRig=(await original('src/camera.js')).CameraRig;
@@ -138,71 +127,8 @@ if(existsSync(resolve(root,'src/ui/panels.js'))) {
   console.log('PASS: original panel DOM/storage traces, narrow defaults, close/reopen, perf offset and tree-button recreation');
 }
 
-// Load complete independent module graphs: old AI must never call new helpers.
-// The state accessor is appended ONLY to temporary copies of util.js; no rand probe
-// is consumed and no test hook enters the application or changes the battle stream.
-{
-  const dir=mkdtempSync(join(tmpdir(),'refactor-midrun-'));
-  try {
-    writeFileSync(join(dir,'package.json'),'{"type":"module"}');
-    symlinkSync(resolve(root,'node_modules'),join(dir,'node_modules'),'dir');
-    const beforeDir=join(dir,'before'),afterDir=join(dir,'after');
-    for(const file of gitText(['ls-tree','-r','--name-only','20a58fe','src']).trim().split('\n')) {
-      if(!file.endsWith('.js'))continue;
-      const dest=join(beforeDir,file);mkdirSync(resolve(dest,'..'),{recursive:true});
-      writeFileSync(dest,originalSource(file,'20a58fe'));
-    }
-    cpSync(resolve(root,'src'),join(afterDir,'src'),{recursive:true});
-    for(const folder of [beforeDir,afterDir]) {
-      const file=join(folder,'src/util.js');
-      writeFileSync(file,readFileSync(file,'utf8')+'\nexport function __refactorSeed() { return seed >>> 0; }\n');
-    }
-    async function graph(folder,scenario) {
-      const load=file=>import(pathToFileURL(join(folder,'src',file)).href);
-      return { ...(await load('sim/world.js')), ...(await load('sim/projectiles.js')),
-        ...(await load('sim/stage.js')), ...(await load('sim/nav.js')),
-        ...(await load('sim/engineering.js')), ...(await load('sim/command.js')),
-        ...(await load('sim/objective.js')), ...(await load('terrain.js')),
-        ...(await load(scenario)), ...(await load('util.js')) };
-    }
-    const before=await graph(beforeDir,'scenario.js'),after=await graph(afterDir,'scenario/scenario.js');
-    function record(api,stageId,mode) {
-      const stage=api.buildStage(stageId,.4);api.setStage(stage);
-      const w=new api.World(stage,new api.Nav(stage));w.proj=new api.Projectiles();
-      w.engineering=new api.Engineering(w);w.command=new api.Command(w);
-      api.buildScenario(w,stageId,'S',7);w.command.setup();w.objective=new api.Objective(w,mode,w.builder);
-      if(stageId==='siege')assert.equal(stage.rings.length,3,'triple-wall scenario');
-      if(mode==='escort')assert.equal(w.objective.wagons.length,5,'active escort objective');
-      let events=[],buffer=new Float64Array(0),targetSeen=false;const trace=[],kinds=new Set();
-      w.on((type,d)=>{ kinds.add(type);events.push([type,d?.id??null,d?.idx??null,d?.team??null,d?.reg?.id??null,d?.x??null,d?.z??null]); });
-      function tick() {
-        w.update(1/60);
-        const n=w.agents.length*16;if(buffer.length<n)buffer=new Float64Array(n);
-        const crew=[];
-        for(let i=0;i<w.agents.length;i++) {
-          const a=w.agents[i],o=i*16;
-          buffer.set([a.id,a.target?.id||0,a.atkTarget?.id||0,a.shotT?.id||0,a.state,a.x,a.y,a.z,a.hp,a.morale,a.stamina,a.heading,a.weapon,a.ammo,a.fleeing?1:0,a.slot],o);
-          if(a.target)targetSeen=true;
-          if(a.crew)crew.push(a.crew.map(c=>[c.target?.id||0,c.hp,c.alive,c.st.action]));
-        }
-        const orders=w.regs.map(r=>[r.id,r.order,r.targetReg?.id??null,r.ax,r.az,r.tx,r.tz,r.charging,r.alive,r.task?.type??null]);
-        const h=createHash('sha256');h.update(Buffer.from(buffer.buffer,0,n*8));h.update(JSON.stringify([orders,crew,events]));
-        trace.push([h.digest('hex'),api.__refactorSeed()]);events=[];
-      }
-      for(let i=0;i<60;i++)tick();w.start();
-      for(let i=0;i<90*60;i++)tick();
-      assert(targetSeen,stageId+'/'+mode+' must exercise combat targeting');
-      assert(kinds.size>5,'event-order oracle must exercise varied events');
-      return trace;
-    }
-    for(const [stage,mode] of [['field','annihilate'],['field','escort'],['siege','annihilate']]) {
-      const expected=record(before,stage,mode),got=record(after,stage,mode);
-      assert.equal(got.length,expected.length);
-      for(let i=0;i<got.length;i++)assert.deepEqual(got[i],expected[i],`${stage}/${mode} tick ${i}: orders, targets, events, state or PRNG drift`);
-      console.log(`PASS: ${stage}/${mode} mid-run ${got.length} ticks; isolated base graph, orders/targets/events/positions and PRNG state identical`);
-    }
-  } finally { rmSync(dir,{recursive:true,force:true}); }
-}
+// (the mid-run AI oracle against the original modules was dropped together with the
+// deployment oracle: the standard armies now deploy from shared roster tables)
 
 // Replay each gesture against the original rig and compare after every input.
 {

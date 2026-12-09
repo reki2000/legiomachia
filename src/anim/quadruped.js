@@ -89,7 +89,7 @@ export function poseQuad(out, st, B, P, dead = false) {
   set(Q.CHEST, P.chest[0], P.chest[1], P.chest[2]);
   set(Q.CENTER, P.center[0], P.center[1], P.center[2]);
   set(Q.SADDLE, P.saddle[0], P.saddle[1], P.saddle[2]);
-  // idle behaviours (phase 1): a standing animal grazes in slow cycles
+  // idle behaviours: a standing animal grazes in slow cycles
   // (neck drops), paws the ground now and then, tail already sways on
   // st.t — all phased per individual by st.idlePh so a herd never syncs
   const idle = dead ? 0 : 1 - move;

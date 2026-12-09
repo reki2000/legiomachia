@@ -222,7 +222,6 @@ export function buildTerrain(scene, stage) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   const mesh = new THREE.Mesh(geo, mat);
   group.add(mesh);
-  buildGroundPaint(group, stage);
   buildRoadsAndSquares(group, stage, pal);
 
   const deepSea = new THREE.Color(0x1f4b6e), deepRiv = new THREE.Color(0x255675);
@@ -314,49 +313,6 @@ function tangent(P, i) {
   return [dx / dl, dz / dl];
 }
 
-// Ground paint (siege, farmland): terrain-conforming field patches and hedge ribbons,
-// lifted a few cm off the ground with a polygon offset so they never z-fight the height field.
-// Road ribbons (color 0x8f7350) are upgraded in buildRoadsAndSquares with crisp verges and ruts.
-function buildGroundPaint(group, stage) {
-  const GP = stage.groundPaint;
-  if (!GP) return;
-  const mat = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const ribbonGeo = (pts, w) => {
-    const P = resample(pts, 3);
-    const pos = new Float32Array(P.length * 6);
-    for (let i = 0; i < P.length; i++) {
-      const [x, z] = P[i], [dx, dz] = tangent(P, i);
-      const px = -dz * w / 2, pz = dx * w / 2;
-      pos.set([x + px, stage.terrain(x + px, z + pz) + 0.07, z + pz], i * 6);
-      pos.set([x - px, stage.terrain(x - px, z - pz) + 0.07, z - pz], i * 6 + 3);
-    }
-    const idx = [];
-    for (let i = 0; i + 1 < P.length; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setIndex(idx);
-    g.computeVertexNormals();
-    return g;
-  };
-  for (const r of GP.ribbons) {
-    if (r.color === 0x8f7350) continue; // rendered with crisp verges/ruts in buildRoadsAndSquares
-    const m = new THREE.Mesh(ribbonGeo(r.pts, r.w), mat(r.color));
-    m.renderOrder = 1;
-    group.add(m);
-  }
-  for (const p of GP.patches) {
-    const g = new THREE.PlaneGeometry(p.w, p.d, Math.max(2, Math.round(p.w / 7)), Math.max(2, Math.round(p.d / 7)));
-    g.rotateX(-Math.PI / 2); g.rotateY(p.rot);
-    const pa = g.attributes.position;
-    for (let i = 0; i < pa.count; i++) pa.setY(i, stage.terrain(p.cx + pa.getX(i), p.cz + pa.getZ(i)) + 0.06);
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat(p.color));
-    m.position.set(p.cx, 0, p.cz);
-    m.renderOrder = 1;
-    group.add(m);
-  }
-}
-
 // Crisp bordered roads, town streets, and paved/packed-earth squares merged into one static
 // vertex-colored mesh (zero per-frame cost, 1 draw call). Each road has a 6-point cross-section
 // (dark verge/curb -> wheel rut/gutter -> crown -> wheel rut/gutter -> dark verge/curb).
@@ -369,39 +325,31 @@ function buildRoadsAndSquares(group, stage, pal) {
   };
   const shade = (x, z) => 0.95 + 0.09 * (0.5 + 0.5 * Math.sin(x * 0.13 + z * 0.17));
 
-  // Bordered terrain-conforming ribbon: paved=true uses era stone + curb; paved=false uses packed earth + wheel ruts
-  const addRibbon = (pts, w, paved = false, lift = 0.075) => {
-    if (pts.length < 2) return;
-    const P = resample(pts, 4);
+  // Terrain-conforming strip along a polyline: one row of vertices per resampled
+  // point, at the cross-section offsets `offs` (fractions of w) coloured `cols`.
+  const strip = (pts, w, step, lift, offs, cols, shaded) => {
+    const P = resample(pts, step);
     if (P.length < 2) return;
-    cMid.setHex(paved ? pal.paved : pal.road);
-    cRut.setHex(paved ? pal.paved : pal.rut);
-    if (paved) cRut.multiplyScalar(0.92);
-    cEdge.setHex(paved ? pal.curb : pal.verge);
-    const offs = [-0.5, -0.37, -0.17, 0.17, 0.37, 0.5];
-    const cols = [cEdge, cRut, cMid, cMid, cRut, cEdge];
-    const rows = [];
-    for (let i = 0; i < P.length; i++) {
-      const [x, z] = P[i], [dx, dz] = tangent(P, i);
-      const px = -dz * w, pz = dx * w;
-      const sh = shade(x, z);
-      const row = [];
-      for (let j = 0; j < offs.length; j++) {
-        const vx = x + px * offs[j], vz = z + pz * offs[j];
-        const vy = stage.terrain(vx, vz) + lift;
-        const cc = tmp.copy(cols[j]).multiplyScalar(sh).clone();
-        row.push([vx, vy, vz, cc]);
-      }
-      rows.push(row);
-    }
+    const rows = P.map((p, i) => {
+      const [x, z] = p, [dx, dz] = tangent(P, i), px = -dz * w, pz = dx * w, sh = shaded ? shade(x, z) : 1;
+      return offs.map((o, j) => { const vx = x + px * o, vz = z + pz * o; return [vx, stage.terrain(vx, vz) + lift, vz, cols[j].clone().multiplyScalar(sh)]; });
+    });
     for (let i = 0; i + 1 < rows.length; i++) {
       const r0 = rows[i], r1 = rows[i + 1];
-      for (let j = 0; j < offs.length - 1; j++) {
+      for (let j = 0; j + 1 < offs.length; j++) {
         const a = r0[j], b = r0[j + 1], c = r1[j], d = r1[j + 1];
         pushTri(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], a[3], b[3], c[3]);
         pushTri(b[0], b[1], b[2], d[0], d[1], d[2], c[0], c[1], c[2], b[3], d[3], c[3]);
       }
     }
+  };
+  // Bordered road: paved=true uses era stone + curb; paved=false uses packed earth + wheel ruts
+  const addRibbon = (pts, w, paved = false, lift = 0.075) => {
+    cMid.setHex(paved ? pal.paved : pal.road);
+    cRut.setHex(paved ? pal.paved : pal.rut);
+    if (paved) cRut.multiplyScalar(0.92);
+    cEdge.setHex(paved ? pal.curb : pal.verge);
+    strip(pts, w, 4, lift, [-0.5, -0.37, -0.17, 0.17, 0.37, 0.5], [cEdge, cRut, cMid, cMid, cRut, cEdge], true);
   };
 
   // Bordered terrain-conforming circular/polygonal square or plaza with a crisp curb/verge rim
@@ -448,10 +396,25 @@ function buildRoadsAndSquares(group, stage, pal) {
   const S = stage.S;
   const cityPaved = pal.stone;
 
-  // Upgrade road ribbons from stage.groundPaint (siege castle road/spur, farmland country lanes)
-  if (stage.groundPaint && stage.groundPaint.ribbons) {
-    for (const r of stage.groundPaint.ribbons) {
+  // Ground paint (siege, farmland): field patches and hedge ribbons a few cm off the ground;
+  // its road ribbons (color 0x8f7350) become bordered roads (siege castle road, country lanes)
+  const GP = stage.groundPaint;
+  if (GP) {
+    for (const r of GP.ribbons) {
       if (r.color === 0x8f7350) addRibbon(r.pts, r.w * 1.15, false, 0.075);
+      else { const c = new THREE.Color(r.color); strip(r.pts, r.w / 2, 3, 0.07, [-1, 1], [c, c], false); }
+    }
+    for (const p of GP.patches) {
+      const c = new THREE.Color(p.color), nx = Math.max(2, Math.round(p.w / 7)), nz = Math.max(2, Math.round(p.d / 7));
+      const cs = Math.cos(p.rot), sn = Math.sin(p.rot), V = [];
+      for (let i = 0; i <= nz; i++) for (let k = 0; k <= nx; k++) {
+        const u = (k / nx - 0.5) * p.w, v = (i / nz - 0.5) * p.d, x = p.cx + u * cs + v * sn, z = p.cz - u * sn + v * cs;
+        V.push([x, stage.terrain(x, z) + 0.06, z]);
+      }
+      for (let i = 0; i < nz; i++) for (let k = 0; k < nx; k++) {
+        const a = V[i * (nx + 1) + k], b = V[i * (nx + 1) + k + 1], d = V[(i + 1) * (nx + 1) + k], e = V[(i + 1) * (nx + 1) + k + 1];
+        pushTri(...a, ...b, ...d, c, c, c); pushTri(...b, ...e, ...d, c, c, c);
+      }
     }
   }
 
