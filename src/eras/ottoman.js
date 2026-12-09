@@ -100,7 +100,7 @@ function deployOttoman(b, st, team) {
   }
   return false;
 }
-deployOttoman.handles = st => st.kind === 'field' || st.kind === 'siege';
+deployOttoman.handles = st => st.kind === 'field' || (st.kind === 'siege' && !!st.rings); // castle deploy needs the concentric rings (not wallpass)
 export const ottoman = {
   id: 'ottoman', name: L('オスマン vs ビザンツ', 'Ottomans vs Byzantium'),
   factions: [{ name: L('オスマン軍', 'Ottomans'), names: 'ottoman0' }, { name: L('ビザンツ軍', 'Byzantines'), names: 'byzantine0' }],

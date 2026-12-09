@@ -118,7 +118,7 @@ function deploy(b, st, team) {
   return false;
 }
 
-deploy.handles = st => st.kind === 'field' || st.kind === 'siege';
+deploy.handles = st => st.kind === 'field' || (st.kind === 'siege' && !!st.rings); // castle deploy needs the concentric rings (not wallpass)
 
 export const japan = {
   id: 'japan', name: L('戦国日本', "Sengoku Japan"),
