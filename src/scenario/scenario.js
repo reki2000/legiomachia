@@ -59,10 +59,7 @@ function farmland(b, st) {
   b.reg(0, 'cav', 8, 3, X(-150), -96 * S, L('騎兵 右翼', 'Cavalry Right Wing'), { wing: L('右翼', 'Right wing'), q: 0.6 });
   b.reg(0, 'cav', 8, 3, X(150), -96 * S, L('騎兵 左翼', 'Cavalry Left Wing'), { wing: L('左翼', 'Left wing'), q: 0.6 });
   b.reg(0, 'dog', 8, 2, X(-76), -92 * S, L('モロシアン犬', 'Molossian Hounds'), { wing: L('右翼', 'Right wing'), q: 0.6 });
-  b.officer(0, L('右翼', 'Right wing'), X(-110), -106 * S, L('右翼将', 'Right wing commander'));
-  b.officer(0, L('中央', 'Centre'), 0, -116 * S, L('中央将', 'Centre commander'));
-  b.officer(0, L('左翼', 'Left wing'), X(110), -106 * S, L('左翼将', 'Left wing commander'));
-  b.officer(0, L('予備', 'Reserve'), 0, -124 * S, L('予備将', 'Reserve commander'));
+  b.officers(0, ['R', X(-110), -106 * S], ['C', 0, -116 * S], ['L', X(110), -106 * S], ['Res', 0, -124 * S]);
   b.general(0, 0, -132 * S, 6);
 
   // Blue: north of the stream, holding the central and eastern hamlets
@@ -76,10 +73,7 @@ function farmland(b, st) {
   b.reg(1, 'hcav', 8, 3, X(-150), 96 * S, L('弓騎兵', 'Horse Archers'), { wing: L('右翼', 'Right wing') });
   b.reg(1, 'cata', 8, 3, X(152), 96 * S, L('重装騎兵', 'Cataphracts'), { wing: L('左翼', 'Left wing'), q: 0.75 });
   b.reg(1, 'sword', 14, 6, 0, 118 * S, L('徴募兵', 'Levies'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.25 });
-  b.officer(1, L('右翼', 'Right wing'), X(-112), 124 * S, L('右翼将', 'Right wing commander'));
-  b.officer(1, L('中央', 'Centre'), 0, 114 * S, L('中央将', 'Centre commander'));
-  b.officer(1, L('左翼', 'Left wing'), X(112), 106 * S, L('左翼将', 'Left wing commander'));
-  b.officer(1, L('予備', 'Reserve'), 0, 128 * S, L('予備将', 'Reserve commander'));
+  b.officers(1, ['R', X(-112), 124 * S], ['C', 0, 114 * S], ['L', X(112), 106 * S], ['Res', 0, 128 * S]);
   b.general(1, 0, 136 * S, 6);
 }
 
@@ -103,10 +97,7 @@ function coastal(b, st) {
   b.reg(0, 'cav', 8, 3, X(-138), z0 + 4, L('騎兵 右翼', 'Cavalry Right Wing'), { wing: L('右翼', 'Right wing'), q: 0.6 });
   b.reg(0, 'cav', 8, 3, X(68), z0 + 6, L('騎兵 左翼', 'Cavalry Left Wing'), { wing: L('左翼', 'Left wing'), q: 0.6 });
   b.reg(0, 'dog', 8, 2, X(-116), z0 - 4, L('モロシアン犬', 'Molossian Hounds'), { wing: L('右翼', 'Right wing'), q: 0.6 });
-  b.officer(0, L('右翼', 'Right wing'), X(-100), z0 - 10, L('右翼将', 'Right wing commander'));
-  b.officer(0, L('中央', 'Centre'), X(-10), z0 - 12, L('中央将', 'Centre commander'));
-  b.officer(0, L('左翼', 'Left wing'), X(60), z0 - 10, L('左翼将', 'Left wing commander'));
-  b.officer(0, L('予備', 'Reserve'), X(-40), z0 - 16, L('予備将', 'Reserve commander'));
+  b.officers(0, ['R', X(-100), z0 - 10], ['C', X(-10), z0 - 12], ['L', X(60), z0 - 10], ['Res', X(-40), z0 - 16]);
   b.general(0, X(-10), z0 - 18, 6);
 
   // Blue: defending army arrayed on the open coastal plain north of the dunes & lagoon
@@ -123,10 +114,7 @@ function coastal(b, st) {
   b.reg(1, 'hcav', 8, 3, X(-150), z1 + 18, L('弓騎兵', 'Horse Archers'), { wing: L('右翼', 'Right wing') });
   b.reg(1, 'cata', 8, 3, X(92), z1 + 28, L('重装騎兵', 'Cataphracts'), { wing: L('左翼', 'Left wing'), q: 0.75 });
   b.reg(1, 'sword', 14, 6, X(-18), z1 + 42, L('徴募兵', 'Levies'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.25 });
-  b.officer(1, L('右翼', 'Right wing'), X(-110), z1 + 26, L('右翼将', 'Right wing commander'));
-  b.officer(1, L('中央', 'Centre'), X(-18), z1 + 32, L('中央将', 'Centre commander'));
-  b.officer(1, L('左翼', 'Left wing'), X(72), z1 + 34, L('左翼将', 'Left wing commander'));
-  b.officer(1, L('予備', 'Reserve'), X(-18), z1 + 52, L('予備将', 'Reserve commander'));
+  b.officers(1, ['R', X(-110), z1 + 26], ['C', X(-18), z1 + 32], ['L', X(72), z1 + 34], ['Res', X(-18), z1 + 52]);
   b.general(1, X(-18), z1 + 58, 6);
 }
 
@@ -145,8 +133,7 @@ function ambush(b, st) {
   b.reg(0, 'spear', 14, 6, 0, -146, L('槍兵隊', "Spearmen"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.7 });
   b.reg(0, 'cav', 6, 2, 0, -176, L('騎兵', "Cavalry"), { wing: L('予備', "Reserve"), role: 'reserve' });
   b.reg(0, 'engineer', 8, 2, 6, -196, L('工兵隊', "Engineers"), { wing: L('予備', "Reserve"), role: 'reserve' });
-  b.officer(0, L('中央', "Centre"), 0, -108, L('中央将', "Centre commander"));
-  b.officer(0, L('予備', "Reserve"), 0, -186, L('予備将', "Reserve commander"));
+  b.officers(0, ['C', 0, -108], ['Res', 0, -186]);
   b.general(0, 0, -214, 5);
   // Blue: missile troops on both slopes, heavy foot ready to drop into the neck
   for (const sd of [-1, 1]) {
@@ -159,9 +146,7 @@ function ambush(b, st) {
   b.reg(1, 'spear', 14, 6, 0, 66, L('出口槍兵', "Exit Spearmen"), { wing: L('中央', "Centre"), q: 0.6 });
   b.reg(1, 'hcav', 8, 3, -30, 96, L('弓騎兵', "Horse Archers"), { wing: L('左翼', "Left wing") });
   b.reg(1, 'cata', 8, 3, 34, 100, L('重装騎兵', "Cataphracts"), { wing: L('右翼', "Right wing"), q: 0.8 });
-  b.officer(1, L('左翼', "Left wing"), -half(20) - 4, 20, L('左翼将', "Left wing commander"));
-  b.officer(1, L('右翼', "Right wing"), half(20) + 4, 20, L('右翼将', "Right wing commander"));
-  b.officer(1, L('中央', "Centre"), 0, 84, L('中央将', "Centre commander"));
+  b.officers(1, ['L', -half(20) - 4, 20], ['R', half(20) + 4, 20], ['C', 0, 84]);
   b.general(1, 0, 122, 5);
 }
 
@@ -201,10 +186,7 @@ function field(b, o = {}) {
   b.reg(0, 'cav', 8, 3, X(104), Z(-62), L('騎兵 左翼', "Cavalry Left Wing"), { wing: L('左翼', "Left wing"), q: 0.6 });
   b.reg(0, 'engineer', 8, 2, X(0), Z(-104), L('工兵隊', "Engineers"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.5 });
   b.reg(0, 'onager', 2, 1, X(0), Z(-112), L('投石機', "Onager"), { wing: L('予備', "Reserve"), role: 'reserve', fixed: true });
-  b.officer(0, L('右翼', "Right wing"), X(-70), Z(-85), L('右翼将', "Right wing commander"));
-  b.officer(0, L('中央', "Centre"), X(0), Z(-80), L('中央将', "Centre commander"));
-  b.officer(0, L('左翼', "Left wing"), X(70), Z(-85), L('左翼将', "Left wing commander"));
-  b.officer(0, L('予備', "Reserve"), X(0), Z(-120), L('予備将', "Reserve commander"));
+  b.officers(0, ['R', X(-70), Z(-85)], ['C', X(0), Z(-80)], ['L', X(70), Z(-85)], ['Res', X(0), Z(-120)]);
   b.general(0, X(0), Z(-130), 6);
 
   // Blue: the Eastern kingdom
@@ -221,10 +203,7 @@ function field(b, o = {}) {
   b.reg(1, 'cata', 8, 3, X(108), Z(80), L('重装騎兵', "Cataphracts"), { wing: L('右翼', "Right wing"), q: 0.8 });
   b.reg(1, 'mace', 14, 6, X(0), Z(94), L('徴募兵', "Levies"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.25 });
   b.reg(1, 'engineer', 8, 2, X(0), Z(104), L('工兵隊', "Engineers"), { wing: L('予備', "Reserve"), role: 'reserve' });
-  b.officer(1, L('左翼', "Left wing"), X(-80), Z(88), L('左翼将', "Left wing commander"));
-  b.officer(1, L('中央', "Centre"), X(0), Z(84), L('中央将', "Centre commander"));
-  b.officer(1, L('右翼', "Right wing"), X(80), Z(88), L('右翼将', "Right wing commander"));
-  b.officer(1, L('予備', "Reserve"), X(20), Z(112), L('予備将', "Reserve commander"));
+  b.officers(1, ['L', X(-80), Z(88)], ['C', X(0), Z(84)], ['R', X(80), Z(88)], ['Res', X(20), Z(112)]);
   b.general(1, X(0), Z(124), 6);
 }
 
@@ -249,10 +228,7 @@ function river(b, st) {
   b.reg(1, 'ele', Math.max(2, Math.round(4 * b.sq)), 1, 0, 72, L('戦象隊', "War Elephants"), { wing: L('予備', "Reserve"), role: 'reserve', fixed: true });
   b.reg(1, 'mace', 14, 6, X(-50), 76, L('徴募兵', "Levies"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.3 });
   b.reg(1, 'cata', 8, 3, X(50), 82, L('重装騎兵', "Cataphracts"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.8 });
-  b.officer(1, L('左翼', "Left wing"), wb + 30, 62, L('左翼将', "Left wing commander"));
-  b.officer(1, L('中央', "Centre"), 0, 56, L('中央将', "Centre commander"));
-  b.officer(1, L('右翼', "Right wing"), fd - 20, 62, L('右翼将', "Right wing commander"));
-  b.officer(1, L('予備', "Reserve"), 10, 94, L('予備将', "Reserve commander"));
+  b.officers(1, ['L', wb + 30, 62], ['C', 0, 56], ['R', fd - 20, 62], ['Res', 10, 94]);
   b.general(1, 0, 106, 6);
   // Red must cross
   b.reg(0, 'sword', 16, 7, X(-34), -52, L('第1大隊', "1st Cohort"), { wing: L('中央', "Centre"), q: 0.6 });
@@ -269,10 +245,7 @@ function river(b, st) {
   b.reg(0, 'engineer', 10, 2, X(70), -58, L('架橋工兵', "Bridge Engineers"), { wing: L('予備', "Reserve") });
   b.reg(0, 'onager', 2, 1, 0, -66, L('投石機', "Onager"), { wing: L('中央', "Centre"), fixed: true });
   b.reg(0, 'dog', 10, 2, X(-70), -62, L('軍用犬', "War Hounds"), { wing: L('右翼', "Right wing") });
-  b.officer(0, L('右翼', "Right wing"), wb + 20, -74, L('右翼将', "Right wing commander"));
-  b.officer(0, L('中央', "Centre"), 0, -72, L('中央将', "Centre commander"));
-  b.officer(0, L('左翼', "Left wing"), fd - 20, -76, L('左翼将', "Left wing commander"));
-  b.officer(0, L('予備', "Reserve"), 20, -96, L('予備将', "Reserve commander"));
+  b.officers(0, ['R', wb + 20, -74], ['C', 0, -72], ['L', fd - 20, -76], ['Res', 20, -96]);
   b.general(0, 0, -110, 6);
   // more pontoon companies where there is no bridge
   const extra = id === 'bridge' ? [-60] : [];
@@ -309,10 +282,7 @@ function harbor(b, st) {
   b.reg(1, 'ele', Math.max(2, Math.round(4 * b.sq)), 1, 0, H.townZ1 + Z(20), L('戦象隊', "War Elephants"), { wing: L('予備', "Reserve"), role: 'reserve', fixed: true });
   b.reg(1, 'mace', 14, 6, -60 * S, H.townZ1 + Z(22), L('徴募兵', "Levies"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.3 });
   b.reg(1, 'cata', 8, 3, 64 * S, H.townZ1 + Z(26), L('重装騎兵', "Cataphracts"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.8 });
-  b.officer(1, L('左翼', "Left wing"), -E - X(40), Z(-12), L('左翼将', "Left wing commander"));
-  b.officer(1, L('中央', "Centre"), 0, H.square.z + Z(14), L('中央将', "Centre commander"));
-  b.officer(1, L('右翼', "Right wing"), E + X(40), Z(-12), L('右翼将', "Right wing commander"));
-  b.officer(1, L('予備', "Reserve"), 20 * S, H.townZ1 + Z(38), L('予備将', "Reserve commander"));
+  b.officers(1, ['L', -E - X(40), Z(-12)], ['C', 0, H.square.z + Z(14)], ['R', E + X(40), Z(-12)], ['Res', 20 * S, H.townZ1 + Z(38)]);
   b.general(1, 0, H.townZ1 + Z(48), 6);
   // Red: two landings, west and east of the harbour
   const zf = Z(-96);
@@ -329,9 +299,7 @@ function harbor(b, st) {
   b.reg(0, 'cav', 8, 3, E + X(104), zf - Z(20), L('騎兵', "Cavalry"), { wing: L('左翼', "Left wing") });
   b.reg(0, 'spear', 16, 5, -E - X(44), zf - Z(18), L('古参兵', "Veterans"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.9 });
   b.reg(0, 'sword', 14, 5, E + X(44), zf - Z(18), L('海兵隊', "Marines"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.75 });
-  b.officer(0, L('右翼', "Right wing"), -E - X(10), zf - Z(14), L('右翼将', "Right wing commander"));
-  b.officer(0, L('左翼', "Left wing"), E + X(10), zf - Z(14), L('左翼将', "Left wing commander"));
-  b.officer(0, L('予備', "Reserve"), E + X(74), zf - Z(22), L('予備将', "Reserve commander"));
+  b.officers(0, ['R', -E - X(10), zf - Z(14)], ['L', E + X(10), zf - Z(14)], ['Res', E + X(74), zf - Z(22)]);
   b.general(0, -E - X(74), zf - Z(18), 6);
   // and all of them are still out at sea
   b.w.landing = new Landing(b.w);
@@ -378,10 +346,7 @@ function wallpass(b, st) {
   b.reg(0, 'sword', 16, 5, 0, C.z0 - 66, L('古参兵', 'Veterans'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.8 });
   b.reg(0, 'onager', 3, 1, 0, C.z0 - 78, L('投石機隊', 'Onager Battery'), { wing: L('中央', 'Centre'), fixed: true });
   b.reg(0, 'cav', 6, 2, X(-70), C.z0 - 66, L('騎兵', 'Cavalry'), { wing: L('予備', 'Reserve'), role: 'reserve' });
-  b.officer(0, L('右翼', 'Right wing'), X(-56), C.z0 - 58, L('右翼将', 'Right wing commander'));
-  b.officer(0, L('中央', 'Centre'), 0, C.z0 - 56, L('中央将', 'Centre commander'));
-  b.officer(0, L('左翼', 'Left wing'), X(56), C.z0 - 58, L('左翼将', 'Left wing commander'));
-  b.officer(0, L('予備', 'Reserve'), 0, C.z0 - 88, L('予備将', 'Reserve commander'));
+  b.officers(0, ['R', X(-56), C.z0 - 58], ['C', 0, C.z0 - 56], ['L', X(56), C.z0 - 58], ['Res', 0, C.z0 - 88]);
   b.general(0, 0, C.z0 - 98, 6);
 }
 
@@ -450,10 +415,7 @@ function siege(b, st) {
   b.reg(0, 'onager', 4, 1, 0, -48, L('投石機隊', "Onager Battery"), { wing: L('中央', "Centre"), fixed: true });
   b.reg(0, 'cav', 8, 3, X(-120), -40, L('騎兵', "Cavalry"), { wing: L('予備', "Reserve"), role: 'reserve' });
   b.reg(0, 'dog', 10, 2, X(120), -36, L('軍用犬', "War Hounds"), { wing: L('予備', "Reserve"), role: 'reserve' });
-  b.officer(0, L('右翼', "Right wing"), X(-70), -40, L('右翼将', "Right wing commander"));
-  b.officer(0, L('中央', "Centre"), 0, -36, L('中央将', "Centre commander"));
-  b.officer(0, L('左翼', "Left wing"), X(70), -40, L('左翼将', "Left wing commander"));
-  b.officer(0, L('予備', "Reserve"), X(-20), -70, L('予備将', "Reserve commander"));
+  b.officers(0, ['R', X(-70), -40], ['C', 0, -36], ['L', X(70), -40], ['Res', X(-20), -70]);
   b.general(0, 0, -80, 6);
 }
 

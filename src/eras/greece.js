@@ -73,7 +73,7 @@ function deployGreece(b, st, team) {
       b.reg(0, 'gr_phalanx', 20, 10, 0, -2, L('ファランクス', "Phalanx"), { wing: L('中央', "Centre"), q: 0.8, fixed: true });
       b.reg(0, 'gr_spartan', 12, 5, 0, -14, L('スパルタ精鋭', "Spartan Elites"), { wing: L('中央', "Centre"), q: 0.92 });
       b.reg(0, 'gr_peltast', 14, 3, -26, -10, L('ペルタスト', "Peltasts"), { wing: L('右翼', "Right wing"), q: 0.55 });
-      b.officer(0, L('中央', "Centre"), 0, -22, L('中央将', "Centre commander"));
+      b.officers(0, ['C', 0, -22]);
       b.general(0, 0, -34, 4);
     } else {
       b.reg(1, 'pe_spear', 20, 8, -24, 60, L('槍兵隊 I', "Spearmen I"), { wing: L('中央', "Centre"), q: 0.5 });
@@ -83,7 +83,7 @@ function deployGreece(b, st, team) {
       b.reg(1, 'pe_immortal', 16, 4, -30, 128, L('第三波', "Third Wave"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.8 });
       b.reg(1, 'pe_spear', 20, 8, 30, 128, L('第四波', "Fourth Wave"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.5 });
       b.reg(1, 'pe_cav', 8, 3, -90, 90, L('騎兵', "Cavalry"), { wing: L('右翼', "Right wing"), q: 0.6 });
-      b.officer(1, L('中央', "Centre"), 0, 92, L('中央将', "Centre commander"));
+      b.officers(1, ['C', 0, 92]);
       b.general(1, 0, 142, 5);
     }
     return true;

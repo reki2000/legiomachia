@@ -95,7 +95,7 @@ function deployAztec(b, st, team) {
       b.reg(0, 'es_pike', 14, 6, -44, H.shore + 20, L('槍兵隊', 'Pikemen'), { wing: L('中央', 'Centre'), q: 0.8 });
       b.reg(0, 'es_cannon', 8, 2, 44, H.shore + 22, L('小砲隊', 'Light cannons'), { wing: L('中央', 'Centre'), q: 0.7 });
       b.reg(0, 'dog', 8, 2, -70, H.shore + 16, L('軍用犬', 'War dogs'), { wing: L('右翼', 'Right wing'), q: 0.7 });
-      b.officer(0, L('中央', 'Centre'), 0, H.shore + 28, L('中央将', 'Centre commander'));
+      b.officers(0, ['C', 0, H.shore + 28]);
       b.general(0, 0, H.shore + 40, 4);
     } else {
       st.structs.push({ type: 'keep', x0: -8, z0: H.square.z - 8, x1: 8, z1: H.square.z + 8, h: 13 });
@@ -103,7 +103,7 @@ function deployAztec(b, st, team) {
       b.reg(1, 'az_warrior', 22, 8, 44, H.townZ0 + 8, L('戦士隊 II', 'Warriors II'), { wing: L('中央', 'Centre'), q: 0.7 });
       b.reg(1, 'az_eagle', 16, 6, 0, H.townZ0 + 20, L('鷲戦士', 'Eagle warriors'), { wing: L('中央', 'Centre'), q: 0.85 });
       b.reg(1, 'az_jav', 20, 4, 0, H.townZ0 + 30, L('投槍隊', 'Javelineers'), { wing: L('中央', 'Centre'), q: 0.6 });
-      b.officer(1, L('中央', 'Centre'), 0, H.townZ0 + 32, L('中央将', 'Centre commander'));
+      b.officers(1, ['C', 0, H.townZ0 + 32]);
       b.general(1, 0, H.townZ0 + 44, 5);
     }
     return true;

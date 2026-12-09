@@ -367,7 +367,6 @@ export class Stage {
     this.version++;
     for (const l of this.listeners) l(x0, z0, x1, z1);
   }
-  waterDepth(x, z) { return this.WL - this.floorAt(x, z); }
   // marsh mud: 0 = firm ground, up to ~1 in the middle of a patch
   mudAt(x, z) {
     if (!this.mudAreas) return 0;

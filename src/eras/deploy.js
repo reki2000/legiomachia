@@ -10,10 +10,7 @@ export function fieldArmy(b, team, roster) {
   for (const [type, cols, rows, x, z, name, o] of roster) {
     b.reg(team, type, cols, rows, X(x), Z(z) * mz, name, o || {});
   }
-  b.officer(team, L('右翼', "Right wing"), X(-70), Z(-85) * mz, L('右翼将', "Right wing commander"));
-  b.officer(team, L('中央', "Centre"), X(0), Z(-80) * mz, L('中央将', "Centre commander"));
-  b.officer(team, L('左翼', "Left wing"), X(70), Z(-85) * mz, L('左翼将', "Left wing commander"));
-  b.officer(team, L('予備', "Reserve"), X(0), Z(-120) * mz, L('予備将', "Reserve commander"));
+  b.officers(team, ['R', X(-70), Z(-85) * mz], ['C', X(0), Z(-80) * mz], ['L', X(70), Z(-85) * mz], ['Res', X(0), Z(-120) * mz]);
   b.general(team, X(0), Z(-130) * mz, 6);
 }
 
@@ -51,8 +48,6 @@ export function siegeDefence(b, team, C, wall, inside, extra) {
 }
 export function siegeAttack(b, team, roster) {
   for (const [type, cols, rows, x, z, name, o] of roster) b.reg(team, type, cols, rows, x, z, name, o || {});
-  b.officer(team, L('右翼', "Right wing"), -60, -40, L('右翼将', "Right wing commander"));
-  b.officer(team, L('中央', "Centre"), 0, -36, L('中央将', "Centre commander"));
-  b.officer(team, L('左翼', "Left wing"), 60, -40, L('左翼将', "Left wing commander"));
+  b.officers(team, ['R', -60, -40], ['C', 0, -36], ['L', 60, -40]);
   b.general(team, 0, -70, 6);
 }

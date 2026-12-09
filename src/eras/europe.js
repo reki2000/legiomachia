@@ -94,14 +94,14 @@ function deployEU1(b, st, team) {
       b.reg(0, 'eu_berserk', 10, 3, 0, H.shore + 16, L('狂戦士', 'Berserkers'), { wing: L('中央', 'Centre'), q: 0.7 });
       b.reg(0, 'eu_bow_e', 14, 3, -40, H.shore + 22, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre'), q: 0.5 });
       b.reg(0, 'eu_huscarl', 12, 4, 40, H.shore + 20, L('フスカール', 'Huscarls'), { wing: L('中央', 'Centre'), q: 0.8 });
-      b.officer(0, L('中央', 'Centre'), 0, H.shore + 30, L('中央将', 'Centre commander'));
+      b.officers(0, ['C', 0, H.shore + 30]);
       b.general(0, 0, H.shore + 42, 6);
     } else {
       b.reg(1, 'eu_shieldwall', 16, 6, -50, H.townZ0 + 10, L('守備隊 I', 'Garrison I'), { wing: L('中央', 'Centre'), q: 0.55 });
       b.reg(1, 'eu_huscarl', 12, 5, 50, H.townZ0 + 10, L('守備隊 II', 'Garrison II'), { wing: L('中央', 'Centre'), q: 0.75 });
       b.reg(1, 'eu_bow_e', 16, 3, 0, H.townZ0 + 22, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre'), q: 0.5 });
       b.reg(1, 'eu_norman', 7, 3, 120, H.townZ0 + 26, L('騎兵', 'Cavalry'), { wing: L('右翼', 'Right wing'), q: 0.7 });
-      b.officer(1, L('中央', 'Centre'), 0, H.townZ0 + 30, L('中央将', 'Centre commander'));
+      b.officers(1, ['C', 0, H.townZ0 + 30]);
       b.general(1, 0, H.townZ0 + 44, 5);
     }
     return true;
@@ -213,7 +213,7 @@ function deployEU3(b, st, team) {
       b.reg(1, 'eu_longbow', 20, 4, 40, 44, L('ロングボウ II', 'Longbowmen II'), { wing: L('中央', 'Centre'), q: 0.6, fixed: true });
       b.reg(1, 'eu_swiss', 16, 7, 0, 56, L('スイス槍兵', 'Swiss pikemen'), { wing: L('中央', 'Centre'), q: 0.8 });
       b.reg(1, 'eu_handgonne', 12, 3, -76, 48, L('手銃隊', 'Handgonners'), { wing: L('右翼', 'Right wing'), q: 0.5 });
-      b.officer(1, L('中央', 'Centre'), 0, 64, L('中央将', 'Centre commander'));
+      b.officers(1, ['C', 0, 64]);
       b.general(1, 0, 78, 5);
     } else {
       b.reg(0, 'eu_knight', 9, 3, -70, -52, L('騎士団 右', 'Knights right'), { wing: L('右翼', 'Right wing'), q: 0.85 });
@@ -221,7 +221,7 @@ function deployEU3(b, st, team) {
       b.reg(0, 'eu_heavyinf', 16, 6, 0, -58, L('重装歩兵', 'Men-at-arms'), { wing: L('中央', 'Centre'), q: 0.7 });
       b.reg(0, 'eu_xbow_e', 16, 3, 0, -72, L('弩兵隊', 'Crossbowmen'), { wing: L('中央', 'Centre'), q: 0.55 });
       b.reg(0, 'eu_squire', 8, 3, -130, -66, L('従騎士', 'Squires'), { wing: L('右翼', 'Right wing'), q: 0.6 });
-      b.officer(0, L('中央', 'Centre'), 0, -80, L('中央将', 'Centre commander'));
+      b.officers(0, ['C', 0, -80]);
       b.general(0, 0, -92, 6);
     }
     return true;
