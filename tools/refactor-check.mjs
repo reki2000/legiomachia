@@ -203,3 +203,89 @@ if(existsSync(resolve(root,'src/ui/panels.js'))) {
     }
   } finally { rmSync(dir,{recursive:true,force:true}); }
 }
+
+// Replay each gesture against the original rig and compare after every input.
+{
+  const { CameraRig } = await import('../src/camera/camera.js');
+  const base = (await original('src/camera.js')).CameraRig;
+  function replay(Rig) {
+    const handlers = new Map();
+    const dom = { addEventListener(type, cb) { handlers.set(type, cb); } };
+    globalThis.window = dom;
+    try {
+      const rig = new Rig({ fov: 50 }, dom);
+      rig.mode = 'cine';
+      const states = [];
+      function send(type, props = {}) {
+        handlers.get(type)({ type, target: {}, preventDefault() {}, ...props });
+        states.push([rig.mode, rig.target.toArray(), rig.yaw, rig.pitch, rig.dist, [...rig.keys]]);
+      }
+      function touch(type, ...points) {
+        send(type, {changedTouches: points.map(([identifier, clientX, clientY]) => ({identifier, clientX, clientY}))});
+      }
+      send('keydown', {code: 'KeyW'});
+      send('blur');
+      send('mousedown', {button: 1});
+      send('mousemove', {movementX: 12, movementY: 4});
+      send('mouseup');
+      send('wheel', {deltaY: -20});
+      touch('touchstart', [1, 10, 20], [2, 40, 50]);
+      touch('touchmove', [1, 12, 25], [2, 50, 55]);
+      touch('touchmove', [2, 70, 45]);
+      touch('touchend', [2, 70, 45]);
+      touch('touchmove', [1, 18, 33]);
+      touch('touchend', [1, 18, 33]);
+      return states;
+    } finally { delete globalThis.window; }
+  }
+  assert.deepEqual(replay(CameraRig), replay(base));
+  console.log('PASS: camera input replay including pinch to pan');
+}
+
+// Each rig module starts with the same private camera PRNG seed.
+{
+  const { PerspectiveCamera } = await import('three');
+  const { setStage } = await import('../src/terrain.js');
+  const stage = buildStage('field', .4);
+  setStage(stage);
+  const base = (await original('src/camera.js')).CameraRig;
+  const current = (await import('../src/camera/camera.js?frame-oracle')).CameraRig;
+  function frames(Rig) {
+    const dom = { addEventListener() {} };
+    globalThis.window = dom;
+    try {
+      const camera = new PerspectiveCamera(50, 1, .1, 1000);
+      const rig = new Rig(camera, dom);
+      rig.mode = 'cine';
+      const r = {team: 0, alive: 8, cx: 8, cz: 4, cols: 4, spX: 1};
+      const er = {...r, team: 1, cx: 28, cz: 32};
+      const a = {x: 9, z: 8, kind: 0, heading: .6, state: 0, reg: r};
+      const world = {stage, regs: [r, er], agents: [a], armies: [], time: 0, phase: 'battle', on() {}};
+      const trace = [];
+      const types = ['side', 'chase', 'anticipate', 'front', 'low', 'high', 'wide', 'vista', 'crane'];
+      while (types.length) {
+        const type = rig.pickShotType(types);
+        types.splice(types.indexOf(type), 1);
+        rig.shot = {type, a, r, er, tr: er, rx: 8, rz: 4, ex: 28, ez: 32, fx: 18, fz: 18, t: 0, side: 1, span: 45, ang: .4};
+        rig.cut = true;
+        rig.shotT = 10;
+        rig.dangerT = 10;
+        camera.fov = 41;
+        for (const dt of [1/30, 1/60, .041, 1/60]) {
+          world.time += dt;
+          a.z += dt;
+          rig.update(dt, world);
+          trace.push([type, camera.position.toArray(), rig.smoothLook.toArray(), camera.fov]);
+        }
+      }
+      world.landing = { boats: [{ x: 200, z: 120, cargo: [a] }] };
+      for (let i = 0; i < 6; i++) {
+        rig.nextStop(world, i === 0);
+        trace.push([{...rig.tour}, rig.tourT, rig.target.toArray(), rig.dist]);
+      }
+      return trace;
+    } finally { delete globalThis.window; }
+  }
+  assert.deepEqual(frames(current), frames(base));
+  console.log('PASS: nine shot compositions, seeded choices and fixed-dt camera frames');
+}

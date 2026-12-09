@@ -1,3 +1,5 @@
+import { siegeState, siegePhase, layerPost, layerDefence, isHulk } from './command/siege-defence.js';
+import { escortPairing, escortAI } from './command/escort.js';
 // Chain of command: general -> wing commanders -> regiment captains / standard bearers.
 // Provides morale auras, shocks when leaders fall, and the hierarchical battle AI.
 import { assaultSpots } from './wall-geometry.js';
@@ -5,12 +7,6 @@ import { clamp, rand, randRange } from '../util.js';
 import { W_BANNER, SH_NONE } from '../anim/human.js';
 import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from './defs.js';
 import { isActive } from './agent.js';
-
-// a regiment reduced to unmanned siege engines (a crewless ram or
-// onager hulk): nobody is left to fight, so target selection in the
-// siege AI treats it as a last resort — armies shot at hulks forever
-// while live enemies stood elsewhere
-const isHulk = r => r.agents.length > 0 && r.agents.every(a => a.T && a.T.sub);
 
 // Enemy (team 1) AI difficulty: reaction interval multiplier, reserve-commit
 // thresholds and morale-aura multiplier. 'normal' is exactly the pre-existing behaviour.
@@ -23,24 +19,7 @@ export function diffFor(w, team) {
   return team === 1 ? (DIFF[w.difficulty] || DIFF.normal) : DIFF.normal;
 }
 
-export class Army {
-  constructor(team, name) {
-    this.team = team; this.name = name;
-    this.general = null; this.guard = null;
-    this.wings = [];
-    this.posture = 'attack';
-    this.fwdX = 0; this.fwdZ = team === 0 ? 1 : -1;
-  }
-}
-export class Wing {
-  constructor(army, name, role = 'line') {
-    this.army = army; this.name = name; this.role = role; // line | reserve | flank
-    this.commander = null; this.regs = [];
-    this.committed = role !== 'reserve';
-    this.aiT = rand();
-    this.cx = 0; this.cz = 0;
-  }
-}
+export { Army, Wing } from './command/formations.js';
 
 // where an escalade regiment waits out of bowshot: dist metres out from its
 // ladder spot along the wall normal, 9 m to the side of the ladder lane
@@ -355,22 +334,7 @@ export class Command {
       }
     }
   }
-  // escort mode pairing: every Legion combat regiment is assigned to ONE
-  // wagon (round-robin over the living wagons, stable in regiment order);
-  // Kingdom regiments pick their wagon by a claimed-count score so the whole
-  // army does not focus-fire a single wagon. Rebuilt when the wagon set or
-  // the regiment set changes (signature check), not every tick.
-  escortPairing(obj) {
-    const w = this.w;
-    const wagons = (obj.wagons || []).filter(a => a && isActive(a));
-    const sig = wagons.map(a => a.idx).join(',') + '|' + w.regs.length;
-    if (obj._escortSig === sig) return obj._escortPair;
-    const guards = w.regs.filter(r => r.team === 0 && r.alive > 0 && r.kind !== K_ENG && r.type !== 'wagon' && r.type !== 'engineer' && r.type !== 'guard');
-    const pair = new Map();
-    guards.forEach((r, i) => { if (wagons.length) pair.set(r, wagons[i % wagons.length]); });
-    obj._escortSig = sig; obj._escortPair = pair;
-    return pair;
-  }
+  escortPairing(obj) { return escortPairing(this, obj); }
   // nearest enemy regiment with a man within R of (x, z)
   threatNear(x, z, R, team) {
     let best = null, bd = R;
@@ -384,89 +348,7 @@ export class Command {
     }
     return best;
   }
-  // escort mode: team 0 guards its assigned wagon and intercepts anything
-  // closing on it; team 1 hunts the wagons, spread across them (melee
-  // through a wagon's nearest escort when one is in the way, missiles direct)
-  escortAI(army, reg, obj) {
-    const w = this.w;
-    if (reg.kind === K_ENG || reg.type === 'wagon' || reg.type === 'engineer' || reg.type === 'guard') return false;
-    const wagons = (obj.wagons || []).filter(a => a && isActive(a));
-    if (!wagons.length) return false;
-    if (army.team === 0) {
-      const pair = this.escortPairing(obj);
-      const mine = pair.get(reg) || wagons[0];
-      // canyon: a ring around each wagon does not fit a 30 m corridor and
-      // fragments the line — instead the guards form one blocking line
-      // across the pass, ahead of the lead wagon, and only sally at
-      // threats that come within 50 m of the line
-      if (w.stage.canyon) {
-        let lead = wagons[0];
-        for (const a of wagons) if (a.z > lead.z) lead = a;
-        const lz = lead.z + 26;
-        const guards = [...pair.keys()];
-        const slot = guards.indexOf(reg);
-        const gx = (slot - (guards.length - 1) / 2) * 7, gz = lz;
-        const threat = this.threatNear(reg.cx, reg.cz, 50, 0);
-        if (threat && Math.hypot(threat.cx - gx, threat.cz - gz) < 55) {
-          if (reg.order !== 'charge' || reg.targetReg !== threat) w.orderCharge(reg, threat);
-          return true;
-        }
-        if (Math.hypot(reg.cx - gx, reg.cz - gz) > 9) {
-          const key = Math.round(gx / 6) + ',' + Math.round(gz / 6);
-          if (reg.order !== 'move' || reg.objTarget !== key) { reg.objTarget = key; w.orderMove(reg, gx, gz); }
-        } else if (reg.order === 'charge' && (!reg.targetReg || reg.targetReg.alive === 0)) w.orderHold(reg);
-        return true;
-      }
-      // intercept: anything within 70 m of MY wagon (missile troops matter —
-      // they used to shell the wagons from outside the old 45 m ring), or
-      // within 45 m of my own regiment
-      const threat = this.threatNear(mine.x, mine.z, 70, 0) || this.nearestThreat(reg, 45);
-      if (threat) { if (reg.order !== 'charge' || reg.targetReg !== threat) w.orderCharge(reg, threat); return true; }
-      // ride with the wagon: offset slot around it, re-issued as it moves
-      const sibs = [...pair.values()].filter(a => a === mine).length;
-      const slot = [...pair.keys()].filter(r => pair.get(r) === mine).indexOf(reg);
-      const ang = (slot / Math.max(1, sibs)) * Math.PI * 2 + mine.heading;
-      const rad = 13 + (slot % 2) * 6;
-      const gx = mine.x + Math.sin(ang) * rad, gz = mine.z + Math.cos(ang) * rad;
-      if (Math.hypot(reg.cx - gx, reg.cz - gz) > 10) {
-        const key = Math.round(gx / 6) + ',' + Math.round(gz / 6);
-        if (reg.order !== 'move' || reg.objTarget !== key) { reg.objTarget = key; w.orderMove(reg, gx, gz); }
-      } else if (reg.order === 'charge' && (!reg.targetReg || reg.targetReg.alive === 0)) w.orderHold(reg);
-      return true;
-    }
-    // team 1: choose a wagon, but spread the army over all of them — the
-    // claimed count (regiments already ordered onto that wagon) dominates
-    // the score, distance breaks ties
-    const claimed = new Map();
-    for (const r of w.regs) {
-      if (r.team !== 1 || !r.targetReg || r.targetReg.type !== 'wagon') continue;
-      claimed.set(r.targetReg, (claimed.get(r.targetReg) || 0) + 1);
-    }
-    let wagonReg = null, bestScore = 1e18;
-    for (const r of w.regs) {
-      if (r.team !== 0 || r.type !== 'wagon' || r.alive === 0) continue;
-      const mine = r === reg.targetReg ? (claimed.get(r) || 1) - 1 : (claimed.get(r) || 0);
-      const score = Math.hypot(r.cx - reg.cx, r.cz - reg.cz) + mine * 160;
-      if (score < bestScore) { bestScore = score; wagonReg = r; }
-    }
-    if (!wagonReg) return false;
-    const W = reg.kind === K_INF ? WEAPONS[reg.T.weapon] : null;
-    if (W && W.ranged && !W.ranged.ammo) {
-      const d = Math.hypot(wagonReg.cx - reg.cx, wagonReg.cz - reg.cz);
-      if (d < W.ranged.range - 5) { if (reg.order !== 'fire' || reg.targetReg !== wagonReg) w.orderFire(reg, wagonReg); return true; }
-      return false; // out of range: normal missile handling
-    }
-    // melee / cavalry: go through the wagon's nearest escort when one is close
-    let escort = null, edWagon = 1e9, edSelf = 1e9;
-    for (const r of w.regs) {
-      if (r.team !== 0 || r.type === 'wagon' || r.kind === K_ENG || r.alive === 0) continue;
-      const dw = Math.hypot(r.cx - wagonReg.cx, r.cz - wagonReg.cz);
-      if (dw < edWagon) { edWagon = dw; escort = r; edSelf = Math.hypot(r.cx - reg.cx, r.cz - reg.cz); }
-    }
-    const target = (escort && (edWagon < 25 || edSelf < 25)) ? escort : wagonReg;
-    if (reg.order !== 'charge' || reg.targetReg !== target) w.orderCharge(reg, target);
-    return true;
-  }
+  escortAI(army, reg, obj) { return escortAI(this, army, reg, obj); }
   // capture mode: units with nothing close to fight make for the flag and fan out around it
   captureMove(army, reg, p) {
     const w = this.w;
@@ -559,147 +441,10 @@ export class Command {
       w.orderMove(reg, best.topX - best.nx * 1.2, best.topZ - best.nz * 1.2, Math.atan2(best.nx, best.nz));
     }
   }
-  // ---- concentric fortress (siege): shared picture, refreshed ~1/s ----
-  // gateAlive per ring and the deepest fortress zone each army has reached
-  siegeState() {
-    const w = this.w, st = w.stage;
-    if (!st.rings) return null;
-    if (this._ss && w.time - this._ss.t < 1) return this._ss;
-    const maxZone = [0, 0];
-    for (const r of w.regs) {
-      if (r.alive === 0 || r.kind === K_ENG) continue;
-      const z = st.zoneAt(r.cx, r.cz);
-      if (z > maxZone[r.team]) maxZone[r.team] = z;
-    }
-    // a ram only counts while it has a living crew to swing it — a
-    // crewless hulk in the corridor must not block the defenders' sally
-    const ramAlive = [false, false];
-    for (const a of w.agents) if (a.kind === K_ENG && a.T.sub === 'ram' && a.state !== 3 && a.crew && a.crew.some(c => c.alive)) ramAlive[a.team] = true;
-    const ss = this._ss = { t: w.time, maxZone, gateAlive: st.gates.map(g => g.alive), ramAlive };
-    return ss;
-  }
-  // the ring the attackers are currently breaking into (1..3), or 4 when
-  // every gate stands open / they are already inside the citadel
-  siegePhase(team) {
-    const ss = this.siegeState();
-    for (let i = 0; i < 3; i++) if (ss.gateAlive[i] && ss.maxZone[team] < i + 1) return i + 1;
-    return 4;
-  }
-  layerPost(reg, layer) {
-    const st = this.w.stage, R = st.rings[layer - 1];
-    // wall posts stand on the ring's trace, nearest the regiment's home
-    if (reg.wallPost) return st.tracePoint(R, reg.home ? reg.home.x : reg.cx, reg.home ? reg.home.z : reg.cz);
-    // ground posts: inside the ring, a little behind its south wall
-    const z = R.zS + R.T + 12;
-    const wdt = st.ringWidthAt(R, z);
-    let x = (reg.home ? reg.home.x : reg.cx) * 0.6;
-    if (wdt) x = Math.max(wdt[0] + 12, Math.min(wdt[1] - 12, x));
-    return { x, z };
-  }
-  // garrison of one fortress layer: man the wall post, volley from the
-  // walls, fight only what has reached this layer — and when the layer is
-  // breached, fall back to the next ring in instead of dying in place
-  layerDefence(army, reg) {
-    const w = this.w, st = w.stage;
-    const ss = this.siegeState();
-    const foeZone = ss.maxZone[1 - army.team];
-    const L = reg.layer;
-    // split regiment (see assaultAI): re-form on the mass. While
-    // sallying the anchor legitimately marches out ahead down the
-    // stairs while the men file after it — step in only when the
-    // anchor has already arrived at the enemy and the men are still
-    // stranded far behind (they will never cross on their own)
-    if (reg.order === 'charge' && !reg.engaged && Math.hypot(reg.cx - reg.ax, reg.cz - reg.az) > 30 &&
-        (!reg.sally || (reg.targetReg && Math.hypot(reg.ax - reg.targetReg.cx, reg.az - reg.targetReg.cz) < 12))) {
-      const t = reg.targetReg;
-      w.orderHold(reg);
-      if (t && t.alive > 0) w.orderCharge(reg, t);
-    }
-    if (L < 3 && ((!ss.gateAlive[L - 1] && foeZone >= L) || foeZone > L || (reg.alive < reg.initial * 0.3 && foeZone >= L))) {
-      reg.layer = L + 1;
-      reg.home = this.layerPost(reg, L + 1);
-      // mounted troops and elephants cannot use the stairs: while the
-      // next gate stands they have no path in, and direct steering
-      // would strand them on the wall tops — rally inside this ring
-      if (reg.kind !== K_INF && !w.nav.findPath(reg.cx, reg.cz, reg.home.x, reg.home.z, 1)) {
-        const R = st.rings[L - 1];
-        const zm = (R.zS + R.zN) / 2, wdt = st.ringWidthAt(R, zm);
-        reg.home = { x: wdt ? Math.max(wdt[0] + 14, Math.min(wdt[1] - 14, reg.cx)) : reg.cx, z: zm };
-      }
-      w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
-      return;
-    }
-    // the spent-assault sally: the enemy never reached this layer and
-    // has no ram left to open the way — standing behind the wall forever
-    // would freeze the battle, so after a while the garrison comes out
-    // and finishes it (infantry paths out via the stairs and breaches).
-    // Once sallying, the transit/home orders below must not cancel the
-    // charge every time the regiment's centre sways from its post.
-    const spent = foeZone < L && !ss.ramAlive[1 - army.team];
-    if (!spent) { reg.sally = false; reg.sallyT = 0; }
-    else if (reg.kind === K_INF) {
-      reg.sallyT = (reg.sallyT || 0) + 1;
-      if (reg.sallyT > 30) {
-        reg.sally = true;
-        const e = w.nearestEnemyReg(reg, r => (isHulk(r) ? -3 : 0));
-        if (e) {
-          const W = WEAPONS[reg.T.weapon];
-          if (W && W.ranged) {
-            // ranged troops cannot charge (orderCharge becomes a fire
-            // order, and from behind their own wall every shot is
-            // blocked): sally by advancing out until close enough that
-            // the shots actually clear the walls (a long bow range
-            // would otherwise keep them firing through the masonry)
-            const d = Math.hypot(e.cx - reg.cx, e.cz - reg.cz);
-            const blocked = !(e.agents.length > 0 && e.agents[0].y > 3) && !(reg.agents.length > 0 && reg.agents[0].y > 3) &&
-              !w.nav.trivial && !w.nav.raycast(reg.cx, reg.cz, e.cx, e.cz, 0);
-            if (d > 40 || blocked) { if (reg.order !== 'move' || !reg.path) w.orderMove(reg, e.cx, e.cz, Math.PI); }
-            else if (reg.order !== 'fire' || reg.targetReg !== e) w.orderFire(reg, e);
-          } else if (reg.order !== 'charge' || reg.targetReg !== e) w.orderCharge(reg, e);
-          return;
-        }
-      }
-    }
-    // in transit to the fallback post: keep moving unless the enemy is
-    // already on top of the regiment (a fire order here would cancel the
-    // move and strand the garrison on the wrong ring)
-    if (!reg.sally && reg.home && Math.hypot(reg.cx - reg.home.x, reg.cz - reg.home.z) > 7 && !this.nearestThreat(reg, 12)) {
-      if (reg.order !== 'move') w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
-      return;
-    }
-    // ranged wall troops volley at whatever is in range below — at the
-    // men, not the roofed engines: a ram is the nearest regiment to the
-    // wall, and six volleyed crew kills would strand it (and the whole
-    // assault) in front of the gate
-    const W = reg.kind === K_INF ? WEAPONS[reg.T.weapon] : null;
-    if (W && W.ranged && !W.ranged.ammo) {
-      const e = w.nearestEnemyReg(reg, r => (isHulk(r) ? -3 : r.kind === K_INF ? 0.2 : r.kind === K_ENG ? -1.5 : 0));
-      // ground-to-ground fire across a wall never lands: hold fire
-      // (wall-top targets, and shooting down from a wall, are exempt)
-      const blocked = e && !(e.agents.length > 0 && e.agents[0].y > 3) && !(reg.agents.length > 0 && reg.agents[0].y > 3) &&
-        !w.nav.trivial && !w.nav.raycast(reg.cx, reg.cz, e.cx, e.cz, 0);
-      if (e && !blocked && Math.hypot(e.cx - reg.cx, e.cz - reg.cz) < W.ranged.range - 5) {
-        if (reg.order !== 'fire' || reg.targetReg !== e) w.orderFire(reg, e);
-        return;
-      }
-      // nothing in range: drop a stale fire order (its target may be
-      // behind a wall by now, and the men would plink at it forever)
-      if (reg.order === 'fire') w.orderHold(reg);
-    }
-    // fight only enemies on my level that have reached my layer (or that
-    // pour through my broken gate)
-    const e = this.nearestThreat(reg, 30);
-    if (e && (st.zoneAt(e.cx, e.cz) >= st.zoneAt(reg.cx, reg.cz) || !ss.gateAlive[L - 1])) {
-      if (reg.order !== 'charge' || reg.targetReg !== e) w.orderCharge(reg, e);
-      return;
-    }
-    // melee wall troops on the outer ring keep minding the ladders
-    if (reg.wallPost && L === 1 && reg.kind === K_INF && !(W && W.ranged)) { this.wallDefence(reg); return; }
-    // otherwise hold the post
-    if (!reg.sally && reg.home && Math.hypot(reg.cx - reg.home.x, reg.cz - reg.home.z) > 7) {
-      if (reg.order !== 'move') w.orderMove(reg, reg.home.x, reg.home.z, Math.PI);
-    } else if (reg.order === 'charge' && (!reg.targetReg || reg.targetReg.alive === 0)) w.orderHold(reg);
-  }
+  siegeState() { return siegeState(this); }
+  siegePhase(team) { return siegePhase(this, team); }
+  layerPost(reg, layer) { return layerPost(this, reg, layer); }
+  layerDefence(army, reg) { return layerDefence(this, army, reg); }
   // attacker missile troops in the concentric fortress: shoot what is in
   // range, otherwise advance to a firing position off the current ring's
   // gate (the nav grid routes them through breaches already taken)

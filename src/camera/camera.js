@@ -1,3 +1,6 @@
+import { frameAll, nextStop } from './overview.js';
+import { composeShot } from './shots.js';
+import { installCameraInput } from './camera-input.js';
 import { CameraEvents } from './camera-events.js';
 // RTS camera with follow and an automatic "film director" mode.
 import * as THREE from 'three';
@@ -64,71 +67,7 @@ export class CameraRig extends CameraEvents {
     this.smoothPos = new THREE.Vector3();
     this.smoothLook = new THREE.Vector3();
     this.first = true;
-    this.rotating = false;
-    window.addEventListener('keydown', e => { if (!e.target.closest || !e.target.closest('input,select')) this.keys.add(e.code); });
-    window.addEventListener('keyup', e => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
-    dom.addEventListener('wheel', e => {
-      e.preventDefault();
-      if (this.mode !== 'free') this.setMode('free');
-      this.dist = clamp(this.dist * Math.pow(1.0015, e.deltaY), 4, Math.max(450, this.overviewDist || 0));
-    }, { passive: false });
-    dom.addEventListener('mousedown', e => {
-      if (e.button === 1 || (e.button === 0 && e.altKey)) { this.rotating = true; e.preventDefault(); }
-    });
-    window.addEventListener('mouseup', () => { this.rotating = false; });
-    window.addEventListener('mousemove', e => {
-      if (!this.rotating) return;
-      if (this.mode !== 'free') this.setMode('free');
-      this.yaw -= e.movementX * 0.005;
-      this.pitch = clamp(this.pitch + e.movementY * 0.004, 0.03, 1.45);
-    });
-    // touch: one finger pans along the camera's ground axes, two fingers pinch-zoom and
-    // twist to yaw. Touches are tracked by identifier; a drag hands control to free mode.
-    this.touches = new Map();
-    this.pinch = null; // { d, a } last pinch distance / angle
-    const onTouch = e => {
-      if (e.type === 'touchstart') for (const t of e.changedTouches) this.touches.set(t.identifier, { x: t.clientX, y: t.clientY });
-      if (this.touches.size) e.preventDefault();
-      if (e.type === 'touchmove') {
-        for (const t of e.changedTouches) {
-          const p = this.touches.get(t.identifier);
-          if (!p) continue;
-          if (this.touches.size === 1) {
-            if (this.mode !== 'free') this.setMode('free');
-            const dx = t.clientX - p.x, dy = t.clientY - p.y;
-            const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-            const rx = -fz, rz = fx;
-            const s = this.dist * 0.0016;
-            this.target.x -= (rx * dx + fx * dy) * s;
-            this.target.z -= (rz * dx + fz * dy) * s;
-            this.target.x = clamp(this.target.x, -450, 450); this.target.z = clamp(this.target.z, -450, 450);
-          }
-          p.x = t.clientX; p.y = t.clientY;
-        }
-        if (this.touches.size === 2) {
-          if (this.mode !== 'free') this.setMode('free');
-          const [p, q] = [...this.touches.values()];
-          const d = Math.hypot(p.x - q.x, p.y - q.y) || 1;
-          const a = Math.atan2(p.y - q.y, p.x - q.x);
-          if (this.pinch) {
-            this.dist = clamp(this.dist * this.pinch.d / d, 4, Math.max(450, this.overviewDist || 0));
-            let da = a - this.pinch.a;
-            if (da > Math.PI) da -= Math.PI * 2; if (da < -Math.PI) da += Math.PI * 2;
-            this.yaw += da;
-          }
-          this.pinch = { d, a };
-        }
-      }
-      if (e.type === 'touchend' || e.type === 'touchcancel') {
-        for (const t of e.changedTouches) this.touches.delete(t.identifier);
-        if (this.touches.size < 2) this.pinch = null;
-      }
-    };
-    dom.addEventListener('touchstart', onTouch, { passive: false });
-    dom.addEventListener('touchmove', onTouch, { passive: false });
-    dom.addEventListener('touchend', onTouch, { passive: false });
-    dom.addEventListener('touchcancel', onTouch, { passive: false });
+    installCameraInput(this, dom);
   }
   bindWorld(world) {
     if (!world || this._boundWorld === world) return;
@@ -315,66 +254,8 @@ export class CameraRig extends CameraEvents {
     if (cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); }
     this.apply(dt, 24);
   }
-  // the box round every man still on the field, as a target and distance for the overview
-  frameAll(world) {
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const a of world.agents) {
-      if (!isActive(a)) continue;
-      if (a.x < x0) x0 = a.x; if (a.x > x1) x1 = a.x;
-      if (a.z < z0) z0 = a.z; if (a.z > z1) z1 = a.z;
-    }
-    // and the boats of a landing, with the men still in them
-    if (world.landing) for (const b of world.landing.boats) {
-      if (!b.cargo.length) continue;
-      if (b.x < x0) x0 = b.x; if (b.x > x1) x1 = b.x;
-      if (b.z < z0) z0 = b.z; if (b.z > z1) z1 = b.z;
-    }
-    if (x0 > x1) return null;
-    // the frame is about 85 degrees wide and 55 high; the tilt stretches the depth
-    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, dist: Math.max(120, (x1 - x0 + 50) * 0.6, (z1 - z0 + 50) * 1.15) };
-  }
-  // Overview tour: a high view showing about a ninth of the whole field, moving slowly from one
-  // crowd of men to the next. Crowds are found by counting men in cells the size of the view.
-  nextStop(world, jump) {
-    const f = this.frameAll(world);
-    if (!f) return;
-    const dist = Math.max(90, f.dist / 3), cell = dist * 0.8;
-    const bins = new Map();
-    for (const a of world.agents) {
-      if (!isActive(a)) continue;
-      const k = Math.floor(a.x / cell) * 4096 + Math.floor(a.z / cell);
-      let c = bins.get(k);
-      if (!c) { c = { n: 0, x: 0, z: 0 }; bins.set(k, c); }
-      c.n++; c.x += a.x; c.z += a.z;
-    }
-    // men in the landing boats count as well
-    if (world.landing) for (const b of world.landing.boats) {
-      if (!b.cargo.length) continue;
-      const k = Math.floor(b.x / cell) * 4096 + Math.floor(b.z / cell);
-      let c = bins.get(k);
-      if (!c) { c = { n: 0, x: 0, z: 0 }; bins.set(k, c); }
-      const n = b.cargo.length * 1.5;
-      c.n += n; c.x += b.x * n; c.z += b.z * n; c.boats = (c.boats || 0) + n;
-    }
-    // where the two armies meet counts double
-    const spots = [...bins.values()].map(c => ({ x: c.x / c.n, z: c.z / c.n, n: c.n, boats: c.boats || 0 }));
-    for (const sp of spots) for (const o of spots) if (o !== sp && Math.hypot(o.x - sp.x, o.z - sp.z) < cell * 1.5) sp.n += o.n * 0.5;
-    spots.sort((a, b) => b.n - a.n);
-    const top = spots.slice(0, 6);
-    // go somewhere not seen lately, the busier the likelier
-    const seen = this.tourSeen || (this.tourSeen = []);
-    const fresh = top.filter(sp => !seen.some(v => Math.hypot(v.x - sp.x, v.z - sp.z) < cell));
-    const pool = fresh.length ? fresh : top;
-    let pick = pool[0];
-    // the first look before a landing goes to the boats
-    if (jump) for (const sp of spots) if (sp.boats > (pick.boats || 0)) pick = sp;
-    if (!jump && pool.length > 1) { let r = camRand() * pool.reduce((t, sp) => t + sp.n, 0); for (const sp of pool) { r -= sp.n; if (r <= 0) { pick = sp; break; } } }
-    seen.push({ x: pick.x, z: pick.z });
-    if (seen.length > 3) seen.shift();
-    this.tour = { x: pick.x, z: pick.z, dist, yaw0: this.yaw, spin: (camRand() < 0.5 ? -1 : 1) * 0.025 };
-    this.tourT = camRange(9, 13);
-    if (jump) { this.target.set(pick.x, 0, pick.z); this.dist = dist; }
-  }
+  frameAll(world) { return frameAll(world); }
+  nextStop(world, jump) { nextStop(this, world, jump, camRand, camRange); }
   followAgent(a) { this.follow = a; this.mode = 'follow'; }
 
   // a living general or wing commander with the enemy at his horse's head, wounded, or just hit
@@ -781,97 +662,7 @@ export class CameraRig extends CameraEvents {
       this.apply(dt, 2.5);
       return;
     }
-    if (s.r && s.er && s.r.alive && s.er.alive) {
-      // the two lines keep moving: let the framing follow them
-      const k = 1 - Math.exp(-dt * 0.8);
-      s.rx += (s.r.cx - s.rx) * k; s.rz += (s.r.cz - s.rz) * k; s.ex += (s.er.cx - s.ex) * k; s.ez += (s.er.cz - s.ez) * k;
-      s.fx = (s.rx + s.ex) / 2; s.fz = (s.rz + s.ez) / 2;
-    }
-    const ax = a ? (a.rag ? a.rag.x[0] : a.x) : (s.fx || 0);
-    const az = a ? (a.rag ? a.rag.x[2] : a.z) : (s.fz || 0);
-    const gy = groundHeight(ax, az);
-    const fx = a ? Math.sin(a.heading) : 0, fz = a ? Math.cos(a.heading) : 1;
-    const rx = -fz, rz = fx;
-    const h = !a || a.kind === K_INF ? 1.6 : a.kind === K_ELE ? 4.5 : 2.4;
-    const sc = !a || a.kind === K_INF ? 1 : a.kind === K_ELE ? 2.2 : 1.5;
-    switch (s.type) {
-      case 'chase':
-        // over the shoulder, high enough to see over the ranks
-        this.pos.set(ax - fx * 8 * sc + rx * 1.5 * s.side, gy + 2.6 * sc + 0.8, az - fz * 8 * sc + rz * 1.5 * s.side);
-        this.look.set(ax + fx * 12, gy + 0.8, az + fz * 12);
-        break;
-      case 'side': {
-        // tracking shot from outside the unit's flank
-        const r = a.reg;
-        let off = 12 * sc;
-        if (a.kind === K_INF && r) {
-          const half = r.cols * r.spX * 0.5;
-          const lat = (ax - r.cx) * rx + (az - r.cz) * rz;
-          off = Math.max(10, half - lat * s.side + 9);
-        }
-        this.pos.set(ax + rx * off * s.side + fx * 3, gy + 2.0, az + rz * off * s.side + fz * 3);
-        this.look.set(ax + fx * 2, gy + h * 0.6, az + fz * 2);
-        break;
-      }
-      case 'anticipate': {
-        // Planted just behind the receiving line looking over their shoulders at the incoming charge
-        if (s.px === undefined && s.tr) {
-          let dx = s.tr.cx - ax, dz = s.tr.cz - az;
-          const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-          const sx = -dz * s.side, sz = dx * s.side;
-          s.px = s.tr.cx + dx * 10 + sx * 3.5;
-          s.pz = s.tr.cz + dz * 10 + sz * 3.5;
-        }
-        const px = s.px ?? (ax + fx * 26), pz = s.pz ?? (az + fz * 26);
-        this.pos.set(px, groundHeight(px, pz) + 2.6, pz);
-        this.look.set(ax, gy + h * 0.75, az);
-        break;
-      }
-      case 'front': {
-        // camera planted ahead of the charge; the unit comes straight at it
-        if (!s.px) { s.px = ax + fx * 30 * sc + rx * 4 * s.side; s.pz = az + fz * 30 * sc + rz * 4 * s.side; }
-        this.pos.set(s.px, groundHeight(s.px, s.pz) + 1.2, s.pz);
-        this.look.set(ax, gy + h * 0.7, az);
-        break;
-      }
-      case 'low':
-        this.pos.set(ax + fx * 8 * sc + rx * 5 * s.side, gy + 0.8, az + fz * 8 * sc + rz * 5 * s.side);
-        this.look.set(ax, gy + h, az);
-        break;
-      case 'high':
-        this.pos.set(ax - fx * 22 + rx * 8 * s.side, gy + 16, az - fz * 22 + rz * 8 * s.side);
-        this.look.set(ax + fx * 10, gy, az + fz * 10);
-        break;
-      case 'wide': {
-        // high, slowly orbiting and backing off: the whole clash in frame, aimed at local ground
-        const R = 50 + s.span * 0.5 + s.t * 2, ang = s.ang + s.t * 0.07;
-        const px = s.fx + Math.cos(ang) * R, pz = s.fz + Math.sin(ang) * R;
-        const fy = groundHeight(s.fx, s.fz);
-        const baseY = Math.max(groundHeight(px, pz), fy);
-        this.pos.set(px, baseY + 28 + s.span * 0.2 + s.t, pz);
-        this.look.set(s.fx, fy + 2, s.fz);
-        break;
-      }
-      case 'vista': {
-        // from behind one army, over the heads, looking across at the other; drifts sideways
-        let dx = s.ex - s.rx, dz = s.ez - s.rz;
-        const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
-        const sx = -dz * s.side, sz = dx * s.side;
-        const back = 55 + s.span * 0.3, drift = -12 + s.t * 2.2;
-        const px = s.rx - dx * back + sx * (20 + drift), pz = s.rz - dz * back + sz * (20 + drift);
-        const lx = s.fx + dx * 10, lz = s.fz + dz * 10;
-        const ly = groundHeight(lx, lz);
-        this.pos.set(px, Math.max(groundHeight(px, pz), ly) + 20 + s.span * 0.12, pz);
-        this.look.set(lx, ly + 2, lz);
-        break;
-      }
-      case 'crane': {
-        const ang = s.ang + s.t * 0.12;
-        this.pos.set(ax + Math.cos(ang) * 30, gy + 14 + s.t * 1.2, az + Math.sin(ang) * 30);
-        this.look.set(ax, gy + 1, az);
-        break;
-      }
-    }
+    composeShot(this, s, a, dt);
     this.ensureSightline(world);
     if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
     this.apply(dt, s.type === 'front' || s.type === 'anticipate' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5);
