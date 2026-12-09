@@ -291,13 +291,7 @@ function buildShareURL() {
   return u.toString();
 }
 const reload = () => { location.href = buildShareURL(); };
-$('sSize').onchange = reload;
-$('sStage').onchange = reload;
-$('sMode').onchange = reload;
-$('sSeed').onchange = reload;
-$('sEra').onchange = reload;
-$('sEra0').onchange = reload;
-$('sEra1').onchange = reload;
+for (const id of ['sSize', 'sStage', 'sMode', 'sSeed', 'sEra', 'sEra0', 'sEra1']) $(id).onchange = reload;
 $('bReset').onclick = reload;
 $('cPerf').onchange = e => { $('perfHud').hidden = !e.target.checked; $('hud').classList.toggle('perf-on', e.target.checked); };
 // keep --bar equal to the control bar's real height: bottom-anchored panels
@@ -413,24 +407,18 @@ function showResults(res) {
 }
 function togglePause() { paused = !paused; $('bPause').innerHTML = (paused ? L('再開', 'Resume') : L('一時停止', 'Pause')) + '<span class="kbd"> (Space)</span>'; }
 
+const KEY_CAM = { Digit1: 'free', Digit2: 'follow', Digit3: 'cine', Digit4: 'overview', Digit5: 'pov' };
+const KEY_ORDER = { KeyH: 'hold', KeyC: 'charge', KeyV: 'advance', KeyX: 'fire', KeyB: 'retreat' };
 window.addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
   sound.unlock();
+  if (KEY_CAM[e.code]) return setCam(KEY_CAM[e.code]);
+  if (KEY_ORDER[e.code]) return issueOrder(KEY_ORDER[e.code]);
   switch (e.code) {
     case 'Enter': startBattle(); break;
     case 'KeyM': $('cBgm').click(); break;
     case 'Space': togglePause(); e.preventDefault(); break;
-    case 'Digit1': setCam('free'); break;
-    case 'Digit2': setCam('follow'); break;
-    case 'Digit3': setCam('cine'); break;
-    case 'Digit4': setCam('overview'); break;
-    case 'Digit5': setCam('pov'); break;
     case 'KeyZ': slowmo = !slowmo; break;
-    case 'KeyH': issueOrder('hold'); break;
-    case 'KeyC': issueOrder('charge'); break;
-    case 'KeyV': issueOrder('advance'); break;
-    case 'KeyX': issueOrder('fire'); break;
-    case 'KeyB': issueOrder('retreat'); break;
     case 'KeyT': {
       const a = pickAgent(mouse.x, mouse.y, 40, null);
       if (a) { rig.followAgent(a); }   // internal follow mode; the selector has no 'follow' option anymore
