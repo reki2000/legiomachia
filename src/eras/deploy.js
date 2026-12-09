@@ -28,8 +28,9 @@ export function siegeDefence(b, team, C, wall, inside, extra) {
   const st = b.w.stage, rings = st.rings;
   const tag = (r, layer, wallPost) => { r.layer = layer; r.home = { x: r.cx, z: r.cz }; if (wallPost) r.wallPost = true; };
   // wall garrisons stand on the ring traces (nearest point to the post)
-  const R1 = rings[0];
-  for (const [type, cols, x, name, o] of wall) { const tp = st.tracePoint(R1, x, R1.zS); tag(b.reg(team, type, cols, 2, tp.x, tp.z, name, { wing: L('城壁', "Wall"), ...(o || {}) }), 1, true); }
+  // (the walled pass has a single straight cross-wall and no rings)
+  const R1 = rings && rings[0];
+  for (const [type, cols, x, name, o] of wall) { const tp = R1 ? st.tracePoint(R1, x, R1.zS) : { x, z: (C.z0 + C.z1) / 2 }; tag(b.reg(team, type, cols, 2, tp.x, tp.z, name, { wing: L('城壁', "Wall"), ...(o || {}) }), 1, true); }
   for (const [type, cols, rows, x, dz, name, o] of inside) {
     const r = b.reg(team, type, cols, rows, x, C.z1 + dz, name, { wing: L('城内', "Town"), role: 'reserve', ...(o || {}) });
     tag(r, Math.max(1, st.zoneAt(r.cx, r.cz)), false);
@@ -57,7 +58,7 @@ export function castleSiege(b, st, team, D) {
   b.armies[1].posture = 'defend';
   siegeDefence(b, team, C, D.wall, D.inside, D.extra);
   st.reskin = D.reskin;
-  st.structs.push({ type: D.keep, x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: D.keepH });
+  if (C.keepRect) st.structs.push({ type: D.keep, x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: D.keepH });
   if (D.after) D.after(b, st);
   return true;
 }
