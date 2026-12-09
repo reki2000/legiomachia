@@ -25,6 +25,7 @@ for (const team of [0, 1]) for (const [role, T] of Object.entries(TYPES)) {
         assert(args.slice(0, 11).every(Number.isFinite));
         assert(args[11].every(Number.isFinite)); counts[key]++;
       } }]));
+      pools.head = pools.crown = () => {};
       setSeed(94); const tail = rand(); setSeed(94);
       emitHuman(pools, joints, look, T.weapon, SH_ROUND, false, false, lod, st);
       assert.equal(rand(), tail, 'drawing consumes no simulation randomness');
