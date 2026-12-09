@@ -12,14 +12,12 @@
 // represented by the turtle ships simply not being burnable targets.
 import { W_BOW, W_SPEAR, W_SWORD, W_HANDGUN, W_CANNON, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
 import { K_INF, K_CAV, K_ENG, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('korea0', {
   order: 'ba',
   nick: [['隻眼', 'eyepatch'], ['禿頭', 'bald'], ['鉄拳', null], ['早足', null], ['沈黙', null], ['笑顔', null], ['傷痕', null], ['長髪', null], ['大男', null], ['老師', null], ['若者', null], ['赤毛', 'redhair'], ['神射手', null], ['義兵', null], ['僧兵', null], ['水軍', null]],
@@ -31,14 +29,7 @@ registerNameSet('korea0', {
 });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0x3a5a8a); L.armor = jit(0x7a6a54, 0.05); L.shield = jit(0x8a2a20); }
-  else { L.tunic = jit(0x8a3a2a); L.armor = jit(0x6a6a72, 0.05); L.shield = jit(0x2a6a4a); }
-  L.helm = 3; L.helmCol = jit(0x2a2a2e); L.crest = null;
-  if (role === 'officer' || role === 'general') L.crest = jit(0xd8d0c0);
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
-  return L;
+  return eraLook(team, role, [[0x3a5a8a, 0x7a6a54, 0x8a2a20], [0x8a3a2a, 0x6a6a72, 0x2a6a4a]], { helm: 3, helmCol: 0x2a2a2e, crest: 0xd8d0c0 });
 }
 const TYPES_KR = {
   kr_bow: { kind: K_INF, name: L('朝鮮弓兵', 'Joseon archer'), weapon: W_BOW, hp: 92, run: 5.6, march: 1.9, mass: 70, chargeDist: 0, disc: 0.55, radius: 0.32 },

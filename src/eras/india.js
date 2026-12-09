@@ -7,14 +7,11 @@
 // factors are the documented approximation.
 import { W_SPEAR, W_SWORD, W_BOW, SH_ROUND, SH_NONE } from '../anim/human.js';
 import { K_INF, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('india0', {
   nick: [['隻眼', 'eyepatch'], ['赤毛', 'redhair'], ['禿頭', 'bald'], ['鉄拳', null], ['沈黙', null], ['笑顔', null], ['傷痕', null], ['早足', null], ['長髪', null], ['髭面', null], ['大男', null], ['老師', null], ['若者', null], ['象使い', null], ['戦象乗り', null], ['神射手', null]],
   nickEn: ['One-Eye', 'Redhair', 'Bald', 'Ironfist', 'Silent', 'Smiling', 'Scarred', 'Swiftfoot', 'Longhair', 'Bearded', 'Giant', 'Elder', 'Young', 'Mahout', 'Elephant-Rider', 'Deadeye'],
@@ -25,14 +22,7 @@ registerNameSet('india0', {
 });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0xd8a030); L.armor = jit(0x9a7a4a, 0.05); L.shield = jit(0xb05020); }
-  else { L.tunic = jit(0x30a0a8); L.armor = jit(0x8a8a92, 0.05); L.shield = jit(0x2868a0); }
-  L.helm = 3; L.helmCol = jit(0xd8b040); L.crest = null;
-  if (role === 'officer' || role === 'general') L.crest = jit(0xe8e0d0);
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.74);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
-  return L;
+  return eraLook(team, role, [[0xd8a030, 0x9a7a4a, 0xb05020], [0x30a0a8, 0x8a8a92, 0x2868a0]], { helm: 3, helmCol: 0xd8b040, crest: 0xe8e0d0, hips: 0.74 });
 }
 const TYPES_IN = {
   in_rajput: { kind: K_INF, name: L('ラジプート歩兵', 'Rajput swordsman'), weapon: W_SWORD, hp: 148, run: 5.6, march: 1.9, mass: 82, chargeDist: 54, disc: 0.72, radius: 0.34 },

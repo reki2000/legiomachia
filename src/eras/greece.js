@@ -10,13 +10,10 @@
 import { L } from '../i18n.js';
 import { W_SPEAR, W_PIKE, W_BOW, W_JAV, SH_ROUND, SH_SMALL } from '../anim/human.js';
 import { K_INF, K_CAV, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
 import { fieldArmy } from './deploy.js';
+import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('greece0', {
   bMode: 'epithet',
   nick: [['隻眼', 'eyepatch'], ['赤毛', 'redhair'], ['禿頭', 'bald'], ['盾', null], ['槍', null], ['長髪', null], ['赤マント', null], ['鉄拳', null], ['早足', null], ['沈黙', null], ['笑顔', null], ['大男', null], ['傷痕', null], ['老師', null], ['若者', null], ['三百人', null]],
@@ -37,14 +34,8 @@ registerNameSet('persia0', {
 });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0xb03024); L.armor = jit(0xb08a3e, 0.05); L.shield = jit(0xc09840); }
-  else { L.tunic = jit(0x7a3a8a); L.armor = jit(0x9a8a6a, 0.05); L.shield = jit(0x8a5aa0); }
-  L.helm = 2; L.helmCol = jit(0xc09a48);
-  L.crest = (role === 'officer' || role === 'general') ? jit(0xd03028) : null;
+  const L = eraLook(team, role, [[0xb03024, 0xb08a3e, 0xc09840], [0x7a3a8a, 0x9a8a6a, 0x8a5aa0]], { helm: 2, helmCol: 0xc09a48, crest: 0xd03028 });
   L.helmProfile = team === 0 && ['gr_phalanx', 'gr_spartan', 'officer', 'general', 'rider'].includes(role) ? 'corinthian' : 'bowl';
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
 }
 const TYPES_GR = {

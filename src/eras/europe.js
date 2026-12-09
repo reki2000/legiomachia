@@ -12,14 +12,11 @@
 //     pairs against this era.
 import { W_SWORD, W_SPEAR, W_BOW, W_AXE, W_PIKE, W_XBOW, W_LANCE, W_HANDGUN, W_LONGBOW, W_CANNON, SH_SMALL, SH_ROUND } from '../anim/human.js';
 import { K_INF, K_CAV, K_ENG, P_ARROW, P_BULLET, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy, castleSiege } from './deploy.js';
+import { eraLook, jit } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('norse0', {
   bMode: 'epithet',
   a: ['ロロ', 'ハーラル', 'オラフ', 'エイリーク', 'スヴェン', 'クヌート', 'ラグナル', 'ビョルン', 'イヴァル', 'ハルフダン', 'シグルズ', 'エギル', 'レイフ', 'トルフィン', 'グンナル', 'スノッリ', 'ハーコン', 'オルム', 'トルケル', 'アスケル', 'フロキ', 'ウッボ', 'グズムンド', 'ヘルギ', 'オッタル', 'シグヴァト', 'トルモズ', 'ケットル', 'アウズン', 'バルドル', 'フレイル', 'イングヤルド', 'オーラヴ', 'マグヌス', 'ハラルド', 'エリク', 'スヴェイン', 'トルギルス', 'アルン', 'ヨーム'],
@@ -49,16 +46,11 @@ registerNameSet('europe1', {
 });
 
 function look(team, role, period = 'early') {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0x5a2e2e); L.armor = jit(0x7a7d84, 0.04); L.shield = jit(0x8a2a20); }
-  else { L.tunic = jit(0x2e4a6a); L.armor = jit(0x8a8d94, 0.04); L.shield = jit(0x2a4a8a); }
-  L.helm = 1; L.helmCol = jit(0x8f9098); L.crest = null;
+  const L = eraLook(team, role, [[0x5a2e2e, 0x7a7d84, 0x8a2a20, 0.04], [0x2e4a6a, 0x8a8d94, 0x2a4a8a, 0.04]], { helm: 1, helmCol: 0x8f9098 });
   if (role && (role.includes('knight') || role.includes('huscarl') || role === 'officer' || role === 'general')) { L.crest = jit(team === 0 ? 0xd8b040 : 0xe8e0d0); }
   if (role && role.includes('berserk')) { L.helm = 0; L.hair = 2; }
   const heavy = role === 'rider' || role === 'officer' || role === 'general' || role?.includes('knight') || role === 'eu_heavyinf';
   L.helmProfile = period === 'early' ? 'nasal' : heavy ? 'great' : 'kettle';
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
 }
 const SH_EU = { eu_shieldwall: SH_ROUND, eu_huscarl: SH_ROUND, eu_berserk: SH_ROUND, eu_knight_inf: SH_SMALL };

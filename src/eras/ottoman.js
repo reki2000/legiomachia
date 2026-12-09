@@ -12,14 +12,11 @@
 // Horn galleys are not representable in the siege geometry — noted.
 import { W_SPEAR, W_SWORD, W_BOW, W_GUN, W_FLAME, SH_ROUND, SH_SMALL, SH_NONE } from '../anim/human.js';
 import { K_INF, K_CAV, K_ENG, P_FIREARROW, registerNameSet } from '../sim/defs.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy, castleSiege } from './deploy.js';
+import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('ottoman0', {
   nick: [['隻眼', 'eyepatch'], ['雷光', null], ['鉄拳', null], ['沈黙', null], ['笑顔', null], ['傷痕', null], ['早足', null], ['長髪', null], ['髭面', null], ['大男', null], ['老師', null], ['若者', null], ['赤毛', 'redhair'], ['禿頭', 'bald'], ['砲手', null], ['旗手', null]],
   nickEn: ['One-Eye', 'Thunderbolt', 'Ironfist', 'Silent', 'Smiling', 'Scarred', 'Swiftfoot', 'Longhair', 'Bearded', 'Giant', 'Elder', 'Young', 'Redhair', 'Bald', 'Gunner', 'Standard-Bearer'],
@@ -38,14 +35,8 @@ registerNameSet('byzantine0', {
 });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0x2a6a4a); L.armor = jit(0x8a7a5a, 0.05); L.shield = jit(0xb03030); }
-  else { L.tunic = jit(0x6a2a6a); L.armor = jit(0x9a8a4a, 0.05); L.shield = jit(0xd8b040); }
-  L.helm = 3; L.helmCol = jit(team === 0 ? 0xd8d0c0 : 0x8a8a92); L.crest = null;
-  if (role === 'officer' || role === 'general') L.crest = jit(0xd83030);
+  const L = eraLook(team, role, [[0x2a6a4a, 0x8a7a5a, 0xb03030], [0x6a2a6a, 0x9a8a4a, 0xd8b040]], { helm: 3, helmCol: [0xd8d0c0, 0x8a8a92], crest: 0xd83030 });
   L.helmProfile = team === 0 && role !== 'rider' ? 'turban' : 'nasal';
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
 }
 const TYPES_OT = {

@@ -10,14 +10,11 @@
 import { W_SWORD, W_SPEAR, W_PIKE, W_XBOW, W_FIRELANCE, W_CANNON, W_FIREBOW, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
 import { K_INF, K_CAV, K_CHR, K_ENG, P_BULLET, P_FIREARROW, registerNameSet } from '../sim/defs.js';
 import { FireSystem } from '../sim/fire.js';
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { eraLook, jit } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 const CN_A = ['子房', '子長', '子敬', '子明', '子龍', '子揚', '子均', '子布', '子瑜', '子遠', '子廉', '子義', '子幹', '子仲', '子初', '子豐', '子山', '子林', '子平', '子安', '子寧', '子定', '子成', '子文', '子武', '子徳', '子仁', '子信', '子忠', '子孝', '子礼', '子智', '子勇', '子剛', '子強', '子勝', '子威', '子震', '子業', '子基'];
 const CN_A_EN = ['Zifang', 'Zichang', 'Zijing', 'Ziming', 'Zilong', 'Ziyang', 'Zijun', 'Zibu', 'Ziyu', 'Ziyuan', 'Zilian', 'Ziyi', 'Zigan', 'Zizhong', 'Zichu', 'Zifeng', 'Zishan', 'Zilin', 'Ziping', 'Zian', 'Zining', 'Ziding', 'Zicheng', 'Ziwen', 'Ziwu', 'Zide', 'Ziren', 'Zixin', 'Zizhong', 'Zixiao', 'Zili', 'Zizhi', 'Ziyong', 'Zigang', 'Ziqiang', 'Zisheng', 'Ziwei', 'Zizhen', 'Ziye', 'Ziji'];
 const CN_B = ['劉', '曹', '孫', '趙', '関', '張', '馬', '黄', '諸葛', '司馬', '周', '呂', '袁', '董', '李', '王', '陳', '徐', '郭', '荀', '賈', '程', '典', '許', '夏侯', '太史', '甘', '淩', '陸', '魯', '韓', '楊', '朱', '林', '何', '高', '梁', '鄭', '謝', '唐'];
@@ -37,13 +34,8 @@ registerNameSet('china1', {
   a: [...CN_A].reverse(), aEn: [...CN_A_EN].reverse(), b: CN_B2, bEn: CN_B2_EN });
 
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');
-  if (team === 0) { L.tunic = jit(0x8a2a20); L.armor = jit(0x5a4a38, 0.04); L.shield = jit(0x7a2020); }
-  else { L.tunic = jit(0x2a4a3a); L.armor = jit(0x6a5a40, 0.04); L.shield = jit(0x2a5a4a); }
-  L.helm = 3; L.helmCol = jit(0x4a3a28); L.crest = null;
+  const L = eraLook(team, role, [[0x8a2a20, 0x5a4a38, 0x7a2020, 0.04], [0x2a4a3a, 0x6a5a40, 0x2a5a4a, 0.04]], { helm: 3, helmCol: 0x4a3a28 });
   if (role && (role.includes('heavy') || role === 'officer' || role === 'general')) { L.helm = 1; L.helmCol = jit(0x6a5a3a); }
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
 }
 

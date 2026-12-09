@@ -43,21 +43,14 @@ const WEAPONS = {
 const SHIELDS = { jp_yari: SH_SMALL, jp_teppo: SH_SMALL, jp_samurai: SH_NONE, jp_bow: SH_NONE, jp_naginata: SH_NONE };
 
 // Faction looks: house colours over the base look builder.
-import { baseHumanLook } from '../sim/defs.js';
-import { col } from '../render/segments.js';
-import { rand } from '../util.js';
+import { eraLook, jit } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
-const jit = (hex, j = 0.05) => col(hex, j, rand);
 function look(team, role) {
-  const L = baseHumanLook(0, 'spear');   // neutral base, recoloured below
-  if (team === 0) { L.tunic = jit(0x2a3a5f); L.armor = jit(0x3a3f4a, 0.04); L.shield = jit(0x2a3a5f); }
-  else { L.tunic = jit(0x7a2e22); L.armor = jit(0x4a3428, 0.04); L.shield = jit(0x7a2e22); }
-  L.helm = 2; L.helmCol = jit(team === 0 ? 0x2e2a26 : 0x59392a, 0.04); L.crest = team === 0 ? jit(0xd8b040) : jit(0xe8e0d0);
+  const L = eraLook(team, role, [[0x2a3a5f, 0x3a3f4a, 0x2a3a5f, 0.04], [0x7a2e22, 0x4a3428, 0x7a2e22, 0.04]], { helm: 2, helmCol: [0x2e2a26, 0x59392a] });
+  L.crest = jit(team === 0 ? 0xd8b040 : 0xe8e0d0);
   if (role === 'jp_samurai' || role === 'officer' || role === 'general') L.bigCrest = role !== 'jp_samurai';
   if (role === 'jp_yari' || role === 'jp_teppo' || role === 'jp_bow') { L.helm = 3; L.helmCol = jit(0x4a4038); L.crest = null; }
   L.helmProfile = L.helm === 3 ? 'jingasa' : L.bigCrest ? 'kabuto-officer' : 'kabuto';
-  L.sleeve = L.tunic; L.hips = L.tunic.map(v => v * 0.72);
-  L.armorBase = L.armor; L.tunicBase = L.tunic;
   return L;
 }
 
