@@ -610,6 +610,17 @@ function buildScenery(group, stage) {
     return Math.hypot(gx, gz);
   };
   let nt = 0, np = 0, nc = 0, nf = 0, guard = 0;
+  // a trunk at (x, z) turned by one rand(); returns its foot height
+  const plantTrunk = (x, z, sc, sy) => {
+    const ty = stage.terrain(x, z) - 0.2;
+    p.set(x, ty, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc, sy, sc);
+    m.compose(p, q, s);
+    trunks.setMatrixAt(nt++, m);
+    return ty;
+  };
+  // near a bridge or the ford: keep the crossings clear
+  const nearCrossing = x => stage.bridges.some(b => Math.abs(x - b.cx) < b.width + 6) ||
+    (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000 && Math.abs(x - stage.river.fordX) < stage.river.fordHalf + 6);
   // suburban walled orchard trees (siege)
   if (stage.decor) {
     for (const d of stage.decor) {
@@ -620,10 +631,7 @@ function buildScenery(group, stage) {
           const x = d.x + gx * (d.w * 0.28) + (rand() - 0.5) * 1.8;
           const z = d.z + gz * (d.d * 0.28) + (rand() - 0.5) * 1.8;
           const sc = 0.65 + rand() * 0.3, sy = sc * (0.9 + rand() * 0.25);
-          const ty = stage.terrain(x, z) - 0.2;
-          p.set(x, ty, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc, sy, sc);
-          m.compose(p, q, s);
-          trunks.setMatrixAt(nt++, m);
+          const ty = plantTrunk(x, z, sc, sy);
           if (rand() < 0.45) {
             put(cypresses, nc++, 0.29 + rand() * 0.04, 0.30, 0.21 + rand() * 0.06);
           } else {
@@ -641,10 +649,7 @@ function buildScenery(group, stage) {
     if (rand() > smoothstep(stage.flatR + 40, stage.flatR + 170, r) * 0.9 + 0.1) continue;
     if (slopeAt(x, z) > 0.52) continue;
     const sc = 0.75 + rand() * 0.8, sy = sc * (0.85 + rand() * 0.45);
-    const ty = stage.terrain(x, z) - 0.2;
-    p.set(x, ty, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc, sy, sc);
-    m.compose(p, q, s);
-    trunks.setMatrixAt(nt++, m);
+    const ty = plantTrunk(x, z, sc, sy);
     const sp = rand();
     if (sp < 0.42) {
       put(pines, np++, 0.26 + rand() * 0.06, 0.34 + rand() * 0.18, 0.24 + rand() * 0.10);
@@ -671,10 +676,7 @@ function buildScenery(group, stage) {
   if (stage.river) {
     for (let j = 0; j < 200 && ns < 90; j++) {
       const x = (rand() * 2 - 1) * WORLD_HALF * 0.78;
-      let nearCrossing = false;
-      for (const b of stage.bridges) if (Math.abs(x - b.cx) < b.width + 6) nearCrossing = true;
-      if (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000 && Math.abs(x - stage.river.fordX) < stage.river.fordHalf + 6) nearCrossing = true;
-      if (nearCrossing) continue;
+      if (nearCrossing(x)) continue;
       const side = rand() < 0.5 ? -1 : 1;
       addShrub(x, stage.riverZ(x) + side * (stage.river.half + 1.5 + rand() * 5.5), 0.7 + rand() * 0.7, 0.22, 0.34, 0.26);
     }
@@ -725,10 +727,7 @@ function buildScenery(group, stage) {
   } else if (stage.river) {
     for (let j = 0; j < 140 && nr < 75; j++) {
       const x = (rand() * 2 - 1) * WORLD_HALF * 0.8;
-      let nearCrossing = false;
-      for (const b of stage.bridges) if (Math.abs(x - b.cx) < b.width + 6) nearCrossing = true;
-      if (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000 && Math.abs(x - stage.river.fordX) < stage.river.fordHalf + 6) nearCrossing = true;
-      if (nearCrossing) continue;
+      if (nearCrossing(x)) continue;
       const side = rand() < 0.5 ? -1 : 1;
       addRock(x, stage.riverZ(x) + side * (stage.river.half + 0.5 + rand() * 5.5), 0.5 + rand() * 1.0, 0x7e7a70);
     }
