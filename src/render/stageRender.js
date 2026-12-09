@@ -38,6 +38,9 @@ function makeTentGeo() {
   return g;
 }
 
+// a box given by its bounds, pushed as [cx, cy, cz, sx, sy, sz, color] onto list
+const boundsAdder = list => (x0, y0, z0, x1, y1, z1, c) => list.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c]);
+
 export class StageRenderer {
   constructor(scene, stage) {
     this.stage = stage;
@@ -46,7 +49,7 @@ export class StageRenderer {
     setSeed(777);
     const boxes = []; // [cx, cy, cz, sx, sy, sz, color, rotY]
     const roofs = [], tents = [], tentsBig = [], cones = [], domes = [];
-    const add = (x0, y0, z0, x1, y1, z1, c) => boxes.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c]);
+    const add = boundsAdder(boxes);
     // architecture style of the battlefield's culture (see arch.js)
     const A = this.A = ARCH[stage.arch] || ARCH.rome;
     this.cones = cones; this.domes = domes;
@@ -199,7 +202,7 @@ export class StageRenderer {
         const dh = Math.max(1.8, gh - gb - 1.2);
         const bodyCol = C.camp ? 0x7a5a38 : (A.gateBody || A.wall[0]);
         const gBoxes = [];
-        const addG = (x0, y0, z0, x1, y1, z1, colHex) => gBoxes.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, colHex]);
+        const addG = boundsAdder(gBoxes);
         addG(g.x0, gb - 2, g.z0, g.x1, gb + dh, g.z1, bodyCol);
         addG(g.x0 + 0.15, gb, g.z0 - 0.45, g.x1 - 0.15, gb + dh, g.z0 + 0.3, A.gateDoor);
         addG(g.x0 + 0.1, gb + 1.3, g.z0 - 0.5, g.x1 - 0.1, gb + 1.54, g.z0 + 0.35, 0x3a3a40);
@@ -310,7 +313,7 @@ export class StageRenderer {
       for (const b of stage.bridges) {
         const grp = new THREE.Group();
         const bx = [];
-        const addB = (x0, y0, z0, x1, y1, z1, c) => bx.push([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c]);
+        const addB = boundsAdder(bx);
         for (let z = b.z0; z < b.z1; z += 2) {
           const zc = z + 1;
           const h = b.deck(b.cx, zc);
@@ -376,9 +379,11 @@ export class StageRenderer {
         });
         this.group.add(im);
       };
+      // unrotated: footprint * k, height * ky * roofH
+      const upright = (k, ky = 1) => r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * k, r[4] * ky * A.roofH, r[5] * k); };
       const coneGeo = new THREE.ConeGeometry(0.72, 1, 4, 1, true).rotateY(Math.PI / 4).translate(0, 0.5, 0);
-      inst(coneGeo, byKind.pyramid || [], r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * 1.4, r[4] * A.roofH, r[5] * 1.4); });
-      inst(coneGeo, byKind.hip || [], r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * 1.62, r[4] * A.roofH, r[5] * 1.62); });
+      inst(coneGeo, byKind.pyramid || [], upright(1.4));
+      inst(coneGeo, byKind.hip || [], upright(1.62));
       // gabled roof: a triangular prism (CCW outward winding), ridge along the longer side
       const P = [[-.5, 0, -.5], [.5, 0, -.5], [.5, 0, .5], [-.5, 0, .5], [-.5, 1, 0], [.5, 1, 0]];
       const tris = [[0, 5, 1], [0, 4, 5], [2, 4, 3], [2, 5, 4], [0, 3, 4], [1, 5, 2], [0, 2, 3], [0, 1, 2]];
@@ -391,19 +396,15 @@ export class StageRenderer {
         else { q.identity(); sc.set(r[3] * 1.4, r[4] * A.roofH, r[5] * 1.4); }
       });
       const domeGeo = new THREE.SphereGeometry(0.5, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2);
-      inst(domeGeo, byKind.dome || [], r => { p.set(r[0], r[1], r[2]); q.identity(); sc.set(r[3] * 1.35, r[4] * 1.2 * A.roofH, r[5] * 1.35); });
+      inst(domeGeo, byKind.dome || [], upright(1.35, 1.2));
     }
     // tower caps and keep domes/cones gathered along the way
-    if (cones.length) {
-      const im = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 1, 12).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: A.roof, flatShading: true }), cones.length);
+    for (const [list, geo] of [[cones, () => new THREE.ConeGeometry(0.5, 1, 12).translate(0, 0.5, 0)],
+      [domes, () => new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)]]) {
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(geo(), new THREE.MeshLambertMaterial({ color: A.roof, flatShading: true }), list.length);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-      cones.forEach((r, i) => { p.set(r[0], r[1], r[2]); sc.set(r[3] * 2, r[4], r[3] * 2); m.compose(p, q, sc); im.setMatrixAt(i, m); });
-      this.group.add(im);
-    }
-    if (domes.length) {
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: A.roof, flatShading: true }), domes.length);
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-      domes.forEach((r, i) => { p.set(r[0], r[1], r[2]); sc.set(r[3] * 2, r[4], r[3] * 2); m.compose(p, q, sc); im.setMatrixAt(i, m); });
+      list.forEach((r, i) => { p.set(r[0], r[1], r[2]); sc.set(r[3] * 2, r[4], r[3] * 2); m.compose(p, q, sc); im.setMatrixAt(i, m); });
       this.group.add(im);
     }
   }
