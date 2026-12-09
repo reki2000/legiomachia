@@ -11,7 +11,7 @@ import { L } from '../i18n.js';
 import { F_LADDER, F_GATE, F_BRIDGE, F_WALL, F_RAMP, F_PONTOON, F_HOUSE, F_TOWER, F_ICE } from './stage-flags.js';
 export { F_LADDER, F_GATE, F_BRIDGE, F_WALL, F_RAMP, F_PONTOON, F_HOUSE, F_TOWER, F_ICE } from './stage-flags.js';
 
-import { segNear, polySignedDist, segListDist } from './stage-geometry.js';
+import { polyNearest, polySignedDist, segListDist } from './stage-geometry.js';
 
 export const STAGE_NAMES = {
   field: L('平原の会戦', 'Open Field'), hills: L('丘陵の会戦', 'Rolling Hills'), forest: L('森の会戦', 'Forest'), canyon: L('峡谷の隘路', 'Canyon Pass'),
@@ -117,12 +117,7 @@ export class Stage {
   ringDist(R, x, z) { return polySignedDist(R.poly, x, z); }
   // nearest point on a ring's trace to (x, z): where wall posts stand
   tracePoint(R, x, z) {
-    const P = R.poly;
-    let best = null, bd = 1e9;
-    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
-      const s = segNear(x, z, P[j][0], P[j][1], P[i][0], P[i][1]);
-      if (s.d < bd) { bd = s.d; best = s; }
-    }
+    const best = polyNearest(R.poly, x, z);
     return { x: best.qx, z: best.qz };
   }
   // [xmin, xmax] of a ring's trace at height z (for interior posts)
