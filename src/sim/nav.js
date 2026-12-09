@@ -156,10 +156,6 @@ export class Nav {
       C[c] = v;
     }
   }
-  clearanceAt(x, z) {
-    if (this.trivial) return 1e6;
-    return this.clear[this.cellOf(x, z)];
-  }
   // width of the walkable corridor through (x,z), measured across the unit direction (px,pz)
   corridorWidth(x, z, px, pz, cls) {
     if (this.trivial) return 1e6;

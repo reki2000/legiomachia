@@ -11,6 +11,7 @@ import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('mongol0', {
@@ -42,14 +43,14 @@ const TYPES_MG = {
 };
 const SH_MG = { mg_harcher: SH_NONE, mg_lightcav: SH_NONE, mg_lancer: SH_ROUND, mg_heavy: SH_ROUND };
 const ROSTER_MG = [
-  ['mg_harcher', 10, 4, -60, -50, L('弓騎兵 右', 'Horse archers right'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
-  ['mg_harcher', 10, 4, 60, -50, L('弓騎兵 左', 'Horse archers left'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
-  ['mg_harcher', 10, 4, 0, -62, L('弓騎兵 中央', 'Horse archers centre'), { wing: L('中央', 'Centre'), q: 0.7 }],
-  ['mg_lightcav', 10, 3, -125, -64, L('軽騎兵 右', 'Light cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
-  ['mg_lightcav', 10, 3, 125, -64, L('軽騎兵 左', 'Light cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['mg_lancer', 9, 3, -30, -70, L('槍騎兵 右', 'Lancers right'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
-  ['mg_lancer', 9, 3, 30, -70, L('槍騎兵 左', 'Lancers left'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
-  ['mg_heavy', 8, 3, 0, -84, L('重騎兵', 'Heavy cavalry'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.8 }],
+  ['mg_harcher', 10, 4, -60, -50, L('弓騎兵 右', 'Horse archers right'), { wing: WING.R, q: 0.7 }],
+  ['mg_harcher', 10, 4, 60, -50, L('弓騎兵 左', 'Horse archers left'), { wing: WING.L, q: 0.7 }],
+  ['mg_harcher', 10, 4, 0, -62, L('弓騎兵 中央', 'Horse archers centre'), { wing: WING.C, q: 0.7 }],
+  ['mg_lightcav', 10, 3, -125, -64, L('軽騎兵 右', 'Light cavalry right'), { wing: WING.R, q: 0.6 }],
+  ['mg_lightcav', 10, 3, 125, -64, L('軽騎兵 左', 'Light cavalry left'), { wing: WING.L, q: 0.6 }],
+  ['mg_lancer', 9, 3, -30, -70, L('槍騎兵 右', 'Lancers right'), { wing: WING.R, q: 0.7 }],
+  ['mg_lancer', 9, 3, 30, -70, L('槍騎兵 左', 'Lancers left'), { wing: WING.L, q: 0.7 }],
+  ['mg_heavy', 8, 3, 0, -84, L('重騎兵', 'Heavy cavalry'), { wing: WING.Res, role: 'reserve', q: 0.8 }],
 ];
 function deployMongol(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_MG); return true; }

@@ -23,7 +23,10 @@ let seed = 1234567;
 export function setSeed(s) { seed = s >>> 0; }
 export function rand() {
   seed = (seed + 0x6d2b79f5) | 0;
-  let t = seed;
+  return mulberryMix(seed);
+}
+// the mulberry32 output mix of a state word, in [0, 1)
+export function mulberryMix(t) {
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
@@ -37,7 +40,6 @@ export function rand() {
 export const cosmeticRand = () => Math.random();
 
 export const randRange = (a, b) => a + (b - a) * rand();
-export const randSign = () => (rand() < 0.5 ? -1 : 1);
 export function randNormal() {
   return (rand() + rand() + rand() - 1.5) * 1.1547;
 }
@@ -69,4 +71,14 @@ export function ik2(out, mi, ei, ax, ay, az, tx, ty, tz, l1, l2, hx, hy, hz) {
   out[ei] = ax + dx * dist;
   out[ei + 1] = ay + dy * dist;
   out[ei + 2] = az + dz * dist;
+}
+// local joint coordinates (n joints) -> world space through basis B
+export function toWorld(out, Lc, n, B) {
+  const { ox, oy, oz, rx, ry, rz, ux, uy, uz, fx, fy, fz } = B;
+  for (let i = 0; i < n * 3; i += 3) {
+    const x = Lc[i], y = Lc[i + 1], z = Lc[i + 2];
+    out[i] = ox + rx * x + ux * y + fx * z;
+    out[i + 1] = oy + ry * x + uy * y + fy * z;
+    out[i + 2] = oz + rz * x + uz * y + fz * z;
+  }
 }

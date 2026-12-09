@@ -149,24 +149,21 @@ export const PHRASE_CN = {
     [[0, 4, 6], [8, 7, 2], [10, 9, 2], [12, 12, 4]],
   ],
 };
-// the standard six-section frame with a caller-chosen lead phrase,
-// for era tracks that ride the shared (phrygian) material
-const restSections = lead => [
-  { name: 'intro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 0, 0, 0, 0, 1, 0], pad: true },
-  { name: 'march', bars: 8, key: 0, bass: 'long', drums: 'half', roots: [0, 0, 1, 0, -2, 0, 0, 0], pad: true },
-  { name: 'melody', bars: 8, key: 0, bass: 'long', drums: 'groove', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: [lead, 'r1'], pad: true },
-  { name: 'bridge', bars: 8, key: 5, bass: 'sparse', drums: 'sparse', roots: [0, 1, 0, -2, 0, 1, 0, 0], lead: [lead, 'r1'], pad: true },
-  { name: 'climax', bars: 12, key: 0, bass: 'A', drums: 'dbl', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: ['m2', 'r1', lead], pad: true, harm: true },
-  { name: 'outro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 1, 0, 0, 0, 0, 0], pad: true },
-];
-const cnSections = lead => [
-  { name: 'intro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 0, 0, 0, 0, 1, 0], pad: true },
-  { name: 'march', bars: 8, key: 0, bass: 'long', drums: 'half', roots: [0, 0, 1, 0, -2, 0, 0, 0], pad: true },
-  { name: 'melody', bars: 8, key: 0, bass: 'long', drums: 'groove', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: [lead, 'r1'], pad: true },
-  { name: 'bridge', bars: 8, key: 5, bass: 'sparse', drums: 'sparse', roots: [0, 1, 0, -2, 0, 1, 0, 0], lead: [lead, 'r1'], pad: true },
-  { name: 'climax', bars: 12, key: 0, bass: 'A', drums: 'dbl', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: ['cn2', 'r1', lead], pad: true, harm: true },
-  { name: 'outro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 1, 0, 0, 0, 0, 0], pad: true },
-];
+// the standard six-section frame: `lead` carries melody and bridge,
+// `climax` is the climax lead list; India adds a drone to every section
+const sixSections = (lead, climax, harm = true, drone = false) => {
+  const d = drone ? { drone: true } : {};
+  return [
+    { name: 'intro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 0, 0, 0, 0, 1, 0], pad: true, ...d },
+    { name: 'march', bars: 8, key: 0, bass: 'long', drums: 'half', roots: [0, 0, 1, 0, -2, 0, 0, 0], pad: true, ...d },
+    { name: 'melody', bars: 8, key: 0, bass: 'long', drums: 'groove', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: [lead, 'r1'], pad: true, ...d },
+    { name: 'bridge', bars: 8, key: 5, bass: 'sparse', drums: 'sparse', roots: [0, 1, 0, -2, 0, 1, 0, 0], lead: [lead, 'r1'], pad: true, ...d },
+    { name: 'climax', bars: 12, key: 0, bass: 'A', drums: 'dbl', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: climax, pad: true, ...d, harm },
+    { name: 'outro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 1, 0, 0, 0, 0, 0], pad: true, ...d },
+  ];
+};
+const restSections = lead => sixSections(lead, ['m2', 'r1', lead]);
+const cnSections = lead => sixSections(lead, ['cn2', 'r1', lead]);
 
 // Dorian phrases for the European eras (D E F G A B C over D).
 export const PHRASE_DORIAN = {
@@ -183,28 +180,14 @@ export const PHRASE_DORIAN = {
     [[0, 5, 8], [8, 4, 8]],
   ],
 };
-const euSections = (lead, harm) => [
-  { name: 'intro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 0, 0, 0, 0, 1, 0], pad: true },
-  { name: 'march', bars: 8, key: 0, bass: 'long', drums: 'half', roots: [0, 0, 1, 0, -2, 0, 0, 0], pad: true },
-  { name: 'melody', bars: 8, key: 0, bass: 'long', drums: 'groove', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: [lead, 'r1'], pad: true },
-  { name: 'bridge', bars: 8, key: 5, bass: 'sparse', drums: 'sparse', roots: [0, 1, 0, -2, 0, 1, 0, 0], lead: [lead, 'r1'], pad: true },
-  { name: 'climax', bars: 12, key: 0, bass: 'A', drums: 'dbl', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: ['eu2', 'r1', lead], pad: true, harm },
-  { name: 'outro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 1, 0, 0, 0, 0, 0], pad: true },
-];
+const euSections = (lead, harm) => sixSections(lead, ['eu2', 'r1', lead], harm);
 
 export const TRACKS = {
   carthage: { ...SHARED, bpm: 92, leadInstrument: 'pluck', drumScale: 0.9, echoWet: 0.6, frameDrum: true, phrases: { ...PHRASE }, sections: restSections('m1') },
   greece: { ...SHARED, bpm: 86, leadInstrument: 'pluck', drumScale: 0.7, echoWet: 0.65, phrases: { ...PHRASE }, sections: restSections('m1') },
   korea: { ...SHARED, bpm: 86, leadInstrument: 'flute', drumScale: 0.8, echoWet: 0.6, frameDrum: true, phrases: { ...PHRASE, ...PHRASE_CN }, sections: cnSections('cn1') },
   ottoman: { ...SHARED, bpm: 90, leadInstrument: 'chant', drumScale: 0.9, echoWet: 0.7, frameDrum: true, phrases: { ...PHRASE, ...PHRASE_CHANT }, sections: restSections('c1') },
-  india: { ...SHARED, bpm: 88, leadInstrument: 'pluck', drumScale: 0.85, echoWet: 0.6, phrases: { ...PHRASE, ...PHRASE_RAGA }, sections: [
-    { name: 'intro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 0, 0, 0, 0, 1, 0], pad: true, drone: true },
-    { name: 'march', bars: 8, key: 0, bass: 'long', drums: 'half', roots: [0, 0, 1, 0, -2, 0, 0, 0], pad: true, drone: true },
-    { name: 'melody', bars: 8, key: 0, bass: 'long', drums: 'groove', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: ['rg1', 'r1'], pad: true, drone: true },
-    { name: 'bridge', bars: 8, key: 5, bass: 'sparse', drums: 'sparse', roots: [0, 1, 0, -2, 0, 1, 0, 0], lead: ['rg1', 'r1'], pad: true, drone: true },
-    { name: 'climax', bars: 12, key: 0, bass: 'A', drums: 'dbl', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: ['rg1', 'r1'], pad: true, drone: true, harm: true },
-    { name: 'outro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 1, 0, 0, 0, 0, 0], pad: true, drone: true },
-  ] },
+  india: { ...SHARED, bpm: 88, leadInstrument: 'pluck', drumScale: 0.85, echoWet: 0.6, phrases: { ...PHRASE, ...PHRASE_RAGA }, sections: sixSections('rg1', ['rg1', 'r1'], true, true) },
   aztec: { ...SHARED, bpm: 96, leadInstrument: 'flute', drumScale: 1.1, echoWet: 0.5, frameDrum: true, phrases: { ...PHRASE, ...PHRASE_CN }, sections: cnSections('cn1') },
   // ------------------------------------------------------------ mongol: driving pluck over the shared battle frame
   mongol: { ...SHARED, bpm: 100, leadInstrument: 'pluck', drumScale: 0.95, echoWet: 0.45, phrases: { ...PHRASE }, sections: restSections('m2') },
@@ -225,14 +208,7 @@ export const TRACKS = {
     echoWet: 0.5,
     frameDrum: true,
     phrases: { ...PHRASE, ...PHRASE_MIYAKO },
-    sections: [
-      { name: 'intro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 0, 0, 0, 0, 1, 0], pad: true },
-      { name: 'march', bars: 8, key: 0, bass: 'long', drums: 'half', roots: [0, 0, 1, 0, -2, 0, 0, 0], pad: true },
-      { name: 'melody', bars: 8, key: 0, bass: 'long', drums: 'groove', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: ['jm1', 'r1'], pad: true },
-      { name: 'bridge', bars: 8, key: 5, bass: 'sparse', drums: 'sparse', roots: [0, 1, 0, -2, 0, 1, 0, 0], lead: ['jm1', 'r1'], pad: true },
-      { name: 'climax', bars: 12, key: 0, bass: 'A', drums: 'dbl', roots: [0, 0, 1, 0, 0, 0, -2, 0], lead: ['jm2', 'r1', 'jm1'], pad: true, harm: true },
-      { name: 'outro', bars: 8, key: 0, bass: 'sparse', drums: 'sparse', roots: [0, 0, 1, 0, 0, 0, 0, 0], pad: true },
-    ],
+    sections: sixSections('jm1', ['jm2', 'r1', 'jm1']),
   },
   // ------------------------------------------------------------ field (original)
   field: {

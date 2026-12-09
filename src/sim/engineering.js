@@ -1,5 +1,5 @@
 // Engineers and siege engines: stakes, ladders, rams, onagers, bridges and pontoons.
-import { clamp, lerp, rand, randRange, wrapAngle } from '../util.js';
+import { clamp, rand, randRange, wrapAngle } from '../util.js';
 import { ACT_NONE, ACT_WORK } from '../anim/human.js';
 import { K_INF, K_ENG, P_ROCK } from './defs.js';
 import { isActive, S_ALIVE } from './agent.js';

@@ -8,23 +8,16 @@
 // enters above 0.25, the drums above 0.35, the lead above 0.55 and the harmony
 // voice above 0.8, all eased smoothly towards the target level.
 import { TRACKS, JINGLES } from './tracks.js';
-import { cosmeticRand } from '../util.js'; // noise-offset choice is audio dressing only
+import { cosmeticRand, mulberryMix } from '../util.js'; // noise-offset choice is audio dressing only
 
 const hz = (root, semis) => root * Math.pow(2, semis / 12);
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-// Private mulberry32 (same algorithm as util.js rand, copied on purpose: the
-// music must never consume the battle PRNG stream, composition choices come
-// from the world seed alone).
+// Private mulberry32 state (same mix as util.js rand): the music must never
+// consume the battle PRNG stream, composition choices come from the world seed alone.
 function mulberry32(seed) {
   let s = seed >>> 0;
-  return function () {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  return () => mulberryMix(s = (s + 0x6d2b79f5) | 0);
 }
 
 function resolveTrack(track) {

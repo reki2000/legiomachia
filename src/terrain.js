@@ -2,17 +2,15 @@ import { makeTreeGeos } from './render/tree-geometries.js';
 export { makeTreeGeos } from './render/tree-geometries.js';
 import * as THREE from 'three';
 import { smoothstep, rand, setSeed } from './util.js';
-import { F_LADDER } from './sim/stage.js';
+import './sim/stage.js';
 
 // The current stage provides the height field. Everything that stands on the
 // ground asks these functions.
 let STAGE = null;
 export function setStage(s) { STAGE = s; }
-export function getStage() { return STAGE; }
 
 // walkable floor (terrain, walls, bridges, ladders...)
 export function groundHeight(x, z) { return STAGE.floorAt(x, z); }
-export function terrainHeight(x, z) { return STAGE.terrain(x, z); }
 // floor under a point at height y: lets bodies falling beside a wall pass its face
 export function floorBelow(x, z, y) {
   const f = STAGE.floorAt(x, z);
@@ -20,13 +18,6 @@ export function floorBelow(x, z, y) {
   return STAGE.terrain(x, z);
 }
 export function waterLevel() { return STAGE.hasWater ? STAGE.WL : -1e9; }
-// where a living body stands: on the floor, or treading water when it is deep
-export function standHeight(x, z) {
-  const f = STAGE.floorAt(x, z);
-  if (STAGE.hasWater && STAGE.WL - f > 1.3) return STAGE.WL - 1.3;
-  return f;
-}
-export function isLadder(x, z) { return (STAGE.flagAt(x, z) & F_LADDER) !== 0; }
 
 export const WORLD_HALF = 500;
 
@@ -53,6 +44,12 @@ const GROUND_PAL = {
 export function buildTerrain(scene, stage) {
   setSeed(99);
   const group = new THREE.Group();
+  const addWater = (wg, opacity) => {
+    const water = new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity, flatShading: true }));
+    water.renderOrder = 1;
+    group.add(water);
+    return (group.userData.water = water);
+  };
   const pal = GROUND_PAL[stage.arch] || GROUND_PAL.rome;
   const seg = 250;
   const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, seg, seg);
@@ -280,40 +277,41 @@ export function buildTerrain(scene, stage) {
       wp.setX(i, x); wp.setZ(i, z);
     }
     colorWater(wg, deepSea, true);
-    const wmat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.84, flatShading: true });
-    const water = new THREE.Mesh(wg, wmat);
-    water.position.y = stage.WL;
-    water.renderOrder = 1;
-    group.add(water);
-    group.userData.water = water;
+    addWater(wg, 0.84).position.y = stage.WL;
   } else if (stage.pond) {
     const Pd = stage.pond;
     const wg = new THREE.PlaneGeometry(Pd.rx * 3.2, Pd.rz * 3.2, 16, 16);
     wg.rotateX(-Math.PI / 2);
     colorWater(wg, deepRiv, false, Pd.x, Pd.z);
-    const wmat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.82, flatShading: true });
-    const water = new THREE.Mesh(wg, wmat);
-    water.position.set(Pd.x, stage.WL, Pd.z);
-    water.renderOrder = 1;
-    group.add(water);
-    group.userData.water = water;
+    addWater(wg, 0.82).position.set(Pd.x, stage.WL, Pd.z);
   } else if (stage.hasWater) {
     const wg = new THREE.PlaneGeometry(WORLD_HALF * 2, 60, 96, 10);
     wg.rotateX(-Math.PI / 2);
     const wp = wg.attributes.position;
     for (let i = 0; i < wp.count; i++) wp.setZ(i, wp.getZ(i) + stage.riverZ(wp.getX(i)));
     colorWater(wg, deepRiv, false);
-    const wmat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.82, flatShading: true });
-    const water = new THREE.Mesh(wg, wmat);
-    water.position.y = stage.WL;
-    water.renderOrder = 1;
-    group.add(water);
-    group.userData.water = water;
+    addWater(wg, 0.82).position.y = stage.WL;
   }
 
   buildScenery(group, stage);
   scene.add(group);
   return { group, ground: mesh };
+}
+
+// polyline points every <= step m, and the unit tangent at point i
+function resample(pts, step) {
+  const P = [];
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step));
+    for (let i = k ? 1 : 0; i <= n; i++) P.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
+  }
+  return P;
+}
+function tangent(P, i) {
+  const [qx, qz] = P[Math.max(0, i - 1)], [nx, nz] = P[Math.min(P.length - 1, i + 1)];
+  const dx = nx - qx, dz = nz - qz, dl = Math.hypot(dx, dz) || 1;
+  return [dx / dl, dz / dl];
 }
 
 // Ground paint (siege, farmland): terrain-conforming field patches and hedge ribbons,
@@ -324,18 +322,10 @@ function buildGroundPaint(group, stage) {
   if (!GP) return;
   const mat = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const ribbonGeo = (pts, w) => {
-    const P = [];
-    for (let k = 0; k + 1 < pts.length; k++) {
-      const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
-      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
-      for (let i = k ? 1 : 0; i <= n; i++) P.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
-    }
+    const P = resample(pts, 3);
     const pos = new Float32Array(P.length * 6);
     for (let i = 0; i < P.length; i++) {
-      const [x, z] = P[i];
-      const [qx, qz] = P[Math.max(0, i - 1)], [nx, nz] = P[Math.min(P.length - 1, i + 1)];
-      let dx = nx - qx, dz = nz - qz;
-      const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      const [x, z] = P[i], [dx, dz] = tangent(P, i);
       const px = -dz * w / 2, pz = dx * w / 2;
       pos.set([x + px, stage.terrain(x + px, z + pz) + 0.07, z + pz], i * 6);
       pos.set([x - px, stage.terrain(x - px, z - pz) + 0.07, z - pz], i * 6 + 3);
@@ -382,12 +372,7 @@ function buildRoadsAndSquares(group, stage, pal) {
   // Bordered terrain-conforming ribbon: paved=true uses era stone + curb; paved=false uses packed earth + wheel ruts
   const addRibbon = (pts, w, paved = false, lift = 0.075) => {
     if (pts.length < 2) return;
-    const P = [];
-    for (let k = 0; k + 1 < pts.length; k++) {
-      const ax = pts[k][0], az = pts[k][1], bx = pts[k + 1][0], bz = pts[k + 1][1];
-      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4));
-      for (let i = k ? 1 : 0; i <= n; i++) P.push([ax + (bx - ax) * i / n, az + (bz - az) * i / n]);
-    }
+    const P = resample(pts, 4);
     if (P.length < 2) return;
     cMid.setHex(paved ? pal.paved : pal.road);
     cRut.setHex(paved ? pal.paved : pal.rut);
@@ -397,10 +382,7 @@ function buildRoadsAndSquares(group, stage, pal) {
     const cols = [cEdge, cRut, cMid, cMid, cRut, cEdge];
     const rows = [];
     for (let i = 0; i < P.length; i++) {
-      const [x, z] = P[i];
-      const [qx, qz] = P[Math.max(0, i - 1)], [nx, nz] = P[Math.min(P.length - 1, i + 1)];
-      let dx = nx - qx, dz = nz - qz;
-      const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      const [x, z] = P[i], [dx, dz] = tangent(P, i);
       const px = -dz * w, pz = dx * w;
       const sh = shade(x, z);
       const row = [];
@@ -614,6 +596,7 @@ function buildScenery(group, stage) {
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, NR);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  const put = (inst, i, h, sat, l) => { inst.setMatrixAt(i, m); col.setHSL(h, sat, l); inst.setColorAt(i, col); };
   const clearX = stage.city ? Math.max(210 * stage.S, stage.city.L + 30) : 210 * stage.S;
   const clearZ = stage.city ? stage.city.zb + 30 : 190;
   const keepOut = (x, z) => (Math.abs(x) < clearX && z > -190 && z < clearZ) ||
@@ -627,6 +610,17 @@ function buildScenery(group, stage) {
     return Math.hypot(gx, gz);
   };
   let nt = 0, np = 0, nc = 0, nf = 0, guard = 0;
+  // a trunk at (x, z) turned by one rand(); returns its foot height
+  const plantTrunk = (x, z, sc, sy) => {
+    const ty = stage.terrain(x, z) - 0.2;
+    p.set(x, ty, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc, sy, sc);
+    m.compose(p, q, s);
+    trunks.setMatrixAt(nt++, m);
+    return ty;
+  };
+  // near a bridge or the ford: keep the crossings clear
+  const nearCrossing = x => stage.bridges.some(b => Math.abs(x - b.cx) < b.width + 6) ||
+    (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000 && Math.abs(x - stage.river.fordX) < stage.river.fordHalf + 6);
   // suburban walled orchard trees (siege)
   if (stage.decor) {
     for (const d of stage.decor) {
@@ -637,19 +631,12 @@ function buildScenery(group, stage) {
           const x = d.x + gx * (d.w * 0.28) + (rand() - 0.5) * 1.8;
           const z = d.z + gz * (d.d * 0.28) + (rand() - 0.5) * 1.8;
           const sc = 0.65 + rand() * 0.3, sy = sc * (0.9 + rand() * 0.25);
-          const ty = stage.terrain(x, z) - 0.2;
-          p.set(x, ty, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc, sy, sc);
-          m.compose(p, q, s);
-          trunks.setMatrixAt(nt++, m);
+          const ty = plantTrunk(x, z, sc, sy);
           if (rand() < 0.45) {
-            cypresses.setMatrixAt(nc, m);
-            col.setHSL(0.29 + rand() * 0.04, 0.30, 0.21 + rand() * 0.06);
-            cypresses.setColorAt(nc++, col);
+            put(cypresses, nc++, 0.29 + rand() * 0.04, 0.30, 0.21 + rand() * 0.06);
           } else {
             p.set(x, ty + 4.3 * sy, z); m.compose(p, q, s);
-            foliages.setMatrixAt(nf, m);
-            col.setHSL(0.22 + rand() * 0.05, 0.34, 0.29 + rand() * 0.08);
-            foliages.setColorAt(nf++, col);
+            put(foliages, nf++, 0.22 + rand() * 0.05, 0.34, 0.29 + rand() * 0.08);
           }
         }
       }
@@ -662,24 +649,15 @@ function buildScenery(group, stage) {
     if (rand() > smoothstep(stage.flatR + 40, stage.flatR + 170, r) * 0.9 + 0.1) continue;
     if (slopeAt(x, z) > 0.52) continue;
     const sc = 0.75 + rand() * 0.8, sy = sc * (0.85 + rand() * 0.45);
-    const ty = stage.terrain(x, z) - 0.2;
-    p.set(x, ty, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc, sy, sc);
-    m.compose(p, q, s);
-    trunks.setMatrixAt(nt++, m);
+    const ty = plantTrunk(x, z, sc, sy);
     const sp = rand();
     if (sp < 0.42) {
-      pines.setMatrixAt(np, m);
-      col.setHSL(0.26 + rand() * 0.06, 0.34 + rand() * 0.18, 0.24 + rand() * 0.10);
-      pines.setColorAt(np++, col);
+      put(pines, np++, 0.26 + rand() * 0.06, 0.34 + rand() * 0.18, 0.24 + rand() * 0.10);
     } else if (sp < 0.68) {
-      cypresses.setMatrixAt(nc, m);
-      col.setHSL(0.29 + rand() * 0.05, 0.28 + rand() * 0.14, 0.19 + rand() * 0.08);
-      cypresses.setColorAt(nc++, col);
+      put(cypresses, nc++, 0.29 + rand() * 0.05, 0.28 + rand() * 0.14, 0.19 + rand() * 0.08);
     } else {
       p.set(x, ty + 4.3 * sy, z); m.compose(p, q, s);
-      foliages.setMatrixAt(nf, m);
-      col.setHSL(0.20 + rand() * 0.07, 0.32 + rand() * 0.18, 0.27 + rand() * 0.12);
-      foliages.setColorAt(nf++, col);
+      put(foliages, nf++, 0.20 + rand() * 0.07, 0.32 + rand() * 0.18, 0.27 + rand() * 0.12);
     }
   }
   trunks.count = nt; pines.count = np; cypresses.count = nc;
@@ -692,18 +670,13 @@ function buildScenery(group, stage) {
     if (stage.hasWater && h < stage.WL + 0.05) return;
     p.set(x, h + 0.28 * sc, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc * 0.45, sc * 0.32, sc * 0.45);
     m.compose(p, q, s);
-    foliages.setMatrixAt(nf, m);
-    col.setHSL(hue + rand() * 0.06, sat + rand() * 0.14, lit + rand() * 0.1);
-    foliages.setColorAt(nf++, col);
+    put(foliages, nf++, hue + rand() * 0.06, sat + rand() * 0.14, lit + rand() * 0.1);
     ns++;
   };
   if (stage.river) {
     for (let j = 0; j < 200 && ns < 90; j++) {
       const x = (rand() * 2 - 1) * WORLD_HALF * 0.78;
-      let nearCrossing = false;
-      for (const b of stage.bridges) if (Math.abs(x - b.cx) < b.width + 6) nearCrossing = true;
-      if (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000 && Math.abs(x - stage.river.fordX) < stage.river.fordHalf + 6) nearCrossing = true;
-      if (nearCrossing) continue;
+      if (nearCrossing(x)) continue;
       const side = rand() < 0.5 ? -1 : 1;
       addShrub(x, stage.riverZ(x) + side * (stage.river.half + 1.5 + rand() * 5.5), 0.7 + rand() * 0.7, 0.22, 0.34, 0.26);
     }
@@ -754,10 +727,7 @@ function buildScenery(group, stage) {
   } else if (stage.river) {
     for (let j = 0; j < 140 && nr < 75; j++) {
       const x = (rand() * 2 - 1) * WORLD_HALF * 0.8;
-      let nearCrossing = false;
-      for (const b of stage.bridges) if (Math.abs(x - b.cx) < b.width + 6) nearCrossing = true;
-      if (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000 && Math.abs(x - stage.river.fordX) < stage.river.fordHalf + 6) nearCrossing = true;
-      if (nearCrossing) continue;
+      if (nearCrossing(x)) continue;
       const side = rand() < 0.5 ? -1 : 1;
       addRock(x, stage.riverZ(x) + side * (stage.river.half + 0.5 + rand() * 5.5), 0.5 + rand() * 1.0, 0x7e7a70);
     }

@@ -10,13 +10,14 @@
 //     behind stakes in the mud (marsh), handgonnes, Swiss pike
 //     mercenaries, early cannon; the Ottoman Constantinople preset
 //     pairs against this era.
-import { W_SWORD, W_SPEAR, W_BOW, W_AXE, W_PIKE, W_XBOW, W_LANCE, W_HANDGUN, W_LONGBOW, W_CANNON, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
+import { W_SWORD, W_SPEAR, W_BOW, W_AXE, W_PIKE, W_XBOW, W_LANCE, W_HANDGUN, W_LONGBOW, W_CANNON, SH_SMALL, SH_ROUND } from '../anim/human.js';
 import { K_INF, K_CAV, K_ENG, P_ARROW, P_BULLET, registerNameSet } from '../sim/defs.js';
 import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
-import { fieldArmy, siegeDefence, siegeAttack } from './deploy.js';
+import { fieldArmy, castleSiege } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('norse0', {
@@ -72,16 +73,16 @@ const TYPES_EU1 = {
   eu_cav_e: { kind: K_CAV, name: L('騎兵', 'Cavalry'), animal: 'horse', rider: W_SPEAR, hp: 185, riderHp: 112, max: 12.5, march: 3.5, accel: 4.2, turn: 2.0, radius: 0.62, ext: 0.62, mass: 600, chargeDist: 140, disc: 0.6 },
 };
 const ROSTER_EU1 = [
-  ['eu_shieldwall', 18, 9, -30, -48, L('盾の壁 I', 'Shieldwall I'), { wing: L('中央', 'Centre'), q: 0.6 }],
-  ['eu_shieldwall', 18, 9, 30, -48, L('盾の壁 II', 'Shieldwall II'), { wing: L('中央', 'Centre'), q: 0.6 }],
-  ['eu_berserk', 10, 3, 0, -36, L('狂戦士', 'Berserkers'), { wing: L('中央', 'Centre'), q: 0.7 }],
-  ['eu_huscarl', 14, 6, -70, -56, L('フスカール 右', 'Huscarls right'), { wing: L('右翼', 'Right wing'), q: 0.8 }],
-  ['eu_huscarl', 14, 6, 70, -56, L('フスカール 左', 'Huscarls left'), { wing: L('左翼', 'Left wing'), q: 0.8 }],
-  ['eu_bow_e', 16, 3, 0, -62, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre'), q: 0.5 }],
-  ['eu_norman', 8, 3, -112, -60, L('ノルマン騎兵 右', 'Norman cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.75 }],
-  ['eu_norman', 8, 3, 112, -60, L('ノルマン騎兵 左', 'Norman cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.75 }],
-  ['eu_cav_e', 8, 3, 140, -76, L('騎兵', 'Cavalry'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['dog', 8, 2, -84, -70, L('軍用犬', 'War dogs'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
+  ['eu_shieldwall', 18, 9, -30, -48, L('盾の壁 I', 'Shieldwall I'), { wing: WING.C, q: 0.6 }],
+  ['eu_shieldwall', 18, 9, 30, -48, L('盾の壁 II', 'Shieldwall II'), { wing: WING.C, q: 0.6 }],
+  ['eu_berserk', 10, 3, 0, -36, L('狂戦士', 'Berserkers'), { wing: WING.C, q: 0.7 }],
+  ['eu_huscarl', 14, 6, -70, -56, L('フスカール 右', 'Huscarls right'), { wing: WING.R, q: 0.8 }],
+  ['eu_huscarl', 14, 6, 70, -56, L('フスカール 左', 'Huscarls left'), { wing: WING.L, q: 0.8 }],
+  ['eu_bow_e', 16, 3, 0, -62, L('弓兵隊', 'Archers'), { wing: WING.C, q: 0.5 }],
+  ['eu_norman', 8, 3, -112, -60, L('ノルマン騎兵 右', 'Norman cavalry right'), { wing: WING.R, q: 0.75 }],
+  ['eu_norman', 8, 3, 112, -60, L('ノルマン騎兵 左', 'Norman cavalry left'), { wing: WING.L, q: 0.75 }],
+  ['eu_cav_e', 8, 3, 140, -76, L('騎兵', 'Cavalry'), { wing: WING.L, q: 0.6 }],
+  ['dog', 8, 2, -84, -70, L('軍用犬', 'War dogs'), { wing: WING.R, q: 0.6 }],
 ];
 function deployEU1(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_EU1); return true; }
@@ -89,19 +90,19 @@ function deployEU1(b, st, team) {
     // landing raid: team 0 comes ashore on the beaches, team 1 holds the town
     const H = st.harbor;
     if (team === 0) {
-      b.reg(0, 'eu_shieldwall', 16, 6, -H.Bw - 30, H.shore + 6, L('上陸隊 I', 'Landing party I'), { wing: L('右翼', 'Right wing'), q: 0.6 });
-      b.reg(0, 'eu_shieldwall', 16, 6, H.Bw + 30, H.shore + 6, L('上陸隊 II', 'Landing party II'), { wing: L('左翼', 'Left wing'), q: 0.6 });
-      b.reg(0, 'eu_berserk', 10, 3, 0, H.shore + 16, L('狂戦士', 'Berserkers'), { wing: L('中央', 'Centre'), q: 0.7 });
-      b.reg(0, 'eu_bow_e', 14, 3, -40, H.shore + 22, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre'), q: 0.5 });
-      b.reg(0, 'eu_huscarl', 12, 4, 40, H.shore + 20, L('フスカール', 'Huscarls'), { wing: L('中央', 'Centre'), q: 0.8 });
-      b.officer(0, L('中央', 'Centre'), 0, H.shore + 30, L('中央将', 'Centre commander'));
+      b.reg(0, 'eu_shieldwall', 16, 6, -H.Bw - 30, H.shore + 6, L('上陸隊 I', 'Landing party I'), { wing: WING.R, q: 0.6 });
+      b.reg(0, 'eu_shieldwall', 16, 6, H.Bw + 30, H.shore + 6, L('上陸隊 II', 'Landing party II'), { wing: WING.L, q: 0.6 });
+      b.reg(0, 'eu_berserk', 10, 3, 0, H.shore + 16, L('狂戦士', 'Berserkers'), { wing: WING.C, q: 0.7 });
+      b.reg(0, 'eu_bow_e', 14, 3, -40, H.shore + 22, L('弓兵隊', 'Archers'), { wing: WING.C, q: 0.5 });
+      b.reg(0, 'eu_huscarl', 12, 4, 40, H.shore + 20, L('フスカール', 'Huscarls'), { wing: WING.C, q: 0.8 });
+      b.officers(0, ['C', 0, H.shore + 30]);
       b.general(0, 0, H.shore + 42, 6);
     } else {
-      b.reg(1, 'eu_shieldwall', 16, 6, -50, H.townZ0 + 10, L('守備隊 I', 'Garrison I'), { wing: L('中央', 'Centre'), q: 0.55 });
-      b.reg(1, 'eu_huscarl', 12, 5, 50, H.townZ0 + 10, L('守備隊 II', 'Garrison II'), { wing: L('中央', 'Centre'), q: 0.75 });
-      b.reg(1, 'eu_bow_e', 16, 3, 0, H.townZ0 + 22, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre'), q: 0.5 });
-      b.reg(1, 'eu_norman', 7, 3, 120, H.townZ0 + 26, L('騎兵', 'Cavalry'), { wing: L('右翼', 'Right wing'), q: 0.7 });
-      b.officer(1, L('中央', 'Centre'), 0, H.townZ0 + 30, L('中央将', 'Centre commander'));
+      b.reg(1, 'eu_shieldwall', 16, 6, -50, H.townZ0 + 10, L('守備隊 I', 'Garrison I'), { wing: WING.C, q: 0.55 });
+      b.reg(1, 'eu_huscarl', 12, 5, 50, H.townZ0 + 10, L('守備隊 II', 'Garrison II'), { wing: WING.C, q: 0.75 });
+      b.reg(1, 'eu_bow_e', 16, 3, 0, H.townZ0 + 22, L('弓兵隊', 'Archers'), { wing: WING.C, q: 0.5 });
+      b.reg(1, 'eu_norman', 7, 3, 120, H.townZ0 + 26, L('騎兵', 'Cavalry'), { wing: WING.R, q: 0.7 });
+      b.officers(1, ['C', 0, H.townZ0 + 30]);
       b.general(1, 0, H.townZ0 + 44, 5);
     }
     return true;
@@ -130,44 +131,37 @@ const WEAPONS_EU2 = {
   [W_LANCE]: { name: L('ランス', 'Lance'), reach: 2.6, dmg: [26, 48], atk: [1.0, 1.25], knock: 0.06, antiCav: 0.3, cap: 3, lance: true },
 };
 const ROSTER_EU2 = [
-  ['eu_knight', 8, 3, -60, -52, L('騎士団 右', 'Knights right'), { wing: L('右翼', 'Right wing'), q: 0.85 }],
-  ['eu_knight', 8, 3, 60, -52, L('騎士団 左', 'Knights left'), { wing: L('左翼', 'Left wing'), q: 0.85 }],
-  ['eu_knight', 8, 3, 0, -64, L('騎士団 中央', 'Knights centre'), { wing: L('中央', 'Centre'), q: 0.9 }],
-  ['eu_heavyinf', 18, 9, -28, -46, L('重装歩兵 I', 'Men-at-arms I'), { wing: L('中央', 'Centre'), q: 0.7 }],
-  ['eu_heavyinf', 18, 9, 28, -46, L('重装歩兵 II', 'Men-at-arms II'), { wing: L('中央', 'Centre'), q: 0.7 }],
-  ['eu_xbow_e', 18, 3, 0, -58, L('弩兵隊', 'Crossbowmen'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['eu_squire', 8, 3, -118, -66, L('従騎士 右', 'Squires right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
-  ['eu_squire', 8, 3, 118, -66, L('従騎士 左', 'Squires left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['eu_shieldwall', 14, 6, 0, -80, L('盾の壁', 'Shieldwall'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.6 }],
+  ['eu_knight', 8, 3, -60, -52, L('騎士団 右', 'Knights right'), { wing: WING.R, q: 0.85 }],
+  ['eu_knight', 8, 3, 60, -52, L('騎士団 左', 'Knights left'), { wing: WING.L, q: 0.85 }],
+  ['eu_knight', 8, 3, 0, -64, L('騎士団 中央', 'Knights centre'), { wing: WING.C, q: 0.9 }],
+  ['eu_heavyinf', 18, 9, -28, -46, L('重装歩兵 I', 'Men-at-arms I'), { wing: WING.C, q: 0.7 }],
+  ['eu_heavyinf', 18, 9, 28, -46, L('重装歩兵 II', 'Men-at-arms II'), { wing: WING.C, q: 0.7 }],
+  ['eu_xbow_e', 18, 3, 0, -58, L('弩兵隊', 'Crossbowmen'), { wing: WING.C, q: 0.55 }],
+  ['eu_squire', 8, 3, -118, -66, L('従騎士 右', 'Squires right'), { wing: WING.R, q: 0.6 }],
+  ['eu_squire', 8, 3, 118, -66, L('従騎士 左', 'Squires left'), { wing: WING.L, q: 0.6 }],
+  ['eu_shieldwall', 14, 6, 0, -80, L('盾の壁', 'Shieldwall'), { wing: WING.Res, role: 'reserve', q: 0.6 }],
 ];
 function deployEU2(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_EU2); return true; }
-  if (st.kind === 'siege') {
-    const C = st.city;
-    if (team === 1) {
-      b.armies[1].posture = 'defend';
-      siegeDefence(b, team, C,
-        [['eu_xbow_e', 18, -60, L('城壁弩兵 西', 'Wall crossbowmen west')], ['eu_xbow_e', 18, 60, L('城壁弩兵 東', 'Wall crossbowmen east')], ['eu_heavyinf', 16, 0, L('城壁守備隊', 'Wall garrison')]],
-        [['eu_knight', 6, 3, -10, 18, L('城内騎士', 'Garrison knights'), { q: 0.85 }], ['eu_heavyinf', 14, 5, 16, 42, L('二の丸歩兵', 'Middle ward infantry'), { q: 0.7 }]],
-        { wall2: [['eu_xbow_e', 14, -30, L('内壁弩兵 西', 'Inner wall crossbowmen west')], ['eu_xbow_e', 14, 44, L('内壁弩兵 東', 'Inner wall crossbowmen east')]],
-          bailey: [['eu_heavyinf', 12, 4, 0, st.rings[1].zS + 16, L('内庭歩兵', 'Bailey infantry'), { q: 0.7 }]],
-          citadelWall: [['eu_xbow_e', 12, 0, L('本丸弩兵', 'Citadel crossbowmen')]],
-          citadel: [['eu_knight', 5, 2, 22, st.rings[2].zS + 14, L('近衛騎士', 'Household knights'), { q: 0.9 }]] });
-      st.reskin = 'castle-eu';
-      st.structs.push({ type: 'keep', x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: 15 });
-    } else {
-      b.armies[0].posture = 'assault';
-      siegeAttack(b, team, [
-        ['eu_siegetower', 1, 1, -30, -6, L('攻城塔 I', 'Siege tower I'), { fixed: true }], ['eu_siegetower', 1, 1, 30, -6, L('攻城塔 II', 'Siege tower II'), { fixed: true }],
-        ['eu_heavyinf', 16, 6, -44, -16, L('重装歩兵 I', 'Men-at-arms I'), { q: 0.7 }], ['eu_heavyinf', 16, 6, 44, -16, L('重装歩兵 II', 'Men-at-arms II'), { q: 0.7 }],
-        ['eu_xbow_e', 18, 3, 0, -8, L('弩兵隊', 'Crossbowmen'), { q: 0.55 }],
-        ['engineer', 10, 2, -60, -30, L('工兵隊 I', 'Engineers I'), { q: 0.6 }], ['engineer', 10, 2, 60, -30, L('工兵隊 II', 'Engineers II'), { q: 0.6 }],
-        ['eu_trebuchet', 2, 1, 0, -64, L('トレビュシェット', 'Trebuchets'), { fixed: true }],
-        ['eu_knight', 7, 3, -120, -48, L('騎士団', 'Knights'), { role: 'reserve', q: 0.85 }],
-      ]);
-    }
-    return true;
-  }
+  if (st.kind === 'siege') return castleSiege(b, st, team, {
+    reskin: 'castle-eu', keep: 'keep', keepH: 15,
+    wall: [['eu_xbow_e', 18, -60, L('城壁弩兵 西', 'Wall crossbowmen west')], ['eu_xbow_e', 18, 60, L('城壁弩兵 東', 'Wall crossbowmen east')], ['eu_heavyinf', 16, 0, L('城壁守備隊', 'Wall garrison')]],
+    inside: [['eu_knight', 6, 3, -10, 18, L('城内騎士', 'Garrison knights'), { q: 0.85 }], ['eu_heavyinf', 14, 5, 16, 42, L('二の丸歩兵', 'Middle ward infantry'), { q: 0.7 }]],
+    extra: {
+      wall2: [['eu_xbow_e', 14, -30, L('内壁弩兵 西', 'Inner wall crossbowmen west')], ['eu_xbow_e', 14, 44, L('内壁弩兵 東', 'Inner wall crossbowmen east')]],
+      bailey: [['eu_heavyinf', 12, 4, 0, 16, L('内庭歩兵', 'Bailey infantry'), { q: 0.7 }]],
+      citadelWall: [['eu_xbow_e', 12, 0, L('本丸弩兵', 'Citadel crossbowmen')]],
+      citadel: [['eu_knight', 5, 2, 22, 14, L('近衛騎士', 'Household knights'), { q: 0.9 }]]
+    },
+    attack: [
+      ['eu_siegetower', 1, 1, -30, -6, L('攻城塔 I', 'Siege tower I'), { fixed: true }], ['eu_siegetower', 1, 1, 30, -6, L('攻城塔 II', 'Siege tower II'), { fixed: true }],
+      ['eu_heavyinf', 16, 6, -44, -16, L('重装歩兵 I', 'Men-at-arms I'), { q: 0.7 }], ['eu_heavyinf', 16, 6, 44, -16, L('重装歩兵 II', 'Men-at-arms II'), { q: 0.7 }],
+      ['eu_xbow_e', 18, 3, 0, -8, L('弩兵隊', 'Crossbowmen'), { q: 0.55 }],
+      ['engineer', 10, 2, -60, -30, L('工兵隊 I', 'Engineers I'), { q: 0.6 }], ['engineer', 10, 2, 60, -30, L('工兵隊 II', 'Engineers II'), { q: 0.6 }],
+      ['eu_trebuchet', 2, 1, 0, -64, L('トレビュシェット', 'Trebuchets'), { fixed: true }],
+      ['eu_knight', 7, 3, -120, -48, L('騎士団', 'Knights'), { role: 'reserve', q: 0.85 }],
+    ],
+  });
   return false;
 }
 deployEU2.handles = st => st.kind === 'field' || st.kind === 'siege';
@@ -192,15 +186,15 @@ const WEAPONS_EU3 = {
   [W_CANNON]: { name: L('大砲', 'Cannon'), reach: 0.8, dmg: [8, 16], atk: [1.0, 1.2], knock: 0.02, cap: 2, gun: true, ranged: { proj: P_BULLET, range: 150, dur: 1.8, reload: 16 } },
 };
 const ROSTER_EU3 = [
-  ['eu_longbow', 20, 5, -34, -44, L('ロングボウ I', 'Longbowmen I'), { wing: L('右翼', 'Right wing'), q: 0.55 }],
-  ['eu_longbow', 20, 5, 34, -44, L('ロングボウ II', 'Longbowmen II'), { wing: L('左翼', 'Left wing'), q: 0.55 }],
-  ['eu_swiss', 18, 10, 0, -52, L('スイス槍兵', 'Swiss pikemen'), { wing: L('中央', 'Centre'), q: 0.8 }],
-  ['eu_heavyinf', 14, 6, -66, -54, L('重装歩兵', 'Men-at-arms'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
-  ['eu_handgonne', 12, 3, 62, -50, L('手銃隊', 'Handgonners'), { wing: L('左翼', 'Left wing'), q: 0.5 }],
-  ['eu_knight', 8, 3, -112, -62, L('騎士団 右', 'Knights right'), { wing: L('右翼', 'Right wing'), q: 0.85 }],
-  ['eu_knight', 8, 3, 112, -62, L('騎士団 左', 'Knights left'), { wing: L('左翼', 'Left wing'), q: 0.85 }],
-  ['eu_cannon_e', 8, 2, 0, -84, L('大砲隊', 'Cannons'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.6 }],
-  ['eu_xbow_e', 16, 3, 0, -70, L('弩兵隊', 'Crossbowmen'), { wing: L('中央', 'Centre'), q: 0.55 }],
+  ['eu_longbow', 20, 5, -34, -44, L('ロングボウ I', 'Longbowmen I'), { wing: WING.R, q: 0.55 }],
+  ['eu_longbow', 20, 5, 34, -44, L('ロングボウ II', 'Longbowmen II'), { wing: WING.L, q: 0.55 }],
+  ['eu_swiss', 18, 10, 0, -52, L('スイス槍兵', 'Swiss pikemen'), { wing: WING.C, q: 0.8 }],
+  ['eu_heavyinf', 14, 6, -66, -54, L('重装歩兵', 'Men-at-arms'), { wing: WING.R, q: 0.7 }],
+  ['eu_handgonne', 12, 3, 62, -50, L('手銃隊', 'Handgonners'), { wing: WING.L, q: 0.5 }],
+  ['eu_knight', 8, 3, -112, -62, L('騎士団 右', 'Knights right'), { wing: WING.R, q: 0.85 }],
+  ['eu_knight', 8, 3, 112, -62, L('騎士団 左', 'Knights left'), { wing: WING.L, q: 0.85 }],
+  ['eu_cannon_e', 8, 2, 0, -84, L('大砲隊', 'Cannons'), { wing: WING.Res, role: 'reserve', q: 0.6 }],
+  ['eu_xbow_e', 16, 3, 0, -70, L('弩兵隊', 'Crossbowmen'), { wing: WING.C, q: 0.55 }],
 ];
 function deployEU3(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_EU3); return true; }
@@ -209,19 +203,19 @@ function deployEU3(b, st, team) {
     // wet ground; the attacker's knights must cross it
     if (team === 1) {
       b.armies[1].posture = 'defend';
-      b.reg(1, 'eu_longbow', 20, 4, -40, 44, L('ロングボウ I', 'Longbowmen I'), { wing: L('中央', 'Centre'), q: 0.6, fixed: true });
-      b.reg(1, 'eu_longbow', 20, 4, 40, 44, L('ロングボウ II', 'Longbowmen II'), { wing: L('中央', 'Centre'), q: 0.6, fixed: true });
-      b.reg(1, 'eu_swiss', 16, 7, 0, 56, L('スイス槍兵', 'Swiss pikemen'), { wing: L('中央', 'Centre'), q: 0.8 });
-      b.reg(1, 'eu_handgonne', 12, 3, -76, 48, L('手銃隊', 'Handgonners'), { wing: L('右翼', 'Right wing'), q: 0.5 });
-      b.officer(1, L('中央', 'Centre'), 0, 64, L('中央将', 'Centre commander'));
+      b.reg(1, 'eu_longbow', 20, 4, -40, 44, L('ロングボウ I', 'Longbowmen I'), { wing: WING.C, q: 0.6, fixed: true });
+      b.reg(1, 'eu_longbow', 20, 4, 40, 44, L('ロングボウ II', 'Longbowmen II'), { wing: WING.C, q: 0.6, fixed: true });
+      b.reg(1, 'eu_swiss', 16, 7, 0, 56, L('スイス槍兵', 'Swiss pikemen'), { wing: WING.C, q: 0.8 });
+      b.reg(1, 'eu_handgonne', 12, 3, -76, 48, L('手銃隊', 'Handgonners'), { wing: WING.R, q: 0.5 });
+      b.officers(1, ['C', 0, 64]);
       b.general(1, 0, 78, 5);
     } else {
-      b.reg(0, 'eu_knight', 9, 3, -70, -52, L('騎士団 右', 'Knights right'), { wing: L('右翼', 'Right wing'), q: 0.85 });
-      b.reg(0, 'eu_knight', 9, 3, 70, -52, L('騎士団 左', 'Knights left'), { wing: L('左翼', 'Left wing'), q: 0.85 });
-      b.reg(0, 'eu_heavyinf', 16, 6, 0, -58, L('重装歩兵', 'Men-at-arms'), { wing: L('中央', 'Centre'), q: 0.7 });
-      b.reg(0, 'eu_xbow_e', 16, 3, 0, -72, L('弩兵隊', 'Crossbowmen'), { wing: L('中央', 'Centre'), q: 0.55 });
-      b.reg(0, 'eu_squire', 8, 3, -130, -66, L('従騎士', 'Squires'), { wing: L('右翼', 'Right wing'), q: 0.6 });
-      b.officer(0, L('中央', 'Centre'), 0, -80, L('中央将', 'Centre commander'));
+      b.reg(0, 'eu_knight', 9, 3, -70, -52, L('騎士団 右', 'Knights right'), { wing: WING.R, q: 0.85 });
+      b.reg(0, 'eu_knight', 9, 3, 70, -52, L('騎士団 左', 'Knights left'), { wing: WING.L, q: 0.85 });
+      b.reg(0, 'eu_heavyinf', 16, 6, 0, -58, L('重装歩兵', 'Men-at-arms'), { wing: WING.C, q: 0.7 });
+      b.reg(0, 'eu_xbow_e', 16, 3, 0, -72, L('弩兵隊', 'Crossbowmen'), { wing: WING.C, q: 0.55 });
+      b.reg(0, 'eu_squire', 8, 3, -130, -66, L('従騎士', 'Squires'), { wing: WING.R, q: 0.6 });
+      b.officers(0, ['C', 0, -80]);
       b.general(0, 0, -92, 6);
     }
     return true;

@@ -6,6 +6,9 @@ import { randRange } from '../util.js';
 import { W_BANNER, SH_NONE } from '../anim/human.js';
 import { K_INF, K_CAV, K_ENG, K_DOG, K_ELE, K_CHR, TYPES, commanderLook, TEAM_FLAG } from '../sim/defs.js';
 
+export const WING = { R: L('右翼', 'Right wing'), C: L('中央', 'Centre'), L: L('左翼', 'Left wing'), Res: L('予備', 'Reserve') };
+const WING_CMD = { R: L('右翼将', 'Right wing commander'), C: L('中央将', 'Centre commander'), L: L('左翼将', 'Left wing commander'), Res: L('予備将', 'Reserve commander') };
+
 const SPACING = {
   sword: [1.35, 1.55], axe: [1.45, 1.65], mace: [1.45, 1.65], spear: [1.3, 1.5], pike: [1.3, 1.45],
   jav: [1.8, 1.9], sling: [1.8, 1.9], archer: [1.6, 1.7], xbow: [1.6, 1.7], engineer: [1.7, 1.8],
@@ -79,6 +82,10 @@ export class Builder {
     this.wing(team, wingKey).commander = a;
     a.px = x; a.pz = z;
     return a;
+  }
+  // standard wing commanders: entries [wingKey ('R' | 'C' | 'L' | 'Res'), x, z], in order
+  officers(team, ...entries) {
+    for (const [k, x, z] of entries) this.officer(team, WING[k], x, z, WING_CMD[k]);
   }
   general(team, x, z, guards) {
     const R = this.reg(team, 'general', 1, 1, x, z, L('総大将', "General"), { fixed: true, wing: L('本陣', "Headquarters"), q: 1 });

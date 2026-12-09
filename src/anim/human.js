@@ -1,7 +1,7 @@
 // Procedural human animation.
 // A pose is 18 joint positions. The same joint set is used by the ragdoll,
 // so a soldier can be switched from animation to physics (and back) at any frame.
-import { TAU, clamp, lerp, smoothstep, rand, randRange, ik2 } from '../util.js';
+import { TAU, clamp, lerp, smoothstep, rand, randRange, ik2, toWorld } from '../util.js';
 
 export const J = {
   PELVIS: 0, NECK: 1, HEAD: 2,
@@ -332,11 +332,7 @@ export function poseHuman(out, st, weapon, shield, seat, B) {
       mixTo(rh, nx + 0.06 - aim[0] * 0.1, ny + 0.06 + aim[1] * 0.05, nz + 0.1 - aim[2] * 0.05, pull);
       mixTo(rh, nx + 0.2 - aim[0] * 0.3, ny + 0.02, nz - 0.12, rel2);
     }
-    if (act === ACT_ATTACK) {
-      mixRel(rh, J.RSHO, 0.1, 0.1, -0.2, aw);
-      mixRel(rh, J.RSHO, -0.08, -0.05, 0.55, as);
-      mixRel(rh, J.RSHO, 0.05, -0.45, 0.05, ar);
-    }
+    if (act === ACT_ATTACK) swingRH(rh, aw, as, ar);
     hasShield = false;
   } else if (grp === G_SLING) {
     rel(rh, J.RSHO, 0.06, -0.45, 0.05 + armR * 0.8);
@@ -347,11 +343,7 @@ export function poseHuman(out, st, weapon, shield, seat, B) {
       mixRel(rh, J.RSHO, -0.05 + aim[0] * 0.2, 0.15 + aim[1] * 0.3, 0.55, fling);
       mixRel(lh, J.LSHO, aim[0] * 0.5, aim[1] * 0.5 + 0.05, aim[2] * 0.5, whirl);
     }
-    if (act === ACT_ATTACK) {
-      mixRel(rh, J.RSHO, 0.1, 0.1, -0.2, aw);
-      mixRel(rh, J.RSHO, -0.08, -0.05, 0.55, as);
-      mixRel(rh, J.RSHO, 0.05, -0.45, 0.05, ar);
-    }
+    if (act === ACT_ATTACK) swingRH(rh, aw, as, ar);
   } else if (grp === G_XBOW) {
     rel(rh, J.RSHO, 0.05, -0.33, 0.2);
     wd[0] = 0; wd[1] = 0.25; wd[2] = 1;
@@ -481,16 +473,16 @@ export function poseHuman(out, st, weapon, shield, seat, B) {
   }
 
   // ---- to world ----
-  const { ox, oy, oz, rx, ry, rz, ux, uy, uz, fx, fy, fz } = B;
-  for (let i = 0; i < NJ * 3; i += 3) {
-    const x = L[i], y = L[i + 1], z = L[i + 2];
-    out[i] = ox + rx * x + ux * y + fx * z;
-    out[i + 1] = oy + ry * x + uy * y + fy * z;
-    out[i + 2] = oz + rz * x + uz * y + fz * z;
-  }
+  toWorld(out, L, NJ, B);
 }
 
 // Cheap far-LOD pose: no IK, just swinging limbs (used beyond ~170 m).
+// right-hand windup / strike / recover blend of a one-handed attack
+function swingRH(rh, aw, as, ar) {
+  mixRel(rh, J.RSHO, 0.1, 0.1, -0.2, aw);
+  mixRel(rh, J.RSHO, -0.08, -0.05, 0.55, as);
+  mixRel(rh, J.RSHO, 0.05, -0.45, 0.05, ar);
+}
 export function poseHumanFar(out, st, weapon, B) {
   const s = st.scale, sp = st.speed, move = Math.min(1, sp);
   const sw = Math.sin(TAU * st.phase) * 0.35 * move;
@@ -513,13 +505,7 @@ export function poseHumanFar(out, st, weapon, B) {
   set(J.WBASE, hx, hy - dy * len * 0.3, hz - dz * len * 0.3);
   set(J.WTIP, hx, hy + dy * len * 0.7, hz + dz * len * 0.7);
   set(J.SHN, L[15], L[16], L[17] + 0.12);
-  const { ox, oy, oz, rx, ry, rz, ux, uy, uz, fx, fy, fz } = B;
-  for (let i = 0; i < NJ * 3; i += 3) {
-    const x = L[i], y = L[i + 1], z = L[i + 2];
-    out[i] = ox + rx * x + ux * y + fx * z;
-    out[i + 1] = oy + ry * x + uy * y + fy * z;
-    out[i + 2] = oz + rz * x + uz * y + fz * z;
-  }
+  toWorld(out, L, NJ, B);
 }
 
 export function makeBasis() {

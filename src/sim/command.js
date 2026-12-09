@@ -3,7 +3,7 @@ import { escortPairing, escortAI } from './command/escort.js';
 // Chain of command: general -> wing commanders -> regiment captains / standard bearers.
 // Provides morale auras, shocks when leaders fall, and the hierarchical battle AI.
 import { assaultSpots } from './wall-geometry.js';
-import { clamp, rand, randRange } from '../util.js';
+import { rand, randRange } from '../util.js';
 import { W_BANNER, SH_NONE } from '../anim/human.js';
 import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from './defs.js';
 import { isActive } from './agent.js';
@@ -335,15 +335,16 @@ export class Command {
     }
   }
   escortPairing(obj) { return escortPairing(this, obj); }
-  // nearest enemy regiment with a man within R of (x, z)
-  threatNear(x, z, R, team) {
+  // nearest enemy regiment with a man within R of (x, z), less half; with a
+  // level regiment the man must also stand within 2 m of its first man's height
+  threatNear(x, z, R, team, half = 0, level = null) {
     let best = null, bd = R;
     for (const r of this.w.regs) {
       if (r.team === team || r.alive === 0) continue;
       for (const a of r.agents) {
         if (!isActive(a)) continue;
-        const d = Math.hypot(a.x - x, a.z - z);
-        if (d < bd) { bd = d; best = r; }
+        const d = Math.hypot(a.x - x, a.z - z) - half;
+        if (d < bd && (!level || Math.abs(a.y - (level.agents[0] ? level.agents[0].y : a.y)) < 2)) { bd = d; best = r; }
       }
     }
     return best;
@@ -367,18 +368,7 @@ export class Command {
     if (e) { if (reg.order !== 'charge') w.orderCharge(reg, e); }
     else if (reg.order === 'charge' && (!reg.targetReg || reg.targetReg.alive === 0)) w.orderHold(reg);
   }
-  nearestThreat(reg, R) {
-    let best = null, bd = R;
-    for (const r of this.w.regs) {
-      if (r.team === reg.team || r.alive === 0) continue;
-      for (const a of r.agents) {
-        if (!isActive(a)) continue;
-        const d = Math.hypot(a.x - reg.cx, a.z - reg.cz) - reg.width * 0.5;
-        if (d < bd && Math.abs(a.y - (reg.agents[0] ? reg.agents[0].y : a.y)) < 2) { bd = d; best = r; }
-      }
-    }
-    return best;
-  }
+  nearestThreat(reg, R) { return this.threatNear(reg.cx, reg.cz, R, reg.team, reg.width * 0.5, reg); }
   missileAI(army, reg) {
     const w = this.w;
     const range = WEAPONS[reg.T.weapon].ranged.range;

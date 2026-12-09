@@ -71,7 +71,6 @@ export function shieldFor(team, type) {
 // quality: 0 = levy, 0.5 = regular, 1 = veteran
 // One personality trait per soldier (phase-1 individuality). The trait
 // feeds ai.js morale/flee/rally and the buddy reaction; '' means none.
-export const TRAITS = ['', 'brave', 'coward', 'berserk', 'veteran', 'loyal'];
 export const TRAIT_NAMES = L({ brave: '勇敢', coward: '臆病', berserk: '狂戦士的', veteran: '老練', loyal: '忠実' }, { brave: 'Brave', coward: 'Coward', berserk: 'Berserk', veteran: 'Veteran', loyal: 'Loyal' });
 function rollTrait(q) {
   const r = rand();

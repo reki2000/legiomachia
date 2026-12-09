@@ -48,19 +48,7 @@ export class CameraRig extends CameraEvents {
     this.keys = new Set();
     this.follow = null;
     this.shot = null; this.shotT = 0;
-    this.events = [];
-    this.recentRouts = [];
-    this.recentTypes = [];
-    this.recentRegs = [];
-    this.anticipatedRegs = new WeakMap();
-    this.subjectCooldown = new WeakMap();
-    this.curSubjectKey = null;
-    this.subjectDwell = 0;
-    this.nextPovAt = 55;
-    this.axisX = 0; this.axisZ = 1;
-    this.axisSide = 1;
-    this.firstClashT = null;
-    this.lastRoutWideT = -99;
+    this.resetDirector(55);
     this._boundWorld = null;
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();
@@ -72,20 +60,16 @@ export class CameraRig extends CameraEvents {
   bindWorld(world) {
     if (!world || this._boundWorld === world) return;
     this._boundWorld = world;
-    this.events = [];
-    this.recentRouts = [];
-    this.recentTypes = [];
-    this.recentRegs = [];
-    this.anticipatedRegs = new WeakMap();
-    this.subjectCooldown = new WeakMap();
-    this.curSubjectKey = null;
-    this.subjectDwell = 0;
-    this.nextPovAt = world.time + camRange(50, 75);
-    this.axisX = 0; this.axisZ = 1;
-    this.axisSide = 1;
-    this.firstClashT = null;
-    this.lastRoutWideT = -99;
+    this.resetDirector(world.time + camRange(50, 75));
     world.on((type, data) => this.onEvent(type, data, world));
+  }
+  // director memory: queued events, recent subjects, story axis
+  resetDirector(nextPovAt) {
+    this.events = []; this.recentRouts = []; this.recentTypes = []; this.recentRegs = [];
+    this.anticipatedRegs = new WeakMap(); this.subjectCooldown = new WeakMap();
+    this.curSubjectKey = null; this.subjectDwell = 0; this.nextPovAt = nextPovAt;
+    this.axisX = 0; this.axisZ = 1; this.axisSide = 1;
+    this.firstClashT = null; this.lastRoutWideT = -99;
   }
   onEvent(type, data, world) {
     const spec = EVENT_SPEC[type];
@@ -637,9 +621,7 @@ export class CameraRig extends CameraEvents {
       const px = g.cx + s.side * (11 + drift), pz = g.cz + 16;
       this.pos.set(px, Math.max(groundHeight(px, pz), baseY) + 6.5, pz);
       this.look.set(g.cx, baseY + 2.2, g.cz - 2);
-      this.ensureSightline(world);
-      if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-      this.apply(dt, 3.5);
+      this.settle(dt, 3.5, world);
       return;
     }
     if (s.type === 'deployVista' || s.type === 'winnerVista') {
@@ -657,15 +639,11 @@ export class CameraRig extends CameraEvents {
       const baseY = Math.max(groundHeight(px, pz), groundHeight(s.fx, s.fz));
       this.pos.set(px, baseY + (s.type === 'deployVista' ? 38 + s.span * 0.16 : 26 + s.t * 0.4), pz);
       this.look.set(s.fx, groundHeight(s.fx, s.fz) + 2, s.fz);
-      this.ensureSightline(world);
-      if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-      this.apply(dt, 2.5);
+      this.settle(dt, 2.5, world);
       return;
     }
     composeShot(this, s, a, dt);
-    this.ensureSightline(world);
-    if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-    this.apply(dt, s.type === 'front' || s.type === 'anticipate' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5);
+    this.settle(dt, s.type === 'front' || s.type === 'anticipate' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5, world);
   }
   // Sample both terrain and raster structures (walls, towers, houses) at the camera and
   // along the sightline ray, lifting the camera clear of walls, roofs, and ridges.
@@ -737,8 +715,13 @@ export class CameraRig extends CameraEvents {
         this.look.set(b.x, WL, b.z);
       }
     }
+    this.settle(dt, s.type === 'beach' || s.type === 'boatFront' ? 30 : 5); // no sightline lift over water
+  }
+  // lift the sightline (when given the world), jump there on a cut, then ease in
+  settle(dt, stiffness, world) {
+    if (world) this.ensureSightline(world);
     if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-    this.apply(dt, s.type === 'beach' || s.type === 'boatFront' ? 30 : 5);
+    this.apply(dt, stiffness);
   }
   apply(dt, stiffness) {
     const k = this.first ? 1 : 1 - Math.exp(-stiffness * dt);

@@ -2,17 +2,14 @@
 // collisions and charge impacts, melee and missile resolution, deaths and
 // ragdolls, morale events, and the order API used by the UI and the AI.
 import { clamp, approach, wrapAngle, rand, randRange, TAU } from '../util.js';
-import {
-  poseHuman, setBasisYaw, J, W_SPEAR, W_BOW, W_PIKE, W_HAMMER,
-  SH_NONE, SH_RECT, SH_SMALL, SEAT_GROUND, ACT_NONE, ACT_ATTACK, ACT_BLOCK,
-} from '../anim/human.js';
+import { W_SPEAR, W_PIKE, ACT_NONE } from '../anim/human.js';
 import { quadStride, eleStride, ANIMALS } from '../anim/quadruped.js';
 import { groundHeight } from '../terrain.js';
 import { F_LADDER } from './stage.js';
-import { Ragdoll } from './ragdoll.js';
+import './ragdoll.js';
 import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, P_ARROW, P_JAV, P_STONE, P_BOLT, P_ROCK } from './defs.js';
-import { PROJ } from './projectiles.js';
-import { computeMount, computeCrew } from './mounts.js';
+import './projectiles.js';
+import './mounts.js';
 import { Agent, Regiment, isActive, S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE } from './agent.js';
 import * as AI from './ai.js';
 import { SpatialGrid } from './spatial-grid.js';
@@ -22,6 +19,8 @@ import { StageEvents } from './stageEvents.js';
 export { Agent, Regiment, isActive, S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE };
 
 const G = 9.8;
+// running best of scanNearest (nearestInReg / nearestEnemyAnywhere)
+let nBest = null, nD = 0;
 
 export class World {
   constructor(stage, nav) {
@@ -254,33 +253,27 @@ export class World {
     }
     return best;
   }
-  nearestInReg(a, reg, R, sameLevel = true) {
-    let best = null, bd = R;
-    for (const t of reg.agents) {
-      if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
-      const dx = t.x - a.x, dz = t.z - a.z, limit = bd + 1e-7;
-      if (dx * dx + dz * dz > limit * limit) continue;
-      const d = Math.hypot(dx, dz);
-      if (d < bd) { bd = d; best = t; }
-    }
-    return best;
-  }
+  nearestInReg(a, reg, R, sameLevel = true) { nBest = null; nD = R; this.scanNearest(a, reg.agents, sameLevel); return nBest; }
   nearestEnemyAnywhere(a, R, sameLevel = false) {
     // sight: weather factor, cut further if the LOOKER stands in fire smoke
     R *= this.env.vis * (this.fire ? this.fire.smokeMulAt(a.x, a.z) : 1);
-    let best = null, bd = R;
+    nBest = null; nD = R;
     for (const r of this.regs) {
       if (r.team === a.team || r.alive === 0) continue;
       if (Math.hypot(r.cx - a.x, r.cz - a.z) > R + 80) continue;
-      for (const t of r.agents) {
-        if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
-        const dx = t.x - a.x, dz = t.z - a.z, limit = bd + 1e-7;
-        if (dx * dx + dz * dz > limit * limit) continue;
-        const d = Math.hypot(dx, dz);
-        if (d < bd) { bd = d; best = t; }
-      }
+      this.scanNearest(a, r.agents, sameLevel);
     }
-    return best;
+    return nBest;
+  }
+  // the enemy of a in agents nearer than nD (strictly) becomes nBest
+  scanNearest(a, agents, sameLevel) {
+    for (const t of agents) {
+      if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
+      const dx = t.x - a.x, dz = t.z - a.z, limit = nD + 1e-7;
+      if (dx * dx + dz * dz > limit * limit) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < nD) { nD = d; nBest = t; }
+    }
   }
   setTarget(a, t) {
     if (a.target === t) return;

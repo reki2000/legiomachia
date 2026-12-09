@@ -1,11 +1,8 @@
 // Agents (every soldier, animal and engine) and regiments.
-import { clamp, lerp, wrapAngle, rand, randRange } from '../util.js';
+import { clamp, wrapAngle, rand, randRange } from '../util.js';
 import { AnimState, makeBasis, NJ, SEAT_RIDE, SEAT_STAND, SEAT_GROUND, SH_NONE, W_SWORD, W_SPEAR, W_BOW, W_HAMMER, W_BANNER, W_DAGGER, W_NONE } from '../anim/human.js';
 import { QuadState } from '../anim/quadruped.js';
-import {
-  TYPES, WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, SHIELD_FOR, shieldFor, genStats, genName, genNameFull, emblemFor,
-  humanLook, horseLook, camelLook, dogLook, eleLook, chariotLook, engineLook,
-} from './defs.js';
+import { TYPES, WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, shieldFor, genStats, genName, genNameFull, emblemFor, humanLook, horseLook, camelLook, dogLook, eleLook, chariotLook, engineLook } from './defs.js';
 import { allocMount } from './mounts.js';
 
 export const S_ALIVE = 0, S_DOWN = 1, S_GETUP = 2, S_DEAD = 3, S_GONE = 4;

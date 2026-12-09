@@ -158,7 +158,7 @@ for (const [type, T] of Object.entries(TYPES)) {
       const pool = { seg(...args) {
         assert(args.flat().every(Number.isFinite)); segments++;
       } };
-      emitHuman({ box: pool, taper: pool, cyl: pool }, joints, a.look, weapon, a.shield, false, false, lod, a.st);
+      emitHuman({ box: pool, taper: pool, cyl: pool, head() {}, crown() {} }, joints, a.look, weapon, a.shield, false, false, lod, a.st);
       assert(segments < 80, 'sidearm fits per-body segment reserves');
       assert.deepEqual(joints, before, 'stowed weapons leave physics joints untouched');
     }
