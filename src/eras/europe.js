@@ -16,7 +16,7 @@ import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
-import { fieldArmy, siegeDefence, siegeAttack } from './deploy.js';
+import { fieldArmy, castleSiege } from './deploy.js';
 import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
@@ -143,32 +143,25 @@ const ROSTER_EU2 = [
 ];
 function deployEU2(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_EU2); return true; }
-  if (st.kind === 'siege') {
-    const C = st.city;
-    if (team === 1) {
-      b.armies[1].posture = 'defend';
-      siegeDefence(b, team, C,
-        [['eu_xbow_e', 18, -60, L('城壁弩兵 西', 'Wall crossbowmen west')], ['eu_xbow_e', 18, 60, L('城壁弩兵 東', 'Wall crossbowmen east')], ['eu_heavyinf', 16, 0, L('城壁守備隊', 'Wall garrison')]],
-        [['eu_knight', 6, 3, -10, 18, L('城内騎士', 'Garrison knights'), { q: 0.85 }], ['eu_heavyinf', 14, 5, 16, 42, L('二の丸歩兵', 'Middle ward infantry'), { q: 0.7 }]],
-        { wall2: [['eu_xbow_e', 14, -30, L('内壁弩兵 西', 'Inner wall crossbowmen west')], ['eu_xbow_e', 14, 44, L('内壁弩兵 東', 'Inner wall crossbowmen east')]],
-          bailey: [['eu_heavyinf', 12, 4, 0, st.rings[1].zS + 16, L('内庭歩兵', 'Bailey infantry'), { q: 0.7 }]],
-          citadelWall: [['eu_xbow_e', 12, 0, L('本丸弩兵', 'Citadel crossbowmen')]],
-          citadel: [['eu_knight', 5, 2, 22, st.rings[2].zS + 14, L('近衛騎士', 'Household knights'), { q: 0.9 }]] });
-      st.reskin = 'castle-eu';
-      st.structs.push({ type: 'keep', x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: 15 });
-    } else {
-      b.armies[0].posture = 'assault';
-      siegeAttack(b, team, [
-        ['eu_siegetower', 1, 1, -30, -6, L('攻城塔 I', 'Siege tower I'), { fixed: true }], ['eu_siegetower', 1, 1, 30, -6, L('攻城塔 II', 'Siege tower II'), { fixed: true }],
-        ['eu_heavyinf', 16, 6, -44, -16, L('重装歩兵 I', 'Men-at-arms I'), { q: 0.7 }], ['eu_heavyinf', 16, 6, 44, -16, L('重装歩兵 II', 'Men-at-arms II'), { q: 0.7 }],
-        ['eu_xbow_e', 18, 3, 0, -8, L('弩兵隊', 'Crossbowmen'), { q: 0.55 }],
-        ['engineer', 10, 2, -60, -30, L('工兵隊 I', 'Engineers I'), { q: 0.6 }], ['engineer', 10, 2, 60, -30, L('工兵隊 II', 'Engineers II'), { q: 0.6 }],
-        ['eu_trebuchet', 2, 1, 0, -64, L('トレビュシェット', 'Trebuchets'), { fixed: true }],
-        ['eu_knight', 7, 3, -120, -48, L('騎士団', 'Knights'), { role: 'reserve', q: 0.85 }],
-      ]);
-    }
-    return true;
-  }
+  if (st.kind === 'siege') return castleSiege(b, st, team, {
+    reskin: 'castle-eu', keep: 'keep', keepH: 15,
+    wall: [['eu_xbow_e', 18, -60, L('城壁弩兵 西', 'Wall crossbowmen west')], ['eu_xbow_e', 18, 60, L('城壁弩兵 東', 'Wall crossbowmen east')], ['eu_heavyinf', 16, 0, L('城壁守備隊', 'Wall garrison')]],
+    inside: [['eu_knight', 6, 3, -10, 18, L('城内騎士', 'Garrison knights'), { q: 0.85 }], ['eu_heavyinf', 14, 5, 16, 42, L('二の丸歩兵', 'Middle ward infantry'), { q: 0.7 }]],
+    extra: {
+      wall2: [['eu_xbow_e', 14, -30, L('内壁弩兵 西', 'Inner wall crossbowmen west')], ['eu_xbow_e', 14, 44, L('内壁弩兵 東', 'Inner wall crossbowmen east')]],
+      bailey: [['eu_heavyinf', 12, 4, 0, 16, L('内庭歩兵', 'Bailey infantry'), { q: 0.7 }]],
+      citadelWall: [['eu_xbow_e', 12, 0, L('本丸弩兵', 'Citadel crossbowmen')]],
+      citadel: [['eu_knight', 5, 2, 22, 14, L('近衛騎士', 'Household knights'), { q: 0.9 }]]
+    },
+    attack: [
+      ['eu_siegetower', 1, 1, -30, -6, L('攻城塔 I', 'Siege tower I'), { fixed: true }], ['eu_siegetower', 1, 1, 30, -6, L('攻城塔 II', 'Siege tower II'), { fixed: true }],
+      ['eu_heavyinf', 16, 6, -44, -16, L('重装歩兵 I', 'Men-at-arms I'), { q: 0.7 }], ['eu_heavyinf', 16, 6, 44, -16, L('重装歩兵 II', 'Men-at-arms II'), { q: 0.7 }],
+      ['eu_xbow_e', 18, 3, 0, -8, L('弩兵隊', 'Crossbowmen'), { q: 0.55 }],
+      ['engineer', 10, 2, -60, -30, L('工兵隊 I', 'Engineers I'), { q: 0.6 }], ['engineer', 10, 2, 60, -30, L('工兵隊 II', 'Engineers II'), { q: 0.6 }],
+      ['eu_trebuchet', 2, 1, 0, -64, L('トレビュシェット', 'Trebuchets'), { fixed: true }],
+      ['eu_knight', 7, 3, -120, -48, L('騎士団', 'Knights'), { role: 'reserve', q: 0.85 }],
+    ],
+  });
   return false;
 }
 deployEU2.handles = st => st.kind === 'field' || st.kind === 'siege';

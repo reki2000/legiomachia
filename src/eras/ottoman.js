@@ -16,7 +16,7 @@ import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
-import { fieldArmy, siegeDefence, siegeAttack } from './deploy.js';
+import { fieldArmy, castleSiege } from './deploy.js';
 import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
@@ -73,32 +73,25 @@ const ROSTER_OT = [
 ];
 function deployOttoman(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_OT); return true; }
-  if (st.kind === 'siege') {
-    const C = st.city;
-    if (team === 1) {
-      b.armies[1].posture = 'defend';
-      siegeDefence(b, team, C,
-        [['bz_greekfire', 12, -60, L('ギリシア火 西', 'Greek fire west')], ['bz_theme', 18, 0, L('城壁守備隊', 'Wall garrison')], ['bz_greekfire', 12, 60, L('ギリシア火 東', 'Greek fire east')]],
-        [['cata', 6, 3, -12, 20, L('カタフラクト', 'Cataphracts'), { q: 0.8 }], ['bz_theme', 14, 5, 16, 38, L('城内歩兵', 'Garrison infantry'), { q: 0.65 }]],
-        { wall2: [['bz_greekfire', 10, 30, L('内壁ギリシア火', 'Inner wall Greek fire')]],
-          bailey: [['bz_theme', 12, 4, -20, st.rings[1].zS + 16, L('内庭歩兵', 'Bailey infantry'), { q: 0.65 }]],
-          citadelWall: [['bz_greekfire', 8, -16, L('本丸ギリシア火', 'Citadel Greek fire')]],
-          citadel: [['cata', 5, 2, 22, st.rings[2].zS + 14, L('近衛騎兵', 'Imperial Guard cavalry'), { q: 0.85 }]] });
-      st.reskin = 'constantinople';
-      st.structs.push({ type: 'keep', x0: C.keepRect.x0, z0: C.keepRect.z0, x1: C.keepRect.x1, z1: C.keepRect.z1, h: 15 });
-    } else {
-      b.armies[0].posture = 'assault';
-      siegeAttack(b, team, [
-        ['ot_bombard', 2, 1, 0, -70, L('巨砲', 'Great bombards'), { fixed: true }],
-        ['ot_janissary', 16, 4, -46, -20, L('イェニチェリ I', 'Janissaries I'), { q: 0.85 }], ['ot_janissary', 16, 4, 46, -20, L('イェニチェリ II', 'Janissaries II'), { q: 0.85 }],
-        ['ot_azab', 20, 7, 0, -14, L('アザブ兵', 'Azabs'), { q: 0.45 }],
-        ['engineer', 10, 2, -64, -32, L('工兵隊', 'Engineers'), { q: 0.6 }],
-        ['ram', 1, 1, 0, -6, L('破城槌', 'Battering ram'), { fixed: true }],
-        ['ot_sipahi', 7, 3, -120, -50, L('シパーヒー', 'Sipahis'), { role: 'reserve', q: 0.78 }],
-      ]);
-    }
-    return true;
-  }
+  if (st.kind === 'siege') return castleSiege(b, st, team, {
+    reskin: 'constantinople', keep: 'keep', keepH: 15,
+    wall: [['bz_greekfire', 12, -60, L('ギリシア火 西', 'Greek fire west')], ['bz_theme', 18, 0, L('城壁守備隊', 'Wall garrison')], ['bz_greekfire', 12, 60, L('ギリシア火 東', 'Greek fire east')]],
+    inside: [['cata', 6, 3, -12, 20, L('カタフラクト', 'Cataphracts'), { q: 0.8 }], ['bz_theme', 14, 5, 16, 38, L('城内歩兵', 'Garrison infantry'), { q: 0.65 }]],
+    extra: {
+      wall2: [['bz_greekfire', 10, 30, L('内壁ギリシア火', 'Inner wall Greek fire')]],
+      bailey: [['bz_theme', 12, 4, -20, 16, L('内庭歩兵', 'Bailey infantry'), { q: 0.65 }]],
+      citadelWall: [['bz_greekfire', 8, -16, L('本丸ギリシア火', 'Citadel Greek fire')]],
+      citadel: [['cata', 5, 2, 22, 14, L('近衛騎兵', 'Imperial Guard cavalry'), { q: 0.85 }]]
+    },
+    attack: [
+      ['ot_bombard', 2, 1, 0, -70, L('巨砲', 'Great bombards'), { fixed: true }],
+      ['ot_janissary', 16, 4, -46, -20, L('イェニチェリ I', 'Janissaries I'), { q: 0.85 }], ['ot_janissary', 16, 4, 46, -20, L('イェニチェリ II', 'Janissaries II'), { q: 0.85 }],
+      ['ot_azab', 20, 7, 0, -14, L('アザブ兵', 'Azabs'), { q: 0.45 }],
+      ['engineer', 10, 2, -64, -32, L('工兵隊', 'Engineers'), { q: 0.6 }],
+      ['ram', 1, 1, 0, -6, L('破城槌', 'Battering ram'), { fixed: true }],
+      ['ot_sipahi', 7, 3, -120, -50, L('シパーヒー', 'Sipahis'), { role: 'reserve', q: 0.78 }],
+    ],
+  });
   return false;
 }
 deployOttoman.handles = st => st.kind === 'field' || st.kind === 'siege';
