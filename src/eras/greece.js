@@ -14,6 +14,7 @@ import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { fieldArmy } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('greece0', {
@@ -56,13 +57,13 @@ const TYPES_GR = {
 };
 const SH_GR = { gr_phalanx: SH_ROUND, gr_spartan: SH_ROUND, gr_peltast: SH_SMALL, pe_immortal: SH_SMALL, pe_spear: SH_ROUND, pe_cav: SH_ROUND };
 const ROSTER_GR = [
-  ['gr_phalanx', 20, 9, -30, -50, L('ファランクス I', "Phalanx I"), { wing: L('中央', "Centre"), q: 0.75 }],
-  ['gr_phalanx', 20, 9, 30, -50, L('ファランクス II', "Phalanx II"), { wing: L('中央', "Centre"), q: 0.75 }],
-  ['gr_spartan', 14, 6, 78, -54, L('スパルタ精鋭', "Spartan Elites"), { wing: L('左翼', "Left wing"), q: 0.9 }],
-  ['gr_peltast', 16, 4, -78, -46, L('ペルタスト', "Peltasts"), { wing: L('右翼', "Right wing"), q: 0.55 }],
-  ['pe_immortal', 16, 4, 0, -64, L('不死部隊', "Immortals"), { wing: L('中央', "Centre"), q: 0.8 }],
-  ['pe_cav', 8, 3, -120, -64, L('騎兵 右', "Cavalry Right"), { wing: L('右翼', "Right wing"), q: 0.6 }],
-  ['pe_cav', 8, 3, 120, -64, L('騎兵 左', "Cavalry Left"), { wing: L('左翼', "Left wing"), q: 0.6 }],
+  ['gr_phalanx', 20, 9, -30, -50, L('ファランクス I', "Phalanx I"), { wing: WING.C, q: 0.75 }],
+  ['gr_phalanx', 20, 9, 30, -50, L('ファランクス II', "Phalanx II"), { wing: WING.C, q: 0.75 }],
+  ['gr_spartan', 14, 6, 78, -54, L('スパルタ精鋭', "Spartan Elites"), { wing: WING.L, q: 0.9 }],
+  ['gr_peltast', 16, 4, -78, -46, L('ペルタスト', "Peltasts"), { wing: WING.R, q: 0.55 }],
+  ['pe_immortal', 16, 4, 0, -64, L('不死部隊', "Immortals"), { wing: WING.C, q: 0.8 }],
+  ['pe_cav', 8, 3, -120, -64, L('騎兵 右', "Cavalry Right"), { wing: WING.R, q: 0.6 }],
+  ['pe_cav', 8, 3, 120, -64, L('騎兵 左', "Cavalry Left"), { wing: WING.L, q: 0.6 }],
 ];
 function deployGreece(b, st, team) {
   if (st.id === 'canyon') {
@@ -70,19 +71,19 @@ function deployGreece(b, st, team) {
     // comes on in depth, three reserves deep as successive waves
     if (team === 0) {
       b.armies[0].posture = 'defend';
-      b.reg(0, 'gr_phalanx', 20, 10, 0, -2, L('ファランクス', "Phalanx"), { wing: L('中央', "Centre"), q: 0.8, fixed: true });
-      b.reg(0, 'gr_spartan', 12, 5, 0, -14, L('スパルタ精鋭', "Spartan Elites"), { wing: L('中央', "Centre"), q: 0.92 });
-      b.reg(0, 'gr_peltast', 14, 3, -26, -10, L('ペルタスト', "Peltasts"), { wing: L('右翼', "Right wing"), q: 0.55 });
+      b.reg(0, 'gr_phalanx', 20, 10, 0, -2, L('ファランクス', "Phalanx"), { wing: WING.C, q: 0.8, fixed: true });
+      b.reg(0, 'gr_spartan', 12, 5, 0, -14, L('スパルタ精鋭', "Spartan Elites"), { wing: WING.C, q: 0.92 });
+      b.reg(0, 'gr_peltast', 14, 3, -26, -10, L('ペルタスト', "Peltasts"), { wing: WING.R, q: 0.55 });
       b.officers(0, ['C', 0, -22]);
       b.general(0, 0, -34, 4);
     } else {
-      b.reg(1, 'pe_spear', 20, 8, -24, 60, L('槍兵隊 I', "Spearmen I"), { wing: L('中央', "Centre"), q: 0.5 });
-      b.reg(1, 'pe_spear', 20, 8, 24, 60, L('槍兵隊 II', "Spearmen II"), { wing: L('中央', "Centre"), q: 0.5 });
-      b.reg(1, 'pe_immortal', 18, 4, 0, 78, L('不死部隊', "Immortals"), { wing: L('中央', "Centre"), q: 0.8 });
-      b.reg(1, 'pe_spear', 20, 8, 0, 110, L('第二波', "Second Wave"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.5 });
-      b.reg(1, 'pe_immortal', 16, 4, -30, 128, L('第三波', "Third Wave"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.8 });
-      b.reg(1, 'pe_spear', 20, 8, 30, 128, L('第四波', "Fourth Wave"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.5 });
-      b.reg(1, 'pe_cav', 8, 3, -90, 90, L('騎兵', "Cavalry"), { wing: L('右翼', "Right wing"), q: 0.6 });
+      b.reg(1, 'pe_spear', 20, 8, -24, 60, L('槍兵隊 I', "Spearmen I"), { wing: WING.C, q: 0.5 });
+      b.reg(1, 'pe_spear', 20, 8, 24, 60, L('槍兵隊 II', "Spearmen II"), { wing: WING.C, q: 0.5 });
+      b.reg(1, 'pe_immortal', 18, 4, 0, 78, L('不死部隊', "Immortals"), { wing: WING.C, q: 0.8 });
+      b.reg(1, 'pe_spear', 20, 8, 0, 110, L('第二波', "Second Wave"), { wing: WING.Res, role: 'reserve', q: 0.5 });
+      b.reg(1, 'pe_immortal', 16, 4, -30, 128, L('第三波', "Third Wave"), { wing: WING.Res, role: 'reserve', q: 0.8 });
+      b.reg(1, 'pe_spear', 20, 8, 30, 128, L('第四波', "Fourth Wave"), { wing: WING.Res, role: 'reserve', q: 0.5 });
+      b.reg(1, 'pe_cav', 8, 3, -90, 90, L('騎兵', "Cavalry"), { wing: WING.R, q: 0.6 });
       b.officers(1, ['C', 0, 92]);
       b.general(1, 0, 142, 5);
     }

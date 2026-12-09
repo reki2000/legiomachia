@@ -15,6 +15,7 @@ import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 const CN_A = ['子房', '子長', '子敬', '子明', '子龍', '子揚', '子均', '子布', '子瑜', '子遠', '子廉', '子義', '子幹', '子仲', '子初', '子豐', '子山', '子林', '子平', '子安', '子寧', '子定', '子成', '子文', '子武', '子徳', '子仁', '子信', '子忠', '子孝', '子礼', '子智', '子勇', '子剛', '子強', '子勝', '子威', '子震', '子業', '子基'];
@@ -57,19 +58,19 @@ const TYPES_EARLY = {
 };
 const SHIELDS_CN = { cn_ji: SH_ROUND, cn_ge: SH_SMALL, cn_heavy: SH_ROUND, cn_xbow: SH_NONE };
 const ROSTER_EARLY = [
-  ['cn_chariot', 5, 2, -120, -46, L('戦車隊 右', 'Chariots right'), { wing: L('右翼', 'Right wing'), fixed: true, q: 0.6 }],
-  ['cn_chariot', 5, 2, 120, -46, L('戦車隊 左', 'Chariots left'), { wing: L('左翼', 'Left wing'), fixed: true, q: 0.6 }],
-  ['cn_ge', 18, 7, -30, -48, L('戈兵 I', 'Dagger-axe I'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_ge', 18, 7, 30, -48, L('戈兵 II', 'Dagger-axe II'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_ji', 16, 6, -78, -52, L('戟兵 右', 'Halberdiers right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
-  ['cn_ji', 16, 6, 78, -52, L('戟兵 左', 'Halberdiers left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['cn_xbow', 20, 4, -24, -66, L('弩兵 I', 'Crossbowmen I'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_xbow', 20, 4, 24, -66, L('弩兵 II', 'Crossbowmen II'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_heavy', 14, 6, 0, -78, L('重装歩兵', 'Heavy infantry'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.7 }],
-  ['cn_cav', 8, 3, -140, -70, L('騎兵 右', 'Cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
-  ['cn_cav', 8, 3, 140, -70, L('騎兵 左', 'Cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['wagon', 1, 1, -30, -110, L('輜重車', 'Supply wagon'), { wing: L('予備', 'Reserve'), role: 'reserve', fixed: true }],
-  ['wagon', 1, 1, 30, -110, L('輜重車', 'Supply wagon'), { wing: L('予備', 'Reserve'), role: 'reserve', fixed: true }],
+  ['cn_chariot', 5, 2, -120, -46, L('戦車隊 右', 'Chariots right'), { wing: WING.R, fixed: true, q: 0.6 }],
+  ['cn_chariot', 5, 2, 120, -46, L('戦車隊 左', 'Chariots left'), { wing: WING.L, fixed: true, q: 0.6 }],
+  ['cn_ge', 18, 7, -30, -48, L('戈兵 I', 'Dagger-axe I'), { wing: WING.C, q: 0.55 }],
+  ['cn_ge', 18, 7, 30, -48, L('戈兵 II', 'Dagger-axe II'), { wing: WING.C, q: 0.55 }],
+  ['cn_ji', 16, 6, -78, -52, L('戟兵 右', 'Halberdiers right'), { wing: WING.R, q: 0.6 }],
+  ['cn_ji', 16, 6, 78, -52, L('戟兵 左', 'Halberdiers left'), { wing: WING.L, q: 0.6 }],
+  ['cn_xbow', 20, 4, -24, -66, L('弩兵 I', 'Crossbowmen I'), { wing: WING.C, q: 0.55 }],
+  ['cn_xbow', 20, 4, 24, -66, L('弩兵 II', 'Crossbowmen II'), { wing: WING.C, q: 0.55 }],
+  ['cn_heavy', 14, 6, 0, -78, L('重装歩兵', 'Heavy infantry'), { wing: WING.Res, role: 'reserve', q: 0.7 }],
+  ['cn_cav', 8, 3, -140, -70, L('騎兵 右', 'Cavalry right'), { wing: WING.R, q: 0.6 }],
+  ['cn_cav', 8, 3, 140, -70, L('騎兵 左', 'Cavalry left'), { wing: WING.L, q: 0.6 }],
+  ['wagon', 1, 1, -30, -110, L('輜重車', 'Supply wagon'), { wing: WING.Res, role: 'reserve', fixed: true }],
+  ['wagon', 1, 1, 30, -110, L('輜重車', 'Supply wagon'), { wing: WING.Res, role: 'reserve', fixed: true }],
 ];
 function deployEarly(b, st, team) {
   if (st.kind !== 'field') return false;
@@ -93,19 +94,19 @@ const TYPES_MID = {
   cn_hcav: { kind: K_CAV, name: L('重騎兵', 'Heavy cavalry'), animal: 'horse', rider: W_SPEAR, barding: true, hp: 320, riderHp: 165, max: 10.8, march: 3.1, accel: 3.3, turn: 1.7, radius: 0.66, ext: 0.64, mass: 790, chargeDist: 125, disc: 0.75 },
 };
 const ROSTER_MID = [
-  ['cn_ge', 18, 7, -30, -46, L('戈兵 I', 'Dagger-axe I'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_ge', 18, 7, 30, -46, L('戈兵 II', 'Dagger-axe II'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_ji', 16, 6, -78, -50, L('戟兵 右', 'Halberdiers right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
-  ['cn_ji', 16, 6, 78, -50, L('戟兵 左', 'Halberdiers left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['cn_rxbow', 18, 4, -26, -62, L('連弩隊 I', 'Repeating crossbows I'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_rxbow', 18, 4, 26, -62, L('連弩隊 II', 'Repeating crossbows II'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_firebow', 16, 3, 0, -58, L('火矢隊', 'Fire archers'), { wing: L('中央', 'Centre'), q: 0.5 }],
-  ['cn_heavy', 14, 6, 0, -76, L('重装歩兵', 'Heavy infantry'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.7 }],
-  ['cn_chariot', 4, 2, -124, -52, L('戦車隊', 'Chariots'), { wing: L('右翼', 'Right wing'), fixed: true, q: 0.55 }],
-  ['cn_hcav', 8, 3, -120, -66, L('重騎兵 右', 'Heavy cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.75 }],
-  ['cn_hcav', 8, 3, 120, -66, L('重騎兵 左', 'Heavy cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.75 }],
-  ['cn_cav', 8, 3, 148, -80, L('騎兵', 'Cavalry'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['wagon', 1, 1, 0, -108, L('輜重車', 'Supply wagon'), { wing: L('予備', 'Reserve'), role: 'reserve', fixed: true }],
+  ['cn_ge', 18, 7, -30, -46, L('戈兵 I', 'Dagger-axe I'), { wing: WING.C, q: 0.55 }],
+  ['cn_ge', 18, 7, 30, -46, L('戈兵 II', 'Dagger-axe II'), { wing: WING.C, q: 0.55 }],
+  ['cn_ji', 16, 6, -78, -50, L('戟兵 右', 'Halberdiers right'), { wing: WING.R, q: 0.6 }],
+  ['cn_ji', 16, 6, 78, -50, L('戟兵 左', 'Halberdiers left'), { wing: WING.L, q: 0.6 }],
+  ['cn_rxbow', 18, 4, -26, -62, L('連弩隊 I', 'Repeating crossbows I'), { wing: WING.C, q: 0.55 }],
+  ['cn_rxbow', 18, 4, 26, -62, L('連弩隊 II', 'Repeating crossbows II'), { wing: WING.C, q: 0.55 }],
+  ['cn_firebow', 16, 3, 0, -58, L('火矢隊', 'Fire archers'), { wing: WING.C, q: 0.5 }],
+  ['cn_heavy', 14, 6, 0, -76, L('重装歩兵', 'Heavy infantry'), { wing: WING.Res, role: 'reserve', q: 0.7 }],
+  ['cn_chariot', 4, 2, -124, -52, L('戦車隊', 'Chariots'), { wing: WING.R, fixed: true, q: 0.55 }],
+  ['cn_hcav', 8, 3, -120, -66, L('重騎兵 右', 'Heavy cavalry right'), { wing: WING.R, q: 0.75 }],
+  ['cn_hcav', 8, 3, 120, -66, L('重騎兵 左', 'Heavy cavalry left'), { wing: WING.L, q: 0.75 }],
+  ['cn_cav', 8, 3, 148, -80, L('騎兵', 'Cavalry'), { wing: WING.L, q: 0.6 }],
+  ['wagon', 1, 1, 0, -108, L('輜重車', 'Supply wagon'), { wing: WING.Res, role: 'reserve', fixed: true }],
 ];
 function deployMid(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_MID); return true; }
@@ -159,18 +160,18 @@ const WEAPONS_LATE = {
   [W_FIREBOW]: { name: L('火矢', 'Fire arrow'), reach: 0.8, dmg: [12, 26], atk: [0.8, 1.0], knock: 0.02, cap: 2, ranged: { proj: P_FIREARROW, range: 165, dur: 1.7 } },
 };
 const ROSTER_LATE = [
-  ['cn_ge', 18, 7, -30, -44, L('戈兵 I', 'Dagger-axe I'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_ge', 18, 7, 30, -44, L('戈兵 II', 'Dagger-axe II'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_firelance', 14, 3, -24, -56, L('火槍隊 I', 'Fire-lancers I'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_firelance', 14, 3, 24, -56, L('火槍隊 II', 'Fire-lancers II'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_rxbow', 18, 4, 0, -64, L('連弩隊', 'Repeating crossbows'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['cn_firebow', 16, 3, -60, -60, L('火箭隊', 'Rocket archers'), { wing: L('右翼', 'Right wing'), q: 0.5 }],
-  ['cn_heavy', 14, 6, -64, -72, L('重装歩兵', 'Heavy infantry'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.7 }],
-  ['cn_hcav', 8, 3, -118, -64, L('重騎兵 右', 'Heavy cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.75 }],
-  ['cn_hcav', 8, 3, 118, -64, L('重騎兵 左', 'Heavy cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.75 }],
-  ['cn_cannon', 10, 2, 60, -70, L('火砲隊', 'Hand cannons'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['cn_trebuchet', 2, 1, 0, -104, L('回回砲', 'Trebuchets'), { wing: L('予備', 'Reserve'), role: 'reserve', fixed: true }],
-  ['wagon', 1, 1, -34, -108, L('輜重車', 'Supply wagon'), { wing: L('予備', 'Reserve'), role: 'reserve', fixed: true }],
+  ['cn_ge', 18, 7, -30, -44, L('戈兵 I', 'Dagger-axe I'), { wing: WING.C, q: 0.55 }],
+  ['cn_ge', 18, 7, 30, -44, L('戈兵 II', 'Dagger-axe II'), { wing: WING.C, q: 0.55 }],
+  ['cn_firelance', 14, 3, -24, -56, L('火槍隊 I', 'Fire-lancers I'), { wing: WING.C, q: 0.55 }],
+  ['cn_firelance', 14, 3, 24, -56, L('火槍隊 II', 'Fire-lancers II'), { wing: WING.C, q: 0.55 }],
+  ['cn_rxbow', 18, 4, 0, -64, L('連弩隊', 'Repeating crossbows'), { wing: WING.C, q: 0.55 }],
+  ['cn_firebow', 16, 3, -60, -60, L('火箭隊', 'Rocket archers'), { wing: WING.R, q: 0.5 }],
+  ['cn_heavy', 14, 6, -64, -72, L('重装歩兵', 'Heavy infantry'), { wing: WING.Res, role: 'reserve', q: 0.7 }],
+  ['cn_hcav', 8, 3, -118, -64, L('重騎兵 右', 'Heavy cavalry right'), { wing: WING.R, q: 0.75 }],
+  ['cn_hcav', 8, 3, 118, -64, L('重騎兵 左', 'Heavy cavalry left'), { wing: WING.L, q: 0.75 }],
+  ['cn_cannon', 10, 2, 60, -70, L('火砲隊', 'Hand cannons'), { wing: WING.L, q: 0.6 }],
+  ['cn_trebuchet', 2, 1, 0, -104, L('回回砲', 'Trebuchets'), { wing: WING.Res, role: 'reserve', fixed: true }],
+  ['wagon', 1, 1, -34, -108, L('輜重車', 'Supply wagon'), { wing: WING.Res, role: 'reserve', fixed: true }],
 ];
 function deployLate(b, st, team) {
   if (st.kind !== 'field') return false;

@@ -17,6 +17,7 @@ import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy, siegeDefence, siegeAttack } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('ottoman0', {
@@ -61,14 +62,14 @@ const WEAPONS_OT = {
 };
 const SH_OT = { ot_janissary: SH_NONE, ot_azab: SH_ROUND, ot_sipahi: SH_ROUND, ot_akinci: SH_NONE, bz_theme: SH_ROUND, bz_greekfire: SH_SMALL };
 const ROSTER_OT = [
-  ['ot_janissary', 16, 4, -30, -48, L('イェニチェリ I', 'Janissaries I'), { wing: L('右翼', 'Right wing'), q: 0.85 }],
-  ['ot_janissary', 16, 4, 30, -48, L('イェニチェリ II', 'Janissaries II'), { wing: L('左翼', 'Left wing'), q: 0.85 }],
-  ['ot_azab', 20, 8, 0, -56, L('アザブ兵', 'Azabs'), { wing: L('中央', 'Centre'), q: 0.45 }],
-  ['ot_sipahi', 8, 3, -105, -60, L('シパーヒー 右', 'Sipahis right'), { wing: L('右翼', 'Right wing'), q: 0.78 }],
-  ['ot_sipahi', 8, 3, 105, -60, L('シパーヒー 左', 'Sipahis left'), { wing: L('左翼', 'Left wing'), q: 0.78 }],
-  ['ot_akinci', 9, 3, -140, -70, L('アクンジュ 右', 'Akinci right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
-  ['ot_akinci', 9, 3, 140, -70, L('アクンジュ 左', 'Akinci left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['bz_theme', 16, 7, 0, -72, L('テマ軍団兵', 'Theme spearmen'), { wing: L('中央', 'Centre'), q: 0.65 }],
+  ['ot_janissary', 16, 4, -30, -48, L('イェニチェリ I', 'Janissaries I'), { wing: WING.R, q: 0.85 }],
+  ['ot_janissary', 16, 4, 30, -48, L('イェニチェリ II', 'Janissaries II'), { wing: WING.L, q: 0.85 }],
+  ['ot_azab', 20, 8, 0, -56, L('アザブ兵', 'Azabs'), { wing: WING.C, q: 0.45 }],
+  ['ot_sipahi', 8, 3, -105, -60, L('シパーヒー 右', 'Sipahis right'), { wing: WING.R, q: 0.78 }],
+  ['ot_sipahi', 8, 3, 105, -60, L('シパーヒー 左', 'Sipahis left'), { wing: WING.L, q: 0.78 }],
+  ['ot_akinci', 9, 3, -140, -70, L('アクンジュ 右', 'Akinci right'), { wing: WING.R, q: 0.6 }],
+  ['ot_akinci', 9, 3, 140, -70, L('アクンジュ 左', 'Akinci left'), { wing: WING.L, q: 0.6 }],
+  ['bz_theme', 16, 7, 0, -72, L('テマ軍団兵', 'Theme spearmen'), { wing: WING.C, q: 0.65 }],
 ];
 function deployOttoman(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_OT); return true; }

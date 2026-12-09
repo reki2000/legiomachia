@@ -13,6 +13,7 @@ import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { fieldArmy } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('carthage0', {
@@ -42,17 +43,17 @@ const TYPES_CA = {
 };
 const SH_CA = { ca_spear: SH_ROUND, ca_sword: SH_SMALL, ca_numidian: SH_ROUND };
 const ROSTER_CA = [
-  ['ele', 3, 1, -70, -52, L('戦象隊 右', "War Elephants Right"), { wing: L('右翼', "Right wing"), q: 0.7 }],
-  ['ele', 3, 1, 70, -52, L('戦象隊 左', "War Elephants Left"), { wing: L('左翼', "Left wing"), q: 0.7 }],
-  ['ele', 2, 1, 0, -44, L('戦象隊 中央', "War Elephants Centre"), { wing: L('中央', "Centre"), q: 0.7 }],
-  ['ca_spear', 18, 8, -26, -56, L('槍兵隊 I', "Spearmen I"), { wing: L('中央', "Centre"), q: 0.6 }],
-  ['ca_spear', 18, 8, 26, -56, L('槍兵隊 II', "Spearmen II"), { wing: L('中央', "Centre"), q: 0.6 }],
-  ['ca_sword', 16, 6, 0, -66, L('イベリア剣兵', "Iberian Swordsmen"), { wing: L('中央', "Centre"), q: 0.65 }],
-  ['sling', 18, 3, 0, -48, L('投石隊', "Slingers"), { wing: L('中央', "Centre"), q: 0.5 }],
-  ['ca_numidian', 10, 3, -125, -60, L('ヌミディア騎兵 右', "Numidian Cavalry Right"), { wing: L('右翼', "Right wing"), q: 0.65 }],
-  ['ca_numidian', 10, 3, 125, -60, L('ヌミディア騎兵 左', "Numidian Cavalry Left"), { wing: L('左翼', "Left wing"), q: 0.65 }],
-  ['camel', 8, 2, -95, -76, L('ラクダ隊', "Camel Riders"), { wing: L('右翼', "Right wing"), q: 0.6 }],
-  ['cav', 8, 3, 95, -76, L('騎兵隊', "Cavalry"), { wing: L('左翼', "Left wing"), q: 0.6 }],
+  ['ele', 3, 1, -70, -52, L('戦象隊 右', "War Elephants Right"), { wing: WING.R, q: 0.7 }],
+  ['ele', 3, 1, 70, -52, L('戦象隊 左', "War Elephants Left"), { wing: WING.L, q: 0.7 }],
+  ['ele', 2, 1, 0, -44, L('戦象隊 中央', "War Elephants Centre"), { wing: WING.C, q: 0.7 }],
+  ['ca_spear', 18, 8, -26, -56, L('槍兵隊 I', "Spearmen I"), { wing: WING.C, q: 0.6 }],
+  ['ca_spear', 18, 8, 26, -56, L('槍兵隊 II', "Spearmen II"), { wing: WING.C, q: 0.6 }],
+  ['ca_sword', 16, 6, 0, -66, L('イベリア剣兵', "Iberian Swordsmen"), { wing: WING.C, q: 0.65 }],
+  ['sling', 18, 3, 0, -48, L('投石隊', "Slingers"), { wing: WING.C, q: 0.5 }],
+  ['ca_numidian', 10, 3, -125, -60, L('ヌミディア騎兵 右', "Numidian Cavalry Right"), { wing: WING.R, q: 0.65 }],
+  ['ca_numidian', 10, 3, 125, -60, L('ヌミディア騎兵 左', "Numidian Cavalry Left"), { wing: WING.L, q: 0.65 }],
+  ['camel', 8, 2, -95, -76, L('ラクダ隊', "Camel Riders"), { wing: WING.R, q: 0.6 }],
+  ['cav', 8, 3, 95, -76, L('騎兵隊', "Cavalry"), { wing: WING.L, q: 0.6 }],
 ];
 function deployCarthage(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_CA); return true; }

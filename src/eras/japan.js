@@ -46,6 +46,7 @@ const SHIELDS = { jp_yari: SH_SMALL, jp_teppo: SH_SMALL, jp_samurai: SH_NONE, jp
 import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';
+import { WING } from '../scenario/scenario-builder.js';
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 function look(team, role) {
   const L = baseHumanLook(0, 'spear');   // neutral base, recoloured below
@@ -64,18 +65,18 @@ const FIELD_ROSTER = [
   // spear wall in front, guns and bows just behind it (they shoot over
   // the ashigaru — decisive against cavalry-heavy ancient armies,
   // whose charges otherwise ride the teppo down before they can fire)
-  ['jp_yari', 18, 8, -44, -40, L('槍足軽 I', "Yari Ashigaru I"), { wing: L('右翼', "Right wing"), q: 0.5 }],
-  ['jp_yari', 18, 8, 0, -40, L('槍足軽 II', "Yari Ashigaru II"), { wing: L('中央', "Centre"), q: 0.5 }],
-  ['jp_yari', 18, 8, 44, -40, L('槍足軽 III', "Yari Ashigaru III"), { wing: L('左翼', "Left wing"), q: 0.5 }],
-  ['jp_teppo', 16, 4, -28, -50, L('鉄砲隊 I', "Matchlock Unit I"), { wing: L('中央', "Centre"), q: 0.6 }],
-  ['jp_teppo', 16, 4, 28, -50, L('鉄砲隊 II', "Matchlock Unit II"), { wing: L('中央', "Centre"), q: 0.6 }],
-  ['jp_bow', 18, 4, 0, -52, L('弓隊', "Archers"), { wing: L('中央', "Centre"), q: 0.5 }],
-  ['jp_samurai', 14, 6, -22, -70, L('侍隊 I', "Samurai I"), { wing: L('中央', "Centre"), q: 0.8 }],
-  ['jp_samurai', 14, 6, 22, -70, L('侍隊 II', "Samurai II"), { wing: L('中央', "Centre"), q: 0.8 }],
-  ['jp_naginata', 14, 5, 66, -58, L('薙刀隊', "Naginata Unit"), { wing: L('左翼', "Left wing"), q: 0.6 }],
-  ['jp_cav', 9, 4, -104, -62, L('騎馬隊 右', "Mounted Samurai Right"), { wing: L('右翼', "Right wing"), q: 0.75 }],
-  ['jp_cav', 9, 4, 104, -62, L('騎馬隊 左', "Mounted Samurai Left"), { wing: L('左翼', "Left wing"), q: 0.75 }],
-  ['engineer', 8, 2, 0, -100, L('工兵隊', "Engineers"), { wing: L('予備', "Reserve"), role: 'reserve', q: 0.5 }],
+  ['jp_yari', 18, 8, -44, -40, L('槍足軽 I', "Yari Ashigaru I"), { wing: WING.R, q: 0.5 }],
+  ['jp_yari', 18, 8, 0, -40, L('槍足軽 II', "Yari Ashigaru II"), { wing: WING.C, q: 0.5 }],
+  ['jp_yari', 18, 8, 44, -40, L('槍足軽 III', "Yari Ashigaru III"), { wing: WING.L, q: 0.5 }],
+  ['jp_teppo', 16, 4, -28, -50, L('鉄砲隊 I', "Matchlock Unit I"), { wing: WING.C, q: 0.6 }],
+  ['jp_teppo', 16, 4, 28, -50, L('鉄砲隊 II', "Matchlock Unit II"), { wing: WING.C, q: 0.6 }],
+  ['jp_bow', 18, 4, 0, -52, L('弓隊', "Archers"), { wing: WING.C, q: 0.5 }],
+  ['jp_samurai', 14, 6, -22, -70, L('侍隊 I', "Samurai I"), { wing: WING.C, q: 0.8 }],
+  ['jp_samurai', 14, 6, 22, -70, L('侍隊 II', "Samurai II"), { wing: WING.C, q: 0.8 }],
+  ['jp_naginata', 14, 5, 66, -58, L('薙刀隊', "Naginata Unit"), { wing: WING.L, q: 0.6 }],
+  ['jp_cav', 9, 4, -104, -62, L('騎馬隊 右', "Mounted Samurai Right"), { wing: WING.R, q: 0.75 }],
+  ['jp_cav', 9, 4, 104, -62, L('騎馬隊 左', "Mounted Samurai Left"), { wing: WING.L, q: 0.75 }],
+  ['engineer', 8, 2, 0, -100, L('工兵隊', "Engineers"), { wing: WING.Res, role: 'reserve', q: 0.5 }],
 ];
 
 function deploy(b, st, team) {

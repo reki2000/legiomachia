@@ -18,6 +18,7 @@ import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('spain0', {
@@ -64,23 +65,23 @@ const WEAPONS_AZ = {
 };
 const SH_AZ = { es_sword: SH_SMALL, es_arquebus: SH_NONE, es_pike: SH_ROUND, es_cav: SH_ROUND, es_cannon: SH_NONE, az_warrior: SH_ROUND, az_eagle: SH_ROUND, az_jav: SH_SMALL };
 const ROSTER_ES = [
-  ['es_sword', 14, 6, -22, -48, L('剣兵隊 I', 'Swordsmen I'), { wing: L('中央', 'Centre'), q: 0.9 }],
-  ['es_sword', 14, 6, 22, -48, L('剣兵隊 II', 'Swordsmen II'), { wing: L('中央', 'Centre'), q: 0.9 }],
-  ['es_arquebus', 16, 4, -40, -60, L('アルケブス隊 I', 'Arquebusiers I'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
-  ['es_arquebus', 16, 4, 40, -60, L('アルケブス隊 II', 'Arquebusiers II'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
-  ['es_pike', 16, 7, 0, -68, L('槍兵隊', 'Pikemen'), { wing: L('中央', 'Centre'), q: 0.8 }],
-  ['es_cav', 8, 3, -88, -58, L('騎兵 右', 'Cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.85 }],
-  ['es_cav', 8, 3, 88, -58, L('騎兵 左', 'Cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.85 }],
-  ['es_cannon', 8, 2, 0, -84, L('小砲隊', 'Light cannons'), { wing: L('予備', 'Reserve'), role: 'reserve', q: 0.7 }],
-  ['dog', 8, 2, 110, -70, L('軍用犬', 'War dogs'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
+  ['es_sword', 14, 6, -22, -48, L('剣兵隊 I', 'Swordsmen I'), { wing: WING.C, q: 0.9 }],
+  ['es_sword', 14, 6, 22, -48, L('剣兵隊 II', 'Swordsmen II'), { wing: WING.C, q: 0.9 }],
+  ['es_arquebus', 16, 4, -40, -60, L('アルケブス隊 I', 'Arquebusiers I'), { wing: WING.R, q: 0.7 }],
+  ['es_arquebus', 16, 4, 40, -60, L('アルケブス隊 II', 'Arquebusiers II'), { wing: WING.L, q: 0.7 }],
+  ['es_pike', 16, 7, 0, -68, L('槍兵隊', 'Pikemen'), { wing: WING.C, q: 0.8 }],
+  ['es_cav', 8, 3, -88, -58, L('騎兵 右', 'Cavalry right'), { wing: WING.R, q: 0.85 }],
+  ['es_cav', 8, 3, 88, -58, L('騎兵 左', 'Cavalry left'), { wing: WING.L, q: 0.85 }],
+  ['es_cannon', 8, 2, 0, -84, L('小砲隊', 'Light cannons'), { wing: WING.Res, role: 'reserve', q: 0.7 }],
+  ['dog', 8, 2, 110, -70, L('軍用犬', 'War dogs'), { wing: WING.L, q: 0.7 }],
 ];
 const ROSTER_AZ = [
-  ['az_warrior', 22, 8, -34, -46, L('戦士隊 I', 'Warriors I'), { wing: L('中央', 'Centre'), q: 0.7 }],
-  ['az_warrior', 22, 8, 34, -46, L('戦士隊 II', 'Warriors II'), { wing: L('中央', 'Centre'), q: 0.7 }],
-  ['az_warrior', 22, 8, 0, -60, L('戦士隊 III', 'Warriors III'), { wing: L('中央', 'Centre'), q: 0.7 }],
-  ['az_eagle', 16, 6, -84, -54, L('鷲戦士 右', 'Eagle warriors right'), { wing: L('右翼', 'Right wing'), q: 0.85 }],
-  ['az_eagle', 16, 6, 84, -54, L('鷲戦士 左', 'Eagle warriors left'), { wing: L('左翼', 'Left wing'), q: 0.85 }],
-  ['az_jav', 20, 4, 0, -38, L('投槍隊', 'Javelineers'), { wing: L('中央', 'Centre'), q: 0.6 }],
+  ['az_warrior', 22, 8, -34, -46, L('戦士隊 I', 'Warriors I'), { wing: WING.C, q: 0.7 }],
+  ['az_warrior', 22, 8, 34, -46, L('戦士隊 II', 'Warriors II'), { wing: WING.C, q: 0.7 }],
+  ['az_warrior', 22, 8, 0, -60, L('戦士隊 III', 'Warriors III'), { wing: WING.C, q: 0.7 }],
+  ['az_eagle', 16, 6, -84, -54, L('鷲戦士 右', 'Eagle warriors right'), { wing: WING.R, q: 0.85 }],
+  ['az_eagle', 16, 6, 84, -54, L('鷲戦士 左', 'Eagle warriors left'), { wing: WING.L, q: 0.85 }],
+  ['az_jav', 20, 4, 0, -38, L('投槍隊', 'Javelineers'), { wing: WING.C, q: 0.6 }],
 ];
 function deployAztec(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, team === 0 ? ROSTER_ES : ROSTER_AZ); return true; }
@@ -89,20 +90,20 @@ function deployAztec(b, st, team) {
     // town at the end of the causeways
     const H = st.harbor;
     if (team === 0) {
-      b.reg(0, 'es_sword', 14, 6, -H.Bw - 20, H.shore + 8, L('上陸剣兵隊 I', 'Landing swordsmen I'), { wing: L('中央', 'Centre'), q: 0.9 });
-      b.reg(0, 'es_sword', 14, 6, H.Bw + 20, H.shore + 8, L('上陸剣兵隊 II', 'Landing swordsmen II'), { wing: L('中央', 'Centre'), q: 0.9 });
-      b.reg(0, 'es_arquebus', 16, 4, 0, H.shore + 14, L('アルケブス隊', 'Arquebusiers'), { wing: L('中央', 'Centre'), q: 0.7 });
-      b.reg(0, 'es_pike', 14, 6, -44, H.shore + 20, L('槍兵隊', 'Pikemen'), { wing: L('中央', 'Centre'), q: 0.8 });
-      b.reg(0, 'es_cannon', 8, 2, 44, H.shore + 22, L('小砲隊', 'Light cannons'), { wing: L('中央', 'Centre'), q: 0.7 });
-      b.reg(0, 'dog', 8, 2, -70, H.shore + 16, L('軍用犬', 'War dogs'), { wing: L('右翼', 'Right wing'), q: 0.7 });
+      b.reg(0, 'es_sword', 14, 6, -H.Bw - 20, H.shore + 8, L('上陸剣兵隊 I', 'Landing swordsmen I'), { wing: WING.C, q: 0.9 });
+      b.reg(0, 'es_sword', 14, 6, H.Bw + 20, H.shore + 8, L('上陸剣兵隊 II', 'Landing swordsmen II'), { wing: WING.C, q: 0.9 });
+      b.reg(0, 'es_arquebus', 16, 4, 0, H.shore + 14, L('アルケブス隊', 'Arquebusiers'), { wing: WING.C, q: 0.7 });
+      b.reg(0, 'es_pike', 14, 6, -44, H.shore + 20, L('槍兵隊', 'Pikemen'), { wing: WING.C, q: 0.8 });
+      b.reg(0, 'es_cannon', 8, 2, 44, H.shore + 22, L('小砲隊', 'Light cannons'), { wing: WING.C, q: 0.7 });
+      b.reg(0, 'dog', 8, 2, -70, H.shore + 16, L('軍用犬', 'War dogs'), { wing: WING.R, q: 0.7 });
       b.officers(0, ['C', 0, H.shore + 28]);
       b.general(0, 0, H.shore + 40, 4);
     } else {
       st.structs.push({ type: 'keep', x0: -8, z0: H.square.z - 8, x1: 8, z1: H.square.z + 8, h: 13 });
-      b.reg(1, 'az_warrior', 22, 8, -44, H.townZ0 + 8, L('戦士隊 I', 'Warriors I'), { wing: L('中央', 'Centre'), q: 0.7 });
-      b.reg(1, 'az_warrior', 22, 8, 44, H.townZ0 + 8, L('戦士隊 II', 'Warriors II'), { wing: L('中央', 'Centre'), q: 0.7 });
-      b.reg(1, 'az_eagle', 16, 6, 0, H.townZ0 + 20, L('鷲戦士', 'Eagle warriors'), { wing: L('中央', 'Centre'), q: 0.85 });
-      b.reg(1, 'az_jav', 20, 4, 0, H.townZ0 + 30, L('投槍隊', 'Javelineers'), { wing: L('中央', 'Centre'), q: 0.6 });
+      b.reg(1, 'az_warrior', 22, 8, -44, H.townZ0 + 8, L('戦士隊 I', 'Warriors I'), { wing: WING.C, q: 0.7 });
+      b.reg(1, 'az_warrior', 22, 8, 44, H.townZ0 + 8, L('戦士隊 II', 'Warriors II'), { wing: WING.C, q: 0.7 });
+      b.reg(1, 'az_eagle', 16, 6, 0, H.townZ0 + 20, L('鷲戦士', 'Eagle warriors'), { wing: WING.C, q: 0.85 });
+      b.reg(1, 'az_jav', 20, 4, 0, H.townZ0 + 30, L('投槍隊', 'Javelineers'), { wing: WING.C, q: 0.6 });
       b.officers(1, ['C', 0, H.townZ0 + 32]);
       b.general(1, 0, H.townZ0 + 44, 5);
     }

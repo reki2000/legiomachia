@@ -12,6 +12,7 @@ import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('india0', {
@@ -40,16 +41,16 @@ const TYPES_IN = {
 };
 const SH_IN = { in_rajput: SH_ROUND, in_spear: SH_ROUND, in_bow: SH_NONE };
 const ROSTER_IN = [
-  ['ele', 4, 1, -60, -48, L('戦象隊 右', 'War elephants right'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
-  ['ele', 4, 1, 60, -48, L('戦象隊 左', 'War elephants left'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
-  ['ele', 2, 1, 0, -40, L('戦象隊 中央', 'War elephants centre'), { wing: L('中央', 'Centre'), q: 0.75 }],
-  ['chr', 3, 1, -100, -58, L('戦車隊', 'Chariots'), { wing: L('右翼', 'Right wing'), q: 0.65 }],
-  ['in_rajput', 16, 7, -28, -58, L('ラジプート I', 'Rajputs I'), { wing: L('中央', 'Centre'), q: 0.72 }],
-  ['in_rajput', 16, 7, 28, -58, L('ラジプート II', 'Rajputs II'), { wing: L('中央', 'Centre'), q: 0.72 }],
-  ['in_spear', 18, 7, 0, -68, L('槍兵隊', 'Spearmen'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['in_bow', 20, 4, 0, -52, L('弓兵隊', 'Archers'), { wing: L('中央', 'Centre'), q: 0.5 }],
-  ['cata', 6, 2, -130, -66, L('騎兵 右', 'Cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.7 }],
-  ['cata', 6, 2, 130, -66, L('騎兵 左', 'Cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.7 }],
+  ['ele', 4, 1, -60, -48, L('戦象隊 右', 'War elephants right'), { wing: WING.R, q: 0.7 }],
+  ['ele', 4, 1, 60, -48, L('戦象隊 左', 'War elephants left'), { wing: WING.L, q: 0.7 }],
+  ['ele', 2, 1, 0, -40, L('戦象隊 中央', 'War elephants centre'), { wing: WING.C, q: 0.75 }],
+  ['chr', 3, 1, -100, -58, L('戦車隊', 'Chariots'), { wing: WING.R, q: 0.65 }],
+  ['in_rajput', 16, 7, -28, -58, L('ラジプート I', 'Rajputs I'), { wing: WING.C, q: 0.72 }],
+  ['in_rajput', 16, 7, 28, -58, L('ラジプート II', 'Rajputs II'), { wing: WING.C, q: 0.72 }],
+  ['in_spear', 18, 7, 0, -68, L('槍兵隊', 'Spearmen'), { wing: WING.C, q: 0.55 }],
+  ['in_bow', 20, 4, 0, -52, L('弓兵隊', 'Archers'), { wing: WING.C, q: 0.5 }],
+  ['cata', 6, 2, -130, -66, L('騎兵 右', 'Cavalry right'), { wing: WING.R, q: 0.7 }],
+  ['cata', 6, 2, 130, -66, L('騎兵 左', 'Cavalry left'), { wing: WING.L, q: 0.7 }],
 ];
 function deployIndia(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_IN); return true; }

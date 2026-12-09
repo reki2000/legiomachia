@@ -17,6 +17,7 @@ import { col } from '../render/segments.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
 import { fieldArmy } from './deploy.js';
+import { WING } from '../scenario/scenario-builder.js';
 
 const jit = (hex, j = 0.05) => col(hex, j, rand);
 registerNameSet('korea0', {
@@ -50,16 +51,16 @@ const TYPES_KR = {
 };
 const SH_KR = { kr_bow: SH_NONE, kr_spear: SH_ROUND, kr_militia: SH_SMALL, kr_gun: SH_NONE, kr_cannon: SH_NONE, kr_cav: SH_ROUND };
 const ROSTER_KR = [
-  ['kr_bow', 20, 4, -36, -44, L('弓兵隊 I', 'Archers I'), { wing: L('右翼', 'Right wing'), q: 0.55 }],
-  ['kr_bow', 20, 4, 36, -44, L('弓兵隊 II', 'Archers II'), { wing: L('左翼', 'Left wing'), q: 0.55 }],
-  ['kr_spear', 18, 7, 0, -54, L('槍兵隊', 'Spearmen'), { wing: L('中央', 'Centre'), q: 0.55 }],
-  ['kr_gun', 14, 3, -64, -50, L('銃筒隊', 'Chongtong gunners'), { wing: L('右翼', 'Right wing'), q: 0.5 }],
-  ['kr_cannon', 8, 2, 66, -56, L('火砲隊', 'Cannons'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['kr_militia', 20, 6, -90, -64, L('義兵 右', 'Uibyeong right'), { wing: L('右翼', 'Right wing'), q: 0.35 }],
-  ['kr_militia', 20, 6, 90, -64, L('義兵 左', 'Uibyeong left'), { wing: L('左翼', 'Left wing'), q: 0.35 }],
-  ['kr_cav', 8, 3, -125, -68, L('騎兵 右', 'Cavalry right'), { wing: L('右翼', 'Right wing'), q: 0.6 }],
-  ['kr_cav', 8, 3, 125, -68, L('騎兵 左', 'Cavalry left'), { wing: L('左翼', 'Left wing'), q: 0.6 }],
-  ['kr_hwacha', 2, 1, 0, -80, L('火車隊', 'Hwacha battery'), { wing: L('予備', 'Reserve'), role: 'reserve', fixed: true, q: 0.7 }],
+  ['kr_bow', 20, 4, -36, -44, L('弓兵隊 I', 'Archers I'), { wing: WING.R, q: 0.55 }],
+  ['kr_bow', 20, 4, 36, -44, L('弓兵隊 II', 'Archers II'), { wing: WING.L, q: 0.55 }],
+  ['kr_spear', 18, 7, 0, -54, L('槍兵隊', 'Spearmen'), { wing: WING.C, q: 0.55 }],
+  ['kr_gun', 14, 3, -64, -50, L('銃筒隊', 'Chongtong gunners'), { wing: WING.R, q: 0.5 }],
+  ['kr_cannon', 8, 2, 66, -56, L('火砲隊', 'Cannons'), { wing: WING.L, q: 0.6 }],
+  ['kr_militia', 20, 6, -90, -64, L('義兵 右', 'Uibyeong right'), { wing: WING.R, q: 0.35 }],
+  ['kr_militia', 20, 6, 90, -64, L('義兵 左', 'Uibyeong left'), { wing: WING.L, q: 0.35 }],
+  ['kr_cav', 8, 3, -125, -68, L('騎兵 右', 'Cavalry right'), { wing: WING.R, q: 0.6 }],
+  ['kr_cav', 8, 3, 125, -68, L('騎兵 左', 'Cavalry left'), { wing: WING.L, q: 0.6 }],
+  ['kr_hwacha', 2, 1, 0, -80, L('火車隊', 'Hwacha battery'), { wing: WING.Res, role: 'reserve', fixed: true, q: 0.7 }],
 ];
 function deployKorea(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_KR); return true; }
@@ -74,8 +75,8 @@ function turtleShips(b, st) {
   const ki = (w.eraPacks || []).findIndex(p => p.id === 'korea');
   if (ki !== 1) return;   // Korea defends as team 1
   const H = st.harbor;
-  b.reg(1, 'kr_cannon', 10, 2, -50, H.townZ0 + 6, L('亀甲船砲列', 'Turtle ship battery'), { wing: L('中央', 'Centre'), q: 0.6, fixed: true });
-  b.reg(1, 'kr_bow', 18, 3, 50, H.townZ0 + 6, L('水軍弓兵', 'Naval archers'), { wing: L('中央', 'Centre'), q: 0.55 });
+  b.reg(1, 'kr_cannon', 10, 2, -50, H.townZ0 + 6, L('亀甲船砲列', 'Turtle ship battery'), { wing: WING.C, q: 0.6, fixed: true });
+  b.reg(1, 'kr_bow', 18, 3, 50, H.townZ0 + 6, L('水軍弓兵', 'Naval archers'), { wing: WING.C, q: 0.55 });
   w.stageEvents.at(120, 'turtle', ww => {
     ww.emit('turtle', {});
     for (const r of ww.regs) {
