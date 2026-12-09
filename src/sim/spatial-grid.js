@@ -3,6 +3,9 @@
 // Cell members retain the former linked-list order (descending agent index).
 import { clamp } from '../util.js';
 
+// clamped cell index of a world coordinate on grid g
+const cellAt = (g, v) => clamp(Math.floor((v + g.half) / g.cell), 0, g.size - 1);
+
 export class SpatialGrid {
   constructor(cell = 2, half = 500, capacity = 8192) {
     this.cell = cell; this.half = half; this.size = half * 2 / cell;
@@ -51,8 +54,7 @@ export class SpatialGrid {
       this.team[i] = a.team; this.state[i] = a.state; this.kind[i] = a.kind;
       // ALIVE=0, GETUP=2: riderless mounts still participate in collisions.
       if (a.state !== 0 && a.state !== 2) { cellOf[i] = -1; continue; }
-      const cx = clamp(Math.floor((a.x + this.half) / this.cell), 0, size - 1);
-      const cz = clamp(Math.floor((a.z + this.half) / this.cell), 0, size - 1);
+      const cx = cellAt(this, a.x), cz = cellAt(this, a.z);
       const c = cz * size + cx;
       cellOf[i] = c;
       if (counts[c]++ === 0) used[usedCount++] = c;
@@ -95,11 +97,8 @@ export class SpatialGrid {
   // historical shared-buffer contents, including nested collision queries.
   queryEnemies(x, z, radius, team) {
     if (this.length > this.queryItems.length) return this.query(x, z, radius);
-    const { cellStart: starts, cellCount: counts, cellItems: items, queryItems: out, size, half, cell } = this;
-    const x0 = clamp(Math.floor((x - radius + half) / cell), 0, size - 1);
-    const x1 = clamp(Math.floor((x + radius + half) / cell), 0, size - 1);
-    const z0 = clamp(Math.floor((z - radius + half) / cell), 0, size - 1);
-    const z1 = clamp(Math.floor((z + radius + half) / cell), 0, size - 1);
+    const { cellStart: starts, cellCount: counts, cellItems: items, queryItems: out, size } = this;
+    const x0 = cellAt(this, x - radius), x1 = cellAt(this, x + radius), z0 = cellAt(this, z - radius), z1 = cellAt(this, z + radius);
     const min = team === 0 ? this.rowMin1 : team === 1 ? this.rowMin0 : null;
     const max = team === 0 ? this.rowMax1 : this.rowMax0, enemies = ~(1 << team);
     let n = 0;
@@ -119,11 +118,8 @@ export class SpatialGrid {
     return n;
   }
   query(x, z, radius) {
-    const { cellStart: starts, cellCount: counts, cellItems: items, queryItems: out, size, half, cell } = this;
-    const x0 = clamp(Math.floor((x - radius + half) / cell), 0, size - 1);
-    const x1 = clamp(Math.floor((x + radius + half) / cell), 0, size - 1);
-    const z0 = clamp(Math.floor((z - radius + half) / cell), 0, size - 1);
-    const z1 = clamp(Math.floor((z + radius + half) / cell), 0, size - 1);
+    const { cellStart: starts, cellCount: counts, cellItems: items, queryItems: out, size } = this;
+    const x0 = cellAt(this, x - radius), x1 = cellAt(this, x + radius), z0 = cellAt(this, z - radius), z1 = cellAt(this, z + radius);
     let n = 0;
     for (let z = z0; z <= z1; z++) {
       const row = z * size;
