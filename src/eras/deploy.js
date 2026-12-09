@@ -1,17 +1,20 @@
-// Shared deployment helpers for era packs. Rosters are written in
-// team-0 coordinates (the south/attacker side, z < 0 on the field);
-// team 1 is mirrored. Officers and the general use the base types and
-// the pack's look function, like the standard armies.
 import { L } from '../i18n.js';
-export function fieldArmy(b, team, roster) {
-  const X = v => v * Math.max(1, b.sq * 0.8);
-  const Z = v => v * Math.max(1, b.sq * 0.35);
-  const mz = team === 0 ? 1 : -1;
-  for (const [type, cols, rows, x, z, name, o] of roster) {
-    b.reg(team, type, cols, rows, X(x), Z(z) * mz, name, o || {});
+// Shared deployment helpers for era packs and the standard armies. Field
+// rosters are written in team-0 coordinates (the south side, z < 0, right
+// wing at -x); team 1 is turned round (x and z mirrored). Roster entries:
+// [type, cols, rows, x, z, name, opts]; opts.hill is the raw post a
+// missile company takes on the hills stage. Officers and the
+// general use the base types and the pack's look function.
+export function fieldArmy(b, team, roster, o = {}) {
+  const m = team === 0 ? 1 : -1;
+  const X = v => v * Math.max(1, b.sq * 0.8) * (o.kx || 1) * m;
+  const Z = v => v * Math.max(1, b.sq * 0.35) * (o.kz || 1) * m;
+  for (const [type, cols, rows, x, z, name, opt = {}] of roster) {
+    if (o.hills && opt.hill) b.reg(team, type, cols, rows, opt.hill[0] * m, opt.hill[1] * m, name, { ...opt, fixed: true });
+    else b.reg(team, type, cols, rows, X(x), Z(z), name, opt);
   }
-  b.officers(team, ['R', X(-70), Z(-85) * mz], ['C', X(0), Z(-80) * mz], ['L', X(70), Z(-85) * mz], ['Res', X(0), Z(-120) * mz]);
-  b.general(team, X(0), Z(-130) * mz, 6);
+  b.officers(team, ['R', X(-70), Z(-85)], ['C', X(0), Z(-80)], ['L', X(70), Z(-85)], ['Res', X(0), Z(-120)]);
+  b.general(team, X(0), Z(-130), 6);
 }
 
 // Siege helpers: the defender mans the south wall (wz) and keeps

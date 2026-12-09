@@ -24,6 +24,7 @@ export class Builder {
     world.armies = this.armies;
     this.wings = [{}, {}];
     this.cm = 1; // formations narrower (cm < 1) and deeper where the ground is tight
+    this.narrow = false;
   }
   wing(team, key, role = 'line') {
     let w = this.wings[team][key];
@@ -32,6 +33,12 @@ export class Builder {
   }
   reg(team, type, cols, rows, x, z, name, o = {}) {
     const w = this.w;
+    // a fixed beast / chariot line still widens with the army (at least o.grow
+    // wide); where the ground is tight (this.narrow) it stands three abreast
+    if (o.grow) {
+      cols = Math.max(o.grow, Math.round(cols * this.sq));
+      if (this.narrow) [cols, rows] = [Math.min(cols, 3), Math.ceil(cols * rows / 3)];
+    }
     const scale = o.fixed ? 1 : this.sq, cm = o.fixed ? 1 : this.cm;
     const c = Math.max(1, Math.round(cols * scale * cm));
     const r = Math.max(1, Math.round(rows * scale / cm));
