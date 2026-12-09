@@ -690,34 +690,6 @@ export class World {
     }
   }
 
-  // returns true when the lighter body was thrown (pair resolved)
-  impact(a, b, relv, nx, nz) { return Combat.impact(this, a, b, relv, nx, nz); }
-
-  // ------------------------------------------------------------- damage
-  resolveMelee(att, ax, az, t, weapon, dmgMul, mounted) { return Combat.resolveMelee(this, att, ax, az, t, weapon, dmgMul, mounted); }
-
-  damageInf(t, dmg, dx, dz, force, att, knock = 0) { return Combat.damageInf(this, t, dmg, dx, dz, force, att, knock); }
-
-  damageMount(t, dmg, dx, dz, cause) { return Combat.damageMount(this, t, dmg, dx, dz, cause); }
-
-  damageCrew(t, ci, dmg, dx, dz) { return Combat.damageCrew(this, t, ci, dmg, dx, dz); }
-
-  poseForRagdoll(a) { return Combat.poseForRagdoll(this, a); }
-
-  killInf(a, vx, vy, vz, ix, iy, iz, topple) { return Combat.killInf(this, a, vx, vy, vz, ix, iy, iz, topple); }
-
-  knockDown(a, vx, vy, vz, topple) { return Combat.knockDown(this, a, vx, vy, vz, topple); }
-
-  getUp(a) { return Combat.getUp(this, a); }
-
-  killMount(a, dx, dz, cause) { return Combat.killMount(this, a, dx, dz, cause); }
-
-  dismount(a, ci, vx, vy, vz, dies) { return Combat.dismount(this, a, ci, vx, vy, vz, dies); }
-
-  // ------------------------------------------------------------- morale
-  moraleHit(a, d) { return Combat.moraleHit(this, a, d); }
-  moraleEvent(a, d, R) { return Combat.moraleEvent(this, a, d, R); }
-
   // ------------------------------------------------------------- missiles
   fireMissile(ox, oy, oz, t, high, team, type = P_ARROW, dmgMul = 1) {
     let tx = t.x, tz = t.z;
@@ -754,11 +726,6 @@ export class World {
     return clamp(Math.atan2(G * d, 2 * 55 * 55) + Math.atan2(t.y - a.y, d), -0.6, 0.45);
   }
 
-  missileHit(ax, ay, az, vx, vy, vz, team, type, dmgMul) { return Combat.missileHit(this, ax, ay, az, vx, vy, vz, team, type, dmgMul); }
-
-  // onager rock: bodies thrown around the impact point
-  rockImpact(x, y, z, vx, vz) { return Combat.rockImpact(this, x, y, z, vx, vz); }
-
   // ------------------------------------------------------------- debris (splinters, planks, stones)
   spawnDebris(x, y, z, n, size, color, vel = 5) {
     for (let i = 0; i < n; i++) {
@@ -793,5 +760,8 @@ export class World {
     return c;
   }
 }
+
+// contact, damage, morale and missile hits live in combat.js (Combat.f(world, ...))
+for (const k of ['impact', 'resolveMelee', 'damageInf', 'damageMount', 'damageCrew', 'poseForRagdoll', 'killInf', 'knockDown', 'getUp', 'killMount', 'dismount', 'moraleHit', 'moraleEvent', 'missileHit', 'rockImpact']) World.prototype[k] = function (...args) { return Combat[k](this, ...args); };
 
 export { K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG };
