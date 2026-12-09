@@ -19,6 +19,8 @@ import { StageEvents } from './stageEvents.js';
 export { Agent, Regiment, isActive, S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE };
 
 const G = 9.8;
+// running best of scanNearest (nearestInReg / nearestEnemyAnywhere)
+let nBest = null, nD = 0;
 
 export class World {
   constructor(stage, nav) {
@@ -251,33 +253,27 @@ export class World {
     }
     return best;
   }
-  nearestInReg(a, reg, R, sameLevel = true) {
-    let best = null, bd = R;
-    for (const t of reg.agents) {
-      if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
-      const dx = t.x - a.x, dz = t.z - a.z, limit = bd + 1e-7;
-      if (dx * dx + dz * dz > limit * limit) continue;
-      const d = Math.hypot(dx, dz);
-      if (d < bd) { bd = d; best = t; }
-    }
-    return best;
-  }
+  nearestInReg(a, reg, R, sameLevel = true) { nBest = null; nD = R; this.scanNearest(a, reg.agents, sameLevel); return nBest; }
   nearestEnemyAnywhere(a, R, sameLevel = false) {
     // sight: weather factor, cut further if the LOOKER stands in fire smoke
     R *= this.env.vis * (this.fire ? this.fire.smokeMulAt(a.x, a.z) : 1);
-    let best = null, bd = R;
+    nBest = null; nD = R;
     for (const r of this.regs) {
       if (r.team === a.team || r.alive === 0) continue;
       if (Math.hypot(r.cx - a.x, r.cz - a.z) > R + 80) continue;
-      for (const t of r.agents) {
-        if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
-        const dx = t.x - a.x, dz = t.z - a.z, limit = bd + 1e-7;
-        if (dx * dx + dz * dz > limit * limit) continue;
-        const d = Math.hypot(dx, dz);
-        if (d < bd) { bd = d; best = t; }
-      }
+      this.scanNearest(a, r.agents, sameLevel);
     }
-    return best;
+    return nBest;
+  }
+  // the enemy of a in agents nearer than nD (strictly) becomes nBest
+  scanNearest(a, agents, sameLevel) {
+    for (const t of agents) {
+      if (!this.isEnemy(a, t) || sameLevel && !this.sameLevel(a, t)) continue;
+      const dx = t.x - a.x, dz = t.z - a.z, limit = nD + 1e-7;
+      if (dx * dx + dz * dz > limit * limit) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < nD) { nD = d; nBest = t; }
+    }
   }
   setTarget(a, t) {
     if (a.target === t) return;
