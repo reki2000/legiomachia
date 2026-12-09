@@ -48,19 +48,7 @@ export class CameraRig extends CameraEvents {
     this.keys = new Set();
     this.follow = null;
     this.shot = null; this.shotT = 0;
-    this.events = [];
-    this.recentRouts = [];
-    this.recentTypes = [];
-    this.recentRegs = [];
-    this.anticipatedRegs = new WeakMap();
-    this.subjectCooldown = new WeakMap();
-    this.curSubjectKey = null;
-    this.subjectDwell = 0;
-    this.nextPovAt = 55;
-    this.axisX = 0; this.axisZ = 1;
-    this.axisSide = 1;
-    this.firstClashT = null;
-    this.lastRoutWideT = -99;
+    this.resetDirector(55);
     this._boundWorld = null;
     this.pos = new THREE.Vector3();
     this.look = new THREE.Vector3();
@@ -72,20 +60,16 @@ export class CameraRig extends CameraEvents {
   bindWorld(world) {
     if (!world || this._boundWorld === world) return;
     this._boundWorld = world;
-    this.events = [];
-    this.recentRouts = [];
-    this.recentTypes = [];
-    this.recentRegs = [];
-    this.anticipatedRegs = new WeakMap();
-    this.subjectCooldown = new WeakMap();
-    this.curSubjectKey = null;
-    this.subjectDwell = 0;
-    this.nextPovAt = world.time + camRange(50, 75);
-    this.axisX = 0; this.axisZ = 1;
-    this.axisSide = 1;
-    this.firstClashT = null;
-    this.lastRoutWideT = -99;
+    this.resetDirector(world.time + camRange(50, 75));
     world.on((type, data) => this.onEvent(type, data, world));
+  }
+  // director memory: queued events, recent subjects, story axis
+  resetDirector(nextPovAt) {
+    this.events = []; this.recentRouts = []; this.recentTypes = []; this.recentRegs = [];
+    this.anticipatedRegs = new WeakMap(); this.subjectCooldown = new WeakMap();
+    this.curSubjectKey = null; this.subjectDwell = 0; this.nextPovAt = nextPovAt;
+    this.axisX = 0; this.axisZ = 1; this.axisSide = 1;
+    this.firstClashT = null; this.lastRoutWideT = -99;
   }
   onEvent(type, data, world) {
     const spec = EVENT_SPEC[type];
