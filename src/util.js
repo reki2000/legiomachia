@@ -23,7 +23,10 @@ let seed = 1234567;
 export function setSeed(s) { seed = s >>> 0; }
 export function rand() {
   seed = (seed + 0x6d2b79f5) | 0;
-  let t = seed;
+  return mulberryMix(seed);
+}
+// the mulberry32 output mix of a state word, in [0, 1)
+export function mulberryMix(t) {
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
