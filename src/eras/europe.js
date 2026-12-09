@@ -156,7 +156,7 @@ function deployEU2(b, st, team) {
   });
   return false;
 }
-deployEU2.handles = st => st.kind === 'field' || st.kind === 'siege';
+deployEU2.handles = st => st.kind === 'field' || (st.kind === 'siege' && !!st.rings); // castle deploy needs the concentric rings (not wallpass)
 export const europeMid = {
   id: 'europe-mid', name: L('欧州・中世盛期', 'High Medieval Europe'),
   factions: [{ name: L('フランス軍', 'French'), names: 'europe0' }, { name: L('帝国軍', 'Imperial Army'), names: 'europe1' }],
