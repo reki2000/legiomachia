@@ -69,3 +69,13 @@ export function ik2(out, mi, ei, ax, ay, az, tx, ty, tz, l1, l2, hx, hy, hz) {
   out[ei + 1] = ay + dy * dist;
   out[ei + 2] = az + dz * dist;
 }
+// local joint coordinates (n joints) -> world space through basis B
+export function toWorld(out, Lc, n, B) {
+  const { ox, oy, oz, rx, ry, rz, ux, uy, uz, fx, fy, fz } = B;
+  for (let i = 0; i < n * 3; i += 3) {
+    const x = Lc[i], y = Lc[i + 1], z = Lc[i + 2];
+    out[i] = ox + rx * x + ux * y + fx * z;
+    out[i + 1] = oy + ry * x + uy * y + fy * z;
+    out[i + 2] = oz + rz * x + uz * y + fz * z;
+  }
+}

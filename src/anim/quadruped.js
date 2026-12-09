@@ -1,5 +1,5 @@
 // Procedural quadrupeds: one parametric rig for horse / camel / dog, plus the elephant.
-import { TAU, lerp, smoothstep, ik2, rand } from '../util.js';
+import { TAU, lerp, smoothstep, ik2, rand, toWorld } from '../util.js';
 
 export class QuadState {
   // seeded rand(), not Math.random: the gait phase drives the saddle joint,
@@ -66,16 +66,6 @@ export const ANIMALS = {
 export function quadStride(P, sp) { return P.stride[0] + Math.min(sp, 14) * P.stride[1]; }
 
 const QL = new Float32Array(NQ * 3);
-
-function toWorld(out, Lc, n, B) {
-  const { ox, oy, oz, rx, ry, rz, ux, uy, uz, fx, fy, fz } = B;
-  for (let i = 0; i < n * 3; i += 3) {
-    const x = Lc[i], y = Lc[i + 1], z = Lc[i + 2];
-    out[i] = ox + rx * x + ux * y + fx * z;
-    out[i + 1] = oy + ry * x + uy * y + fy * z;
-    out[i + 2] = oz + rz * x + uz * y + fz * z;
-  }
-}
 
 export function poseQuad(out, st, B, P, dead = false) {
   const L = QL;
