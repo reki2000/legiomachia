@@ -2,17 +2,15 @@ import { makeTreeGeos } from './render/tree-geometries.js';
 export { makeTreeGeos } from './render/tree-geometries.js';
 import * as THREE from 'three';
 import { smoothstep, rand, setSeed } from './util.js';
-import { F_LADDER } from './sim/stage.js';
+import './sim/stage.js';
 
 // The current stage provides the height field. Everything that stands on the
 // ground asks these functions.
 let STAGE = null;
 export function setStage(s) { STAGE = s; }
-export function getStage() { return STAGE; }
 
 // walkable floor (terrain, walls, bridges, ladders...)
 export function groundHeight(x, z) { return STAGE.floorAt(x, z); }
-export function terrainHeight(x, z) { return STAGE.terrain(x, z); }
 // floor under a point at height y: lets bodies falling beside a wall pass its face
 export function floorBelow(x, z, y) {
   const f = STAGE.floorAt(x, z);
@@ -20,13 +18,6 @@ export function floorBelow(x, z, y) {
   return STAGE.terrain(x, z);
 }
 export function waterLevel() { return STAGE.hasWater ? STAGE.WL : -1e9; }
-// where a living body stands: on the floor, or treading water when it is deep
-export function standHeight(x, z) {
-  const f = STAGE.floorAt(x, z);
-  if (STAGE.hasWater && STAGE.WL - f > 1.3) return STAGE.WL - 1.3;
-  return f;
-}
-export function isLadder(x, z) { return (STAGE.flagAt(x, z) & F_LADDER) !== 0; }
 
 export const WORLD_HALF = 500;
 

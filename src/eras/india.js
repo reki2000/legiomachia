@@ -5,7 +5,7 @@
 // and movement sag (env factors) as the ground turns. A rising-stream
 // flood at true monsoon scale is out of scope for the hook; the rain
 // factors are the documented approximation.
-import { W_SPEAR, W_SWORD, W_BOW, SH_ROUND, SH_SMALL, SH_NONE } from '../anim/human.js';
+import { W_SPEAR, W_SWORD, W_BOW, SH_ROUND, SH_NONE } from '../anim/human.js';
 import { K_INF, registerNameSet } from '../sim/defs.js';
 import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';

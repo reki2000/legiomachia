@@ -1,4 +1,4 @@
-import { smoothstep, clamp, rand, randRange } from '../../util.js';
+import { rand, randRange } from '../../util.js';
 import { L } from '../../i18n.js';
 import { F_GATE, F_HOUSE, F_RAMP, F_TOWER, F_WALL } from '../stage-flags.js';
 import { segNear, segListDist } from '../stage-geometry.js';

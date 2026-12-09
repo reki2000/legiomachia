@@ -7,7 +7,7 @@
 //     heavy cavalry arrives; the Red Cliffs fire-ships stage (naval).
 //   china-late (Song–Ming): gunpowder — fire lances, rocket arrows,
 //     hand cannon, counterweight trebuchets; presets vs the Mongols.
-import { W_SWORD, W_SPEAR, W_BOW, W_PIKE, W_XBOW, W_FIRELANCE, W_CANNON, W_FIREBOW, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
+import { W_SWORD, W_SPEAR, W_PIKE, W_XBOW, W_FIRELANCE, W_CANNON, W_FIREBOW, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
 import { K_INF, K_CAV, K_CHR, K_ENG, P_BULLET, P_FIREARROW, registerNameSet } from '../sim/defs.js';
 import { FireSystem } from '../sim/fire.js';
 import { baseHumanLook } from '../sim/defs.js';

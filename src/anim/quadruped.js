@@ -30,7 +30,6 @@ export const Q = {
 export const NQ = 22;
 // back-compat alias for the horse rig
 export const H = Q;
-export const NH = NQ;
 
 // body presets (metres). front/hind leg roots are for the left side (x<0)
 export const ANIMALS = {
@@ -65,7 +64,6 @@ export const ANIMALS = {
   },
 };
 export function quadStride(P, sp) { return P.stride[0] + Math.min(sp, 14) * P.stride[1]; }
-export function horseStride(sp) { return quadStride(ANIMALS.horse, sp); }
 
 const QL = new Float32Array(NQ * 3);
 
@@ -154,7 +152,6 @@ export function poseQuad(out, st, B, P, dead = false) {
   toWorld(out, L, NQ, B);
 }
 
-export function poseHorse(out, st, B, dead = false) { poseQuad(out, st, B, ANIMALS.horse, dead); }
 
 // ---------------- elephant ----------------
 export const E = {

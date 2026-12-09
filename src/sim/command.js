@@ -3,7 +3,7 @@ import { escortPairing, escortAI } from './command/escort.js';
 // Chain of command: general -> wing commanders -> regiment captains / standard bearers.
 // Provides morale auras, shocks when leaders fall, and the hierarchical battle AI.
 import { assaultSpots } from './wall-geometry.js';
-import { clamp, rand, randRange } from '../util.js';
+import { rand, randRange } from '../util.js';
 import { W_BANNER, SH_NONE } from '../anim/human.js';
 import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from './defs.js';
 import { isActive } from './agent.js';

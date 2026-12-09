@@ -1,6 +1,6 @@
 // Frames for mounted units and engines, and the crews riding / working them.
 import { poseQuad, poseElephant, NQ, NE, Q, E, ANIMALS } from '../anim/quadruped.js';
-import { poseHuman, makeBasis, offsetBasis, NJ, SEAT_RIDE, SEAT_GROUND } from '../anim/human.js';
+import { poseHuman, makeBasis, offsetBasis, SEAT_RIDE, SEAT_GROUND } from '../anim/human.js';
 import { K_CAV, K_ELE, K_CHR, K_DOG, K_ENG } from './defs.js';
 
 const tmpB = makeBasis();
@@ -82,5 +82,4 @@ export function computeCrew(a, ci) {
   return c.joints;
 }
 
-export function newCrewJoints() { return new Float32Array(NJ * 3); }
 export { SEAT_GROUND };

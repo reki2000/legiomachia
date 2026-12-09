@@ -37,7 +37,6 @@ export function rand() {
 export const cosmeticRand = () => Math.random();
 
 export const randRange = (a, b) => a + (b - a) * rand();
-export const randSign = () => (rand() < 0.5 ? -1 : 1);
 export function randNormal() {
   return (rand() + rand() + rand() - 1.5) * 1.1547;
 }

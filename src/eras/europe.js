@@ -10,7 +10,7 @@
 //     behind stakes in the mud (marsh), handgonnes, Swiss pike
 //     mercenaries, early cannon; the Ottoman Constantinople preset
 //     pairs against this era.
-import { W_SWORD, W_SPEAR, W_BOW, W_AXE, W_PIKE, W_XBOW, W_LANCE, W_HANDGUN, W_LONGBOW, W_CANNON, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
+import { W_SWORD, W_SPEAR, W_BOW, W_AXE, W_PIKE, W_XBOW, W_LANCE, W_HANDGUN, W_LONGBOW, W_CANNON, SH_SMALL, SH_ROUND } from '../anim/human.js';
 import { K_INF, K_CAV, K_ENG, P_ARROW, P_BULLET, registerNameSet } from '../sim/defs.js';
 import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';

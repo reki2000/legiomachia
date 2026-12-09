@@ -1,5 +1,5 @@
-import { clamp, rand, randRange } from '../../util.js';
-import { L } from '../../i18n.js';
+import { rand, randRange } from '../../util.js';
+import '../../i18n.js';
 import { F_HOUSE } from '../stage-flags.js';
 
 // Harbour: the Legion has come ashore on the beaches either side of a port and must take the

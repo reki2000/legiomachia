@@ -7,7 +7,7 @@ import { StageRenderer } from './render/stageRender.js';
 import { FX } from './render/fx.js';
 import { World, isActive } from './sim/world.js';
 import { Projectiles } from './sim/projectiles.js';
-import { buildStage, STAGE_NAMES, F_BRIDGE, F_WALL, F_TOWER, F_GATE } from './sim/stage.js';
+import { buildStage, STAGE_NAMES, F_BRIDGE, F_WALL, F_TOWER } from './sim/stage.js';
 import { Nav } from './sim/nav.js';
 import { Engineering } from './sim/engineering.js';
 import { Command } from './sim/command.js';

@@ -12,7 +12,7 @@
 // The lake city is the harbor stage fought as a siege of causeways:
 // Spain lands, the Aztecs hold the town end of the causeways.
 import { W_SWORD, W_SPEAR, W_GUN, W_CANNON, W_JAV, W_MACUAH, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
-import { K_INF, K_CAV, P_BULLET, registerNameSet } from '../sim/defs.js';
+import { K_INF, K_CAV, registerNameSet } from '../sim/defs.js';
 import { baseHumanLook } from '../sim/defs.js';
 import { col } from '../render/segments.js';
 import { rand } from '../util.js';

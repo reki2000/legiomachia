@@ -126,11 +126,6 @@ export function assaultSpots(stage, count = 4, blockedMask = 130) {
   }
   return selected;
 }
-export function gateFrame(g) {
-  const nx = g.nx ?? (g.side === 'west' ? -1 : g.side === 'east' ? 1 : 0);
-  const nz = g.nz ?? (g.side === 'west' || g.side === 'east' ? 0 : -1);
-  return { x: g.cx ?? (g.x0 + g.x1) / 2, z: g.cz ?? g.z0, nx, nz, heading: Math.atan2(-nx, -nz) };
-}
 export function ladderPose(stage, l) {
   if (l.state === 'carried' || l.state === 'dropped') {
     const y = stage.floorAt(l.cx, l.cz) + (l.state === 'carried' ? 1.45 : 0.1);

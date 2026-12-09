@@ -1,13 +1,9 @@
 // Turns skeleton joints into instanced segments (people, animals, vehicles, engines).
 import * as THREE from 'three';
-import {
-  J, poseHuman, poseHumanFar, setBasisYaw, weaponHidden, SEAT_GROUND, SEAT_ROW,
-  W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER,
-  SH_ROUND, SH_RECT, SH_SMALL, SH_NONE, ACT_SHOOT, ACT_RELOAD,
-} from '../anim/human.js';
+import { J, poseHuman, poseHumanFar, setBasisYaw, weaponHidden, SEAT_GROUND, SEAT_ROW, W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER, SH_ROUND, SH_SMALL, SH_NONE, ACT_SHOOT } from '../anim/human.js';
 import { Q, E, ANIMALS } from '../anim/quadruped.js';
 import { K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from '../sim/defs.js';
-import { S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE } from '../sim/agent.js';
+import { S_ALIVE, S_GETUP, S_GONE } from '../sim/agent.js';
 import { computeMount, computeCrew, CHARIOT_CAR_Z, CHARIOT_HORSE_Z, CHARIOT_HORSE_X } from '../sim/mounts.js';
 import { col } from './segments.js';
 import { headProfileFor } from './head-profiles.js';
@@ -19,7 +15,6 @@ const C_ARROW = col(0x8a6a40);
 const C_ROPE = col(0x5a4630);
 const C_GOLD = col(0xe0c050);
 const C_IRON = col(0x5a5a60);
-const C_STONE = col(0x8a8478);
 
 let T_NOW = 0;
 
