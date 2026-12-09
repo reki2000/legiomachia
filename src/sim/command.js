@@ -29,6 +29,15 @@ function assaultWait(reg, C, dist) {
   if (!p) return [reg.cx, C.z0 - dist, 0];
   return [p.x + p.nx * dist - p.nz * 9, p.z + p.nz * dist + p.nx * 9, Math.atan2(-p.nx, -p.nz)];
 }
+// hold shields locked at a waiting post [x, z, heading], walking there if more than 8 m off
+function waitTight(w, reg, [x, z, h]) {
+  reg.formation = 'tight';
+  if (reg.order !== 'move' && Math.hypot(reg.cx - x, reg.cz - z) > 8) w.orderMove(reg, x, z, h);
+}
+// horse and elephants wait well back from the wall for a gate to fall
+function waitForGate(w, reg, C) {
+  if (reg.order !== 'move' && Math.hypot(reg.cx, reg.cz - (C.z0 - 45)) > 12) w.orderMove(reg, reg.cx * 0.5, C.z0 - 45 - rand() * 10, 0);
+}
 export class Command {
   constructor(world) {
     this.w = world;
@@ -470,8 +479,7 @@ export class Command {
     const ring = st.rings[Math.min(phase, 3) - 1];
     const gate = ring.gate;
     if (reg.kind !== K_INF && phase === 1 && gate.alive) {
-      // horse and elephants wait for the first gate, as before
-      if (reg.order !== 'move' && Math.hypot(reg.cx, reg.cz - (C.z0 - 45)) > 12) w.orderMove(reg, reg.cx * 0.5, C.z0 - 45 - rand() * 10, 0);
+      waitForGate(w, reg, C);
       return;
     }
     if (reg.order === 'charge' && reg.targetReg && reg.targetReg.alive > 0 && !reg.noPath) {
@@ -509,9 +517,7 @@ export class Command {
     if (!entries.length) entries.push({ x: gate.cx, z: gate.z0 });
     // outer gate still shut and no ladder up: wait out of bowshot
     if (phase === 1 && gate.alive && reg.kind === K_INF && !ladderFound) {
-      const [tx, tz, th] = assaultWait(reg, C, 75);
-      reg.formation = 'tight';
-      if (reg.order !== 'move' && Math.hypot(reg.cx - tx, reg.cz - tz) > 8) w.orderMove(reg, tx, tz, th);
+      waitTight(w, reg, assaultWait(reg, C, 75));
       return;
     }
     let best = null, bd = 1e9;
@@ -550,9 +556,7 @@ export class Command {
     // nobody reachable this phase: stage at the current gate (inside the
     // previous breach once we hold it) while the ram works
     if (st.zoneAt(reg.cx, reg.cz) >= phase) return;
-    const [sx, sz, sh] = phase === 1 ? assaultWait(reg, C, 75) : [gate.cx + (reg.assaultSpot ? reg.assaultSpot.x : 0) * 0.3, gate.z0 - 14, 0];
-    reg.formation = 'tight';
-    if (reg.order !== 'move' && Math.hypot(reg.cx - sx, reg.cz - sz) > 8) w.orderMove(reg, sx, sz, sh);
+    waitTight(w, reg, phase === 1 ? assaultWait(reg, C, 75) : [gate.cx + (reg.assaultSpot ? reg.assaultSpot.x : 0) * 0.3, gate.z0 - 14, 0]);
   }
   assaultLegacy(army, reg) {
     const w = this.w, st = w.stage, C = st.city;
@@ -561,8 +565,7 @@ export class Command {
     const e = w.nearestEnemyReg(reg);
     if (!e) return;
     if (reg.kind !== K_INF && !gateOpen) {
-      // horse waits for the gate
-      if (reg.order !== 'move' && Math.hypot(reg.cx - 0, reg.cz - (C.z0 - 45)) > 12) w.orderMove(reg, reg.cx * 0.5, C.z0 - 45 - rand() * 10, 0);
+      waitForGate(w, reg, C);
       return;
     }
     if (reg.order === 'charge' && reg.targetReg && reg.targetReg.alive > 0 && !reg.noPath) return;
@@ -578,11 +581,8 @@ export class Command {
       }
       if (best) { reg.formation = 'normal'; w.orderCharge(reg, best); return; }
     }
-    // no way in yet: wait out of bowshot... almost
-    // wait beside (not in) the ladder lane, beyond comfortable bowshot, shields locked
-    const [tx, tz, th] = assaultWait(reg, C, 75);
-    reg.formation = 'tight';
-    if (reg.order !== 'move' && Math.hypot(reg.cx - tx, reg.cz - tz) > 8) w.orderMove(reg, tx, tz, th);
+    // no way in yet: wait beside (not in) the ladder lane, beyond comfortable bowshot
+    waitTight(w, reg, assaultWait(reg, C, 75));
   }
 
   // ------------------------------------------------------------ engineers
