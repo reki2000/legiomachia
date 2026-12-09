@@ -1,10 +1,11 @@
-import { L } from '../i18n.js';
 // Shared deployment helpers for era packs and the standard armies. Field
 // rosters are written in team-0 coordinates (the south side, z < 0, right
 // wing at -x); team 1 is turned round (x and z mirrored). Roster entries:
 // [type, cols, rows, x, z, name, opts]; opts.hill is the raw post a
 // missile company takes on the hills stage. Officers and the
 // general use the base types and the pack's look function.
+import { L } from '../i18n.js';
+
 export function fieldArmy(b, team, roster, o = {}) {
   const m = team === 0 ? 1 : -1;
   const X = v => v * Math.max(1, b.sq * 0.8) * (o.kx || 1) * m;

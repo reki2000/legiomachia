@@ -1,4 +1,4 @@
-// Phase 11: Ottoman vs Byzantium. Janissaries (elite infantry on the
+// Ottoman vs Byzantium. Janissaries (elite infantry on the
 // bow-to-matchlock transition — here a disciplined gun unit), Sipahi
 // cavalry, akinci horse archers, azab spear masses, and the great
 // bombard: a giant onager-variant engine whose shot out-ranges every

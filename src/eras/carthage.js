@@ -1,4 +1,4 @@
-// Phase 7: Carthage, sister pack to Rome. Massed war elephants,
+// Carthage, sister pack to Rome. Massed war elephants,
 // Numidian javelin cavalry, camels in the desert (field reskin), and
 // a Cannae scenario hook: at the start of a field battle the
 // Carthaginian cavalry wings receive timed orders to swing wide

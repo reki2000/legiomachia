@@ -1,4 +1,4 @@
-// Europe, three era packs (restructured plan; Greece and Rome stay
+// Europe, three era packs (Greece and Rome stay
 // outside the EU numbering as the ancient prelude).
 //   EU1 europe-early (8th–11th c.): the Viking pack folded in —
 //     longship landings, shield-wall, berserkers, huscarls, and the

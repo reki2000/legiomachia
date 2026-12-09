@@ -1,4 +1,4 @@
-// Phase 13: Conquistadors vs Aztecs — the ultra-asymmetric pack.
+// Conquistadors vs Aztecs — the ultra-asymmetric pack.
 // Spain fields a handful of steel: elite swordsmen in morions,
 // arquebusiers (teppo-class guns), cavalry, war dogs and a small
 // cannon. The Aztecs answer with mass: macuahuitl warriors (W_MACUAH

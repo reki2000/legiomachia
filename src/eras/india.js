@@ -1,5 +1,5 @@
-// Phase 12: India. An elephant-centric pack: ten war elephants a
-// side with their temperaments (phase 1) driving the panic chains,
+// India. An elephant-centric pack: ten war elephants a
+// side with their temperaments driving the panic chains,
 // chariots, Rajput swordsmen, spearmen and massed bows. The monsoon
 // is a stage hook: mid-battle the rains arrive — missile accuracy
 // and movement sag (env factors) as the ground turns. A rising-stream

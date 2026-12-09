@@ -106,7 +106,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
   hdx /= hl; hdy /= hl; hdz /= hl;
   if (!detailedHead && lod > 0 && L.helm) S.crown(L.helmProfile || 'bowl', hx,hy,hz,hdx,hdy,hdz,rx,ry,rz,L);
   if (lod === 0) {
-    // hair where no helm covers it, beard, eyepatch (phase 1 looks)
+    // hair where no helm covers it, beard, eyepatch
     if (L.helm === 0 && L.hair) {
       const nape = L.hair === 2 ? .14 : .07, crown = L.hair === 3 ? .075 : .045;
       taper.seg(hx - hdx * nape - fx * .035, hy - hdy * nape - fy * .035, hz - hdz * nape - fz * .035,
@@ -235,7 +235,7 @@ export function emitHuman(S, j, L, weapon, shield, hideWeapon, nocked, lod, extr
         cyl.seg(ax + sx * 0.05, ay + sy * 0.05, az + sz * 0.05, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ux, uy, uz, dmt - rim, dmt - rim, L.shield);
       } else cyl.seg(ax, ay, az, ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ux, uy, uz, dmt, dmt, L.shield);
       if (lod === 0) cyl.seg(ax + sx * 0.06, ay + sy * 0.06, az + sz * 0.06, ax + sx * 0.1, ay + sy * 0.1, az + sz * 0.1, ux, uy, uz, 0.18, 0.18, L.shieldBoss || L.shieldRim);
-      // regiment emblem: a painted disc on the boss (phase 1)
+      // regiment emblem: a painted disc on the boss
       if (lod === 0 && L.emblemCol) cyl.seg(ax + sx * 0.1, ay + sy * 0.1, az + sz * 0.1, ax + sx * 0.13, ay + sy * 0.13, az + sz * 0.13, ux, uy, uz, L.emblemShape === 1 ? 0.3 : 0.2, L.emblemShape === 1 ? 0.3 : 0.2, L.emblemCol);
     } else {
       if (lod === 0 && L.shieldWear !== undefined) {
@@ -520,7 +520,7 @@ export class BodyRenderer {
           a.poseValid = false;
         } else if (a.rag) { j = a.rag.x; a.poseValid = false; }
         const nocked = st2.action === ACT_SHOOT && st2.actionT > 0.1 && st2.actionT < 0.8;
-        // wounded gait + blood/mud grime (phase 1): limp follows HP, and
+        // wounded gait + blood/mud grime: limp follows HP, and
         // armour/tunic darken in two steps as the man is cut up
         st2.limp = a.state === S_ALIVE ? clamp(1 - a.hp / a.maxHp, 0, 1) ** 1.5 : 0;
         {

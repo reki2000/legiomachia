@@ -1,4 +1,4 @@
-// Sengoku Japan (phase 3). Two daimyo houses fight with ashigaru spear
+// Sengoku Japan. Two daimyo houses fight with ashigaru spear
 // walls, samurai, bows, naginata — and the teppo: a long-range matchlock
 // with an 11 s reload whose volleys boom and shock (the generic gun
 // machinery in ai.js), drilled to rotate ranks after firing.

@@ -1,4 +1,4 @@
-// Phase 6: the Mongol pack, and the flagship Genko scenario.
+// The Mongol pack, and the flagship Genko scenario.
 // Horse archers ride the existing hcav circling-fire behaviour,
 // strengthened, plus a new regiment-level FEIGNED RETREAT (defs flag
 // `feigned` -> Regiment.feigned -> Command.kiteRegiments): they keep

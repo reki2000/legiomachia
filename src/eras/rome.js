@@ -1,8 +1,7 @@
-// The default era pack: Rome vs the Eastern Kingdom — exactly the game as
-// it shipped before era packs. Everything here is an identity mapping:
-// no unit overlays, the standard scenario, no stage reskins, and the
-// family BGM tracks. Keeping this pack a no-op is what guarantees the
-// ancient snapshot (tools/baseline.json) never moves when packs change.
+// The default era pack: Rome vs the Eastern Kingdom, the standard game.
+// An identity mapping (no unit overlays, the standard scenario, no stage
+// reskins, the family BGM tracks), so other packs never move the Rome
+// snapshot (tools/baseline.json).
 import { L } from '../i18n.js';
 import { deployRome } from './deploy_rome.js';
 

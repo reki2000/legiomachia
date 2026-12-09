@@ -1,4 +1,4 @@
-// China, three era packs (restructured plan): each era reuses the
+// China, three era packs: each era reuses the
 // previous one's units and adds its difference.
 //   china-early (Warring States–Han): chariot armies, ji/ge halberds,
 //     massed crossbow volleys, heavy infantry. Scenarios: a chariot

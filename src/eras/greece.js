@@ -1,4 +1,4 @@
-// Phase 9 (lightweight): Greece vs Persia. The phalanx rides the
+// Greece vs Persia. The phalanx rides the
 // TYPES.phalanx arc rule in Combat.damageInf (front x0.6 / flank
 // x1.15 / rear x1.35); Spartans are spear elites with the 'brave'
 // trait fixed on; peltasts are javelin skirmishers. Persia is kept

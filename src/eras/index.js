@@ -1,4 +1,4 @@
-// Era packs (phase 2). A pack describes one side's world: two factions
+// Era packs. A pack describes one side's world: two factions
 // (display name + soldier name-pool key), unit/weapon additions overlaid
 // onto defs at startup, an optional scenario override, stage reskin keys
 // and a BGM track id. Battles pick one pack per team (?era= for both, or

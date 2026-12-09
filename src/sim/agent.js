@@ -112,7 +112,7 @@ export class Agent {
         this.crew.push(makeCrew(team, 'rider', w, SEAT_RIDE, 0, 0, T.riderHp, quality));
       } else if (this.kind === K_DOG) {
         this.look = dogLook();
-        // some dogs fight on after the pack breaks (phase 1 loyalty):
+        // some dogs fight on after the pack breaks:
         // bold dogs always, calm dogs sometimes; nervous dogs run
         this.loyalDog = S.temper === 'bold' || (S.temper === 'calm' && rand() < 0.3);
       } else if (this.kind === K_ELE) {

@@ -150,8 +150,7 @@ const rig = new CameraRig(camera, renderer.domElement);
 rig.bindWorld(world);
 // before the battle the camera always looks down on the whole field; the chosen mode
 // (cinematic by default, ?cam=free or follow) takes over when the battle starts
-// 'follow' is no longer a selectable camera (removed from the selector and this
-// validation list); the rig still implements it internally for T-key soldier tracking
+// ('follow' is not selectable: the rig keeps it for T-key soldier tracking)
 let battleCam = ['free', 'cine', 'overview', 'pov'].includes(params.get('cam')) ? params.get('cam') : 'cine';
 $('sCam').value = battleCam;
 rig.setMode('overview', world);
@@ -421,7 +420,7 @@ window.addEventListener('keydown', e => {
     case 'KeyZ': slowmo = !slowmo; break;
     case 'KeyT': {
       const a = pickAgent(mouse.x, mouse.y, 40, null);
-      if (a) { rig.followAgent(a); }   // internal follow mode; the selector has no 'follow' option anymore
+      if (a) { rig.followAgent(a); }   // internal follow mode
       break;
     }
     case 'Tab': {

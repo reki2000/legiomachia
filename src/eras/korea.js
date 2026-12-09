@@ -1,4 +1,4 @@
-// Phase 8: Korea (Imjin War). A bow-centric army with gunpowder
+// Korea (Imjin War). A bow-centric army with gunpowder
 // support: hand cannon （勝字銃筒 as a handgonne variant), infantry
 // cannon, hwacha rocket carts (onager variant — the volley is a rock
 // arc, the rockets themselves are approximated), and uibyeong militia

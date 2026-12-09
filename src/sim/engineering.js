@@ -298,8 +298,7 @@ export class Engineering {
       // stops and lets its guards clear them, instead of plodding into the
       // melee (a crewless wagon at 40% speed driving into a fight was the
       // main way wagons got isolated and ground down)
-      // (fleeing men and single stragglers do not block: the convoy used to
-      // wait forever behind one routed archer after the battle was won)
+      // (fleeing men and single stragglers do not block it)
       let foes = 0;
       const n = w.query(a.x, a.z, 30 + a.radius);
       for (let k = 0; k < n; k++) {
