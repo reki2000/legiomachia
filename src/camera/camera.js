@@ -621,9 +621,7 @@ export class CameraRig extends CameraEvents {
       const px = g.cx + s.side * (11 + drift), pz = g.cz + 16;
       this.pos.set(px, Math.max(groundHeight(px, pz), baseY) + 6.5, pz);
       this.look.set(g.cx, baseY + 2.2, g.cz - 2);
-      this.ensureSightline(world);
-      if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-      this.apply(dt, 3.5);
+      this.settle(dt, 3.5, world);
       return;
     }
     if (s.type === 'deployVista' || s.type === 'winnerVista') {
@@ -641,15 +639,11 @@ export class CameraRig extends CameraEvents {
       const baseY = Math.max(groundHeight(px, pz), groundHeight(s.fx, s.fz));
       this.pos.set(px, baseY + (s.type === 'deployVista' ? 38 + s.span * 0.16 : 26 + s.t * 0.4), pz);
       this.look.set(s.fx, groundHeight(s.fx, s.fz) + 2, s.fz);
-      this.ensureSightline(world);
-      if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-      this.apply(dt, 2.5);
+      this.settle(dt, 2.5, world);
       return;
     }
     composeShot(this, s, a, dt);
-    this.ensureSightline(world);
-    if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-    this.apply(dt, s.type === 'front' || s.type === 'anticipate' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5);
+    this.settle(dt, s.type === 'front' || s.type === 'anticipate' ? 30 : s.type === 'wide' || s.type === 'vista' ? 3 : 5, world);
   }
   // Sample both terrain and raster structures (walls, towers, houses) at the camera and
   // along the sightline ray, lifting the camera clear of walls, roofs, and ridges.
@@ -721,8 +715,13 @@ export class CameraRig extends CameraEvents {
         this.look.set(b.x, WL, b.z);
       }
     }
+    this.settle(dt, s.type === 'beach' || s.type === 'boatFront' ? 30 : 5); // no sightline lift over water
+  }
+  // lift the sightline (when given the world), jump there on a cut, then ease in
+  settle(dt, stiffness, world) {
+    if (world) this.ensureSightline(world);
     if (this.cut) { this.smoothPos.copy(this.pos); this.smoothLook.copy(this.look); this.cut = false; }
-    this.apply(dt, s.type === 'beach' || s.type === 'boatFront' ? 30 : 5);
+    this.apply(dt, stiffness);
   }
   apply(dt, stiffness) {
     const k = this.first ? 1 : 1 - Math.exp(-stiffness * dt);
