@@ -8,11 +8,28 @@
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+    <symbol id="i-weather" viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3"/><path d="M8.5 1.5v1.6M2 8h1.6M3.9 3.4l1.1 1.1M13.1 3.4L12 4.5M7.5 20h9.6a3.6 3.6 0 0 0 .5-7.2 5.2 5.2 0 0 0-10-.6A4 4 0 0 0 7.5 20z"/></symbol>
+    <symbol id="i-goal" viewBox="0 0 24 24"><path d="M5 22V3M5 4c5-3 8 3 14 0v9c-6 3-9-3-14 0"/></symbol>
+    <symbol id="i-size" viewBox="0 0 24 24"><circle cx="12" cy="7" r="2.6"/><path d="M7.5 18c0-5 1.5-7 4.5-7s4.5 2 4.5 7"/><circle cx="4.5" cy="9.5" r="1.8"/><circle cx="19.5" cy="9.5" r="1.8"/><path d="M1.5 18c0-3.5.8-5 3-5M22.5 18c0-3.5-.8-5-3-5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M2.5 7h12v10h-12zM14.5 10.5l7-3.5v10l-7-3.5"/></symbol>
+    <symbol id="i-era" viewBox="0 0 24 24"><path d="M6 2.5h12M6 21.5h12M7 2.5c0 5 3.5 6.5 5 9.5 1.5-3 5-4.5 5-9.5M7 21.5c0-5 3.5-6.5 5-9.5 1.5 3 5 4.5 5 9.5"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.3" cy="18" r="2.7"/><circle cx="17.3" cy="16" r="2.7"/></symbol>
+    <symbol id="i-perf" viewBox="0 0 24 24"><path d="M3 17a9 9 0 1 1 18 0M12 17l4.5-6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M3 6h9M17 6h4M3 12h3M11 12h10M3 18h11M19 18h2"/><circle cx="14.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="16.5" cy="18" r="2.2"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 3.5v5h5"/></symbol>
+    <symbol id="i-start" viewBox="0 0 24 24"><path d="M4 3l12.5 13M20 3L7.5 16M13.5 19l5.5-5.5M10.5 19L5 13.5M16.5 16.5L20 20M7.5 16.5L4 20"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 4.5v15M16 4.5v15"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></symbol>
+    <symbol id="i-speed" viewBox="0 0 24 24"><path d="M3 5.5l8 6.5-8 6.5zM12.5 5.5l8 6.5-8 6.5z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M10.3 2.5h3.4l.5 2.7 1.9.8 2.3-1.6 2.4 2.4-1.6 2.3.8 1.9 2.7.5v3.4l-2.7.5-.8 1.9 1.6 2.3-2.4 2.4-2.3-1.6-1.9.8-.5 2.7h-3.4l-.5-2.7-1.9-.8-2.3 1.6-2.4-2.4 1.6-2.3-.8-1.9-2.7-.5v-3.4l2.7-.5.8-1.9-1.6-2.3 2.4-2.4 2.3 1.6 1.9-.8z"/></symbol>
+  </defs></svg>
   <div id="app"></div>
   <div id="hud">
     <div id="top">
       <div class="panel" id="status">
-        <div class="title" id="stageTitle">古代会戦シミュレーター</div>
+        <div id="stagePick"><div class="title" id="stageTitle">古代会戦シミュレーター</div><select id="sStageTop" title="舞台"></select></div>
         <div class="armies">
           <span class="red">■ <span id="fn0">軍団</span> <b id="c0">0</b></span>
           <span class="blue">■ <span id="fn1">東方王国</span> <b id="c1">0</b></span>
@@ -22,7 +39,7 @@
       </div>
     </div>
     <div class="panel" id="controls">
-      <label class="sec">舞台
+      <label class="sec tile" title="舞台"><svg class="ic" aria-hidden="true"><use href="#i-map"/></svg>
         <select id="sStage">
           <option value="field">平原の会戦</option>
           <option value="hills">丘陵の会戦</option>
@@ -45,7 +62,7 @@
           <option value="farmland">農村地帯</option>
         </select>
       </label>
-      <label class="sec">天候
+      <label class="sec tile" title="天候"><svg class="ic" aria-hidden="true"><use href="#i-weather"/></svg>
         <select id="sWeather">
           <option value="clear">晴れ</option>
           <option value="fog">霧</option>
@@ -55,7 +72,7 @@
           <option value="snow">雪</option>
         </select>
       </label>
-      <label class="sec">勝利条件
+      <label class="sec tile" title="勝利条件"><svg class="ic" aria-hidden="true"><use href="#i-goal"/></svg>
         <select id="sMode">
           <option value="annihilate">殲滅戦</option>
           <option value="capture">拠点占領</option>
@@ -63,7 +80,7 @@
           <option value="escort">輜重護衛</option>
         </select>
       </label>
-      <label class="sec">規模
+      <label class="sec tile" title="規模"><svg class="ic" aria-hidden="true"><use href="#i-size"/></svg>
         <select id="sSize">
           <option value="S">小 (~800)</option>
           <option value="M" selected>中 (~2000)</option>
@@ -72,10 +89,10 @@
           <option value="XXL">超大 (~20000)</option>
         </select>
       </label>
-      <button id="bReset" class="sec">再配置</button>
-      <button id="bStart" class="primary">開戦<span class="kbd"> (Enter)</span></button>
-      <button id="bPause">一時停止<span class="kbd"> (Space)</span></button>
-      <label>速度
+      <button id="bReset" class="sec tile" title="再配置"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg><span>再配置</span></button>
+      <button id="bStart" class="primary" title="開戦 (Enter)"><svg class="ic" aria-hidden="true"><use href="#i-start"/></svg></button>
+      <button id="bPause" title="一時停止 (Space)"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
+      <label id="speedPick" title="速度"><svg class="ic" aria-hidden="true"><use href="#i-speed"/></svg>
         <select id="sSpeed">
           <option value="0.5">0.5x</option>
           <option value="1" selected>1x</option>
@@ -83,8 +100,8 @@
           <option value="4">4x</option>
         </select>
       </label>
-      <button id="bMore" type="button" aria-expanded="false" title="設定">設定 ▾</button>
-      <label class="sec">カメラ
+      <button id="bMore" type="button" aria-expanded="false" title="設定"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
+      <label class="sec tile" title="カメラ"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg>
         <select id="sCam">
           <option value="free">自由 (1)</option>
           <option value="cine">映画 (3)</option>
@@ -92,13 +109,13 @@
           <option value="pov">主観 (5)</option>
         </select>
       </label>
-      <label class="sec">時代
+      <label class="sec tile" title="時代"><svg class="ic" aria-hidden="true"><use href="#i-era"/></svg>
         <select id="sEra"></select>
       </label>
-      <label class="sec"><input type="checkbox" id="cBgm" checked /> BGM (M)</label>
-      <label class="sec"><input type="checkbox" id="cPerf" /> 性能表示</label>
+      <label class="sec tile" title="BGM (M)"><input type="checkbox" id="cBgm" checked /><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><span>BGM</span></label>
+      <label class="sec tile" title="性能表示"><input type="checkbox" id="cPerf" /><svg class="ic" aria-hidden="true"><use href="#i-perf"/></svg><span>性能</span></label>
       <details id="advFold" class="sec">
-        <summary>詳細</summary>
+        <summary title="詳細"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg></summary>
         <span class="advInner">
           <label>シード <input type="number" id="sSeed" style="width:76px" /></label>
           <label>対決カスタム 自軍
@@ -170,7 +187,7 @@
       左の編成表: 将をクリックで配下の全部隊を選択<br />
       T: 兵を追跡 ・ Z: スロー ・ Tab: 部隊を順に選択 ・ M: BGM<br />
       ミニマップ (右下): クリック/ドラッグでその地点へカメラ移動<br />
-      タッチ: 1本指ドラッグで移動 ・ 2本指でズーム/回転 ・ タップで部隊選択<br />
+      タッチ: 1本指で地面をつかんで移動 ・ 2本指でズーム/回転 ・ タップで部隊選択 ・ 戦場名をタップで舞台を選ぶ<br />
       性能表示: FPS・処理時間・画質レベル (Q0–Q3、自動調整) を表示<br />
       終了後: 戦果画面で戦績・殊勲者・経過を確認、URLコピーで戦いを共有<br />
       <span id="helpToggle">[閉じる]</span>

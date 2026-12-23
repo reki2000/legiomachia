@@ -262,7 +262,7 @@ for (const b of document.querySelectorAll('#langSw button')) {
 // address reproduces what is on screen
 const setParam = (k, v) => { const u = new URL(location.href); u.searchParams.set(k, v); history.replaceState(null, '', u); };
 // small screens: the control bar keeps start/pause and speed; everything else folds into a sheet
-// that 設定 opens above the bar (CSS hides .sec items unless #controls.open)
+// that the gear opens above the bar (CSS hides .sec items unless #controls.open)
 $('bMore').onclick = () => {
   const open = $('controls').classList.toggle('open');
   $('bMore').setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -302,6 +302,11 @@ function buildShareURL() {
 const reload = () => { location.href = buildShareURL(); };
 for (const id of ['sSize', 'sStage', 'sMode', 'sSeed', 'sEra', 'sEra0', 'sEra1']) $(id).onchange = reload;
 $('bReset').onclick = reload;
+// tapping the battlefield's name opens the same stage list (a clear select lies over the name)
+$('sStageTop').innerHTML = $('sStage').innerHTML; $('sStageTop').value = stageKind;
+$('sStageTop').onchange = e => { $('sStage').value = e.target.value; reload(); };
+// icon-only controls: the tooltip doubles as the accessible name
+for (const el of document.querySelectorAll('#controls [title], #sStageTop')) (el.querySelector('select, input') || el).ariaLabel = el.title;
 $('cPerf').onchange = e => { $('perfHud').hidden = !e.target.checked; $('hud').classList.toggle('perf-on', e.target.checked); };
 // keep --bar equal to the control bar's real height: bottom-anchored panels
 // (minimap, help, selection, perf HUD) are positioned from it, so any change in
@@ -414,7 +419,7 @@ function showResults(res) {
   $('resTimeline').innerHTML = th + '</table>';
   $('results').hidden = false;
 }
-function togglePause() { paused = !paused; $('bPause').innerHTML = (paused ? L('再開', 'Resume') : L('一時停止', 'Pause')) + '<span class="kbd"> (Space)</span>'; }
+function togglePause() { paused = !paused; $('bPause').classList.toggle('paused', paused); $('bPause').title = $('bPause').ariaLabel = (paused ? L('再開', 'Resume') : L('一時停止', 'Pause')) + ' (Space)'; }
 
 const KEY_CAM = { Digit1: 'free', Digit2: 'follow', Digit3: 'cine', Digit4: 'overview', Digit5: 'pov' };
 const KEY_ORDER = { KeyH: 'hold', KeyC: 'charge', KeyV: 'advance', KeyX: 'fire', KeyB: 'retreat' };

@@ -348,6 +348,27 @@ try {
       for (let i = 1; i <= 5; i++) await touch('touchMove', [{ x: 300 - i * 16, y: 500 + i * 8, id: 2 }]);
       await touch('touchEnd', [{ x: 220, y: 540, id: 2 }]);
       const rig1 = await p2.evaluate(() => { const r = window.__battle.rig; return { x: r.target.x, z: r.target.z, dist: r.dist, yaw: r.yaw, mode: r.mode }; });
+      // the ground is held: a pull to the left and down brings into view what lay right and ahead
+      const [dx, dz] = [rig1.x - rig0.x, rig1.z - rig0.z], ahead = -Math.sin(rig0.yaw) * dx - Math.cos(rig0.yaw) * dz, right = Math.cos(rig0.yaw) * dx - Math.sin(rig0.yaw) * dz;
+      if (ahead > 0.5 && right > 0.5) pass(`(f) the ground follows the finger (view moved ${ahead.toFixed(1)} ahead, ${right.toFixed(1)} right)`);
+      else fail(`(f) pan runs against the finger: ahead ${ahead.toFixed(1)}, right ${right.toFixed(1)}`);
+      // the point grabbed is still under the finger once the camera has settled
+      const held = await p2.evaluate(async () => {
+        const b = window.__battle, r = b.rig, c = document.querySelector('#app canvas'), V = b.camera.position.constructor;
+        const settle = async () => { r.first = true; await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f))); b.camera.updateMatrixWorld(); };
+        const at = (x, y) => { const o = b.camera.position, d = new V(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, 0.5).unproject(b.camera).sub(o), k = (r.target.y - o.y) / d.y; return [o.x + d.x * k, o.z + d.z * k]; };
+        const fire = (type, x, y) => { const e = new Event(type, { cancelable: true }); Object.defineProperty(e, 'changedTouches', { value: [{ identifier: 9, clientX: x, clientY: y }] }); Object.defineProperty(e, 'touches', { value: [] }); c.dispatchEvent(e); };
+        await settle(); const p = at(120, 600);
+        fire('touchstart', 120, 600); for (let i = 1; i <= 8; i++) fire('touchmove', 120 + i * 15, 600 - i * 18); fire('touchend', 240, 456);
+        await settle(); const q = at(240, 456);
+        return { err: Math.hypot(p[0] - q[0], p[1] - q[1]), dist: r.dist };
+      });
+      if (held.err < held.dist * 0.04) pass(`(f) the grabbed point stays under the finger (off by ${held.err.toFixed(2)} at distance ${held.dist.toFixed(0)})`);
+      else fail(`(f) the grabbed point slipped by ${held.err.toFixed(2)} at distance ${held.dist.toFixed(0)}`);
+      // the battlefield's name opens the stage list
+      const pick = await p2.evaluate(() => { const r = document.getElementById('stageTitle').getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { id: e && e.id, n: document.getElementById('sStageTop').options.length, m: document.getElementById('sStage').options.length }; });
+      if (pick.id === 'sStageTop' && pick.n === pick.m) pass(`(f) the battlefield name is a menu of ${pick.n} stages`);
+      else fail(`(f) battlefield name menu: ${JSON.stringify(pick)}`);
       const panD = Math.hypot(rig1.x - rig0.x, rig1.z - rig0.z);
       if (panD > 1 && rig1.mode === 'free') pass(`(f) one-finger pan moved the camera target by ${panD.toFixed(1)} world units (mode=${rig1.mode})`);
       else fail(`(f) one-finger pan did not move the camera target (moved ${panD.toFixed(2)}, mode=${rig1.mode})`);
