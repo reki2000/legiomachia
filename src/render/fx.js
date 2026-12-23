@@ -15,8 +15,9 @@ export class FX {
     this.grow = new Float32Array(CAP);
     this.grav = new Float32Array(CAP);
     this.a0 = new Float32Array(CAP);
-    this.head = 0;
+    this.head = 0; this.tail = 0; this.used = 0; // live particles sit in ring slots tail .. tail + used
     const g = new THREE.BufferGeometry();
+    this.geo = g;
     this.gPos = new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage);
     this.gCol = new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage);
     this.gSize = new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage);
@@ -62,6 +63,7 @@ export class FX {
   spawn(x, y, z, vx, vy, vz, life, size, grow, grav, r, g, b, a) {
     const i = this.head;
     this.head = (this.head + 1) % CAP;
+    if (this.used < CAP) this.used++; else this.tail = this.head;
     const j = i * 3, k = i * 4;
     this.pos[j] = x; this.pos[j + 1] = y; this.pos[j + 2] = z;
     this.vel[j] = vx; this.vel[j + 1] = vy; this.vel[j + 2] = vz;
@@ -126,7 +128,8 @@ export class FX {
   }
   step(dt) {
     const p = this.pos, v = this.vel, L = this.life, c = this.col;
-    for (let i = 0; i < CAP; i++) {
+    while (this.used && L[this.tail] <= 0) { this.tail = (this.tail + 1) % CAP; this.used--; }
+    for (let k = 0, i = this.tail; k < this.used; k++, i = i + 1 === CAP ? 0 : i + 1) {
       if (L[i] <= 0) continue;
       L[i] -= dt;
       const j = i * 3;
@@ -141,6 +144,14 @@ export class FX {
     }
   }
   flush() {
-    this.gPos.needsUpdate = true; this.gCol.needsUpdate = true; this.gSize.needsUpdate = true;
+    this.points.visible = this.used > 0;
+    if (!this.used) return;
+    // a stretch that wraps round the ring's end falls back to the whole buffer
+    const wraps = this.tail + this.used > CAP, from = wraps ? 0 : this.tail, n = wraps ? CAP : this.used;
+    this.geo.setDrawRange(from, n);
+    for (const at of [this.gPos, this.gCol, this.gSize]) {
+      at.clearUpdateRanges(); at.addUpdateRange(from * at.itemSize, n * at.itemSize);
+      at.needsUpdate = true;
+    }
   }
 }

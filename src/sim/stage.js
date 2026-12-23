@@ -368,13 +368,15 @@ export class Stage {
   mudAt(x, z) {
     if (this.paddy) { const i = this.idx(x, z); if (i >= 0 && this.paddy[i] && !this.flags[i]) return PADDY_MUD; }
     if (!this.mudAreas) return 0;
-    // the castle road is metalled: no mud on it, ditch crossing included
-    if (this.roadSegs && segListDist(this.roadSegs, x, z) < 3.4) return 0;
     let d = 0;
     for (const m of this.mudAreas) {
-      const dd = Math.hypot(x - m.x, z - m.z);
+      const dx = x - m.x, dz = z - m.z;
+      if (dx * dx + dz * dz > m.r * m.r * 1.000001) continue;
+      const dd = Math.hypot(dx, dz);
       if (dd < m.r) d = Math.max(d, m.depth * (1 - dd / m.r * 0.45));
     }
+    // the castle road is metalled: no mud on it, ditch crossing included
+    if (d > 0 && this.roadSegs && segListDist(this.roadSegs, x, z) < 3.4) return 0;
     return d;
   }
   // rice country: the green and tilled plots of the farmland lie under water, knee-deep
