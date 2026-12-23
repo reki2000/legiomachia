@@ -361,7 +361,7 @@ export class CameraRig extends CameraEvents {
         this.target.z + Math.cos(this.yaw) * cp * this.dist,
       );
       this.look.copy(this.target); this.look.y += 1.5;
-      this.apply(dt, 12);
+      this.apply(dt, this.touches.size ? 45 : 12); // under a finger the ground keeps up with it
       return;
     }
     if (this.mode === 'pov') {

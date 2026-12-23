@@ -146,26 +146,17 @@ if(existsSync(resolve(root,'src/ui/panels.js'))) {
         handlers.get(type)({ type, target: {}, preventDefault() {}, ...props });
         states.push([rig.mode, rig.target.toArray(), rig.yaw, rig.pitch, rig.dist, [...rig.keys]]);
       }
-      function touch(type, ...points) {
-        send(type, {changedTouches: points.map(([identifier, clientX, clientY]) => ({identifier, clientX, clientY}))});
-      }
       send('keydown', {code: 'KeyW'});
       send('blur');
       send('mousedown', {button: 1});
       send('mousemove', {movementX: 12, movementY: 4});
       send('mouseup');
       send('wheel', {deltaY: -20});
-      touch('touchstart', [1, 10, 20], [2, 40, 50]);
-      touch('touchmove', [1, 12, 25], [2, 50, 55]);
-      touch('touchmove', [2, 70, 45]);
-      touch('touchend', [2, 70, 45]);
-      touch('touchmove', [1, 18, 33]);
-      touch('touchend', [1, 18, 33]);
       return states;
     } finally { delete globalThis.window; }
   }
   assert.deepEqual(replay(CameraRig), replay(base));
-  console.log('PASS: camera input replay including pinch to pan');
+  console.log('PASS: keyboard, orbit and wheel input replay');
 }
 
 // Each rig module starts with the same private camera PRNG seed.

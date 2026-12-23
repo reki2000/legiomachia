@@ -139,7 +139,9 @@ General → wing commanders → captains / standard bearers. Commanders support 
 | 1 / 3 / 4, T | Camera free / cinematic / overview; T tracks a soldier (the rig's internal follow mode — no longer a menu camera) |
 | M | BGM on/off |
 | Minimap click / drag | Jump the free camera there |
-| Touch | 1-finger drag pans, pinch zooms/twists, tap selects |
+| Touch | 1-finger drag pulls the ground along, pinch zooms/twists about the fingers, tap selects |
+| Battlefield name (top left) | Pick a stage |
+| Gear | Settings as icon tiles |
 
 HUD panels (status, controls, army tree, selection, soldier card, minimap, perf HUD, help) each close with a × button and reopen from the slim launcher on the left edge; state persists in localStorage. The HUD is frameless: text over soft edge fades, plain text controls. The control bar keeps only start/pause, speed and 設定, which opens the setup and display options (stage, weather, mode, size, camera, era, BGM, perf) as a sheet. A small JP / EN switch sits top right, next to the GitHub link. Every menu choice is written into the URL (setup choices reload with it; camera, speed, weather and language update it in place), so the address bar always reproduces what is on screen. Help starts minimized; on phones (width ≤ 700 px or height ≤ 500 px) the tree starts closed and the status, log, banner and minimap shrink.
 
