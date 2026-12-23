@@ -1,6 +1,6 @@
 // Turns skeleton joints into instanced segments (people, animals, vehicles, engines).
 import * as THREE from 'three';
-import { J, poseHuman, poseHumanFar, setBasisYaw, weaponHidden, SEAT_GROUND, SEAT_ROW, W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER, SH_ROUND, SH_SMALL, SH_NONE, ACT_SHOOT } from '../anim/human.js';
+import { J, poseHuman, poseHumanFar, setBasisYaw, weaponHidden, SEAT_GROUND, SEAT_ROW, W_SWORD, W_SPEAR, W_BOW, W_AXE, W_MACE, W_PIKE, W_JAV, W_SLING, W_XBOW, W_HAMMER, W_BANNER, W_DAGGER, SH_ROUND, SH_SMALL, SH_NONE, ACT_SHOOT, ACT_WORK } from '../anim/human.js';
 import { Q, E, ANIMALS } from '../anim/quadruped.js';
 import { K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, TEAM_FLAG } from '../sim/defs.js';
 import { S_ALIVE, S_GETUP, S_GONE } from '../sim/agent.js';
@@ -429,6 +429,19 @@ export function emitOnager(S, a, lod) {
   for (const s of [-1, 1]) for (const z of [-1.5, 1.3]) lseg(cyl, B, s * 0.95 - 0.06, 0.3, z, s * 0.95 + 0.06, 0.3, z, 0, 1, 0, 0.55, 0.55, L.dark);
 }
 
+// Building material on a man's right shoulder, or laid down beside him while he works.
+const C_POLE = col(0x8a6a40), C_PLANK = col(0x7a5c38);
+function emitLoad(S, a, j, down) {
+  const B = a.basis, planks = a.load.kind === 'planks', n = planks ? 2 : Math.max(1, Math.round(a.load.left));
+  const w = planks ? 0.3 : 0.08, h = planks ? 0.06 : 0.08, half = planks ? 1.3 : 0.95, c = planks ? C_PLANK : C_POLE;
+  const sx = down ? B.ox + B.rx * 0.8 : j[18], sy = down ? a.y + a.yOff + 0.06 : j[19] + 0.12, sz = down ? B.oz + B.rz * 0.8 : j[20];
+  for (let k = 0; k < n; k++) {
+    const side = planks ? 0 : (k % 2 - 0.5) * 0.1, y = sy + (planks ? k : k >> 1) * (h + 0.02), tilt = down ? 0 : 0.12;
+    const x = sx + B.rx * side, z = sz + B.rz * side;
+    S.box.seg(x - B.fx * half, y - tilt, z - B.fz * half, x + B.fx * half, y + tilt, z + B.fz * half, B.rx, 0, B.rz, w, h, c);
+  }
+}
+
 // Siege tower: a storeyed timber tower hung with raw hides on four wheels, a ram slung
 // in its lowest floor (it works the gate) and a drawbridge at the top.
 export function emitSiegeTower(S, a, lod) {
@@ -598,7 +611,8 @@ export class BodyRenderer {
           }
         }
         emitHuman(S, j, a.look, a.weapon, a.shield, weaponHidden(st2, a.weapon), nocked, a.state === S_ALIVE ? lod : Math.min(lod, 1), st2, a === povAgent);
-        if (a.carry && a.state === S_ALIVE) { /* ladders drawn by the stage renderer */ }
+        // ladders are drawn by the stage renderer, a man's own load here
+        if (a.load && a.state === S_ALIVE) emitLoad(S, a, j, st2.action === ACT_WORK);
         if (dist < 160) {
           if (a.state === S_ALIVE || a.state === S_GETUP) {
             sh.disc(a.x, a.y + 0.03, a.z, selected ? 0.8 : 0.55, selected ? 0.8 : 0.55, 1, 0, selected ? (a.team === 0 ? SEL : SEL_ENEMY) : SHADOW);

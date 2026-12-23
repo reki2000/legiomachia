@@ -13,6 +13,8 @@ export const M = { plaster: 0, block: 1, brick: 2, plank: 3, tile: 4, thatch: 5,
 // Footprint ±0.5, height 0..1. `ringsGeo` stacks rectangular rings
 // [half x, half z, y, corner lift]; the lift turns the eave corners up.
 const RING = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+// cap: true fans the top shut; 'closed' shuts top and bottom of a four-cornered
+// solid with two triangles each, so it can be drawn single-sided.
 function loft(rows, cap) {
   const pos = [], n = rows[0].length;
   const tri = (a, b, c) => pos.push(...a, ...b, ...c);
@@ -22,7 +24,10 @@ function loft(rows, cap) {
       tri(a, d, b); tri(b, d, c);
     }
   }
-  if (cap) {
+  if (cap === 'closed') {
+    const [a, b, c, d] = rows[0], [e, f, g, h] = rows[rows.length - 1];
+    tri(a, b, c); tri(a, c, d); tri(e, g, f); tri(e, h, g);
+  } else if (cap) {
     const top = rows[rows.length - 1], y = top[1][1];
     for (let i = 0; i < n; i++) tri(top[i], [0, y, 0], top[(i + 1) % n]);
   }
@@ -32,7 +37,7 @@ function loft(rows, cap) {
   return g;
 }
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
-const prism = (hx, hz) => loft([CORNERS.map(([x, z]) => [x * .5, 0, z * .5]), CORNERS.map(([x, z]) => [x * hx, 1, z * hz])], true);
+const prism = (hx, hz) => loft([CORNERS.map(([x, z]) => [x * .5, 0, z * .5]), CORNERS.map(([x, z]) => [x * hx, 1, z * hz])], 'closed');
 const ringsGeo = (rings, cap = false) => loft(rings.map(([hx, hz, y, lift = 0]) => RING.map(([sx, sz], i) => [sx * hx, y + (i % 2 ? 0 : lift), sz * hz])), cap);
 // round solids: profile of [radius, y]
 const roundGeo = (prof, n = 12, cap = false) => loft(prof.map(([r, y]) => Array.from({ length: n }, (_, i) => {
@@ -98,6 +103,8 @@ vec3 surface(vec3 p, float m){
     k *= 1.0 + (sfHash(vec2(floor(s), floor(v / 0.9))) - 0.5) * 0.3 * sfFar(s) - 0.16 * sfLine(v / 0.9, 0.08);
   } else if (m < 6.5) {                                                 // fitted rubble (dry stone, ishigaki)
     vec2 q = vec2(u / 1.05, v / 0.8), c = floor(q);
+    float far = sfFar(q.y);
+    if (far > 0.0) { // the cell search is dear: skip it where the stones have blurred away
     float d1 = 9.0, d2 = 9.0; vec2 id = c;
     for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
       vec2 g = c + vec2(float(i), float(j));
@@ -105,8 +112,8 @@ vec3 surface(vec3 p, float m){
       float d = distance(q, o);
       if (d < d1) { d2 = d1; d1 = d; id = g; } else if (d < d2) d2 = d;
     }
-    float far = sfFar(q.y);
     k *= 1.0 + far * ((sfHash(id + 2.0) - 0.5) * 0.3 - 0.36 * (1.0 - smoothstep(0.02, 0.1, d2 - d1)));
+    }
   } else if (m < 7.5) {                                                 // rammed earth lifts
     k *= 1.0 - 0.2 * sfLine(v / 0.42, 0.07);
     k *= 1.0 + (sfHash(vec2(floor(v / 0.42), 1.0)) - 0.5) * 0.12 * sfFar(v / 0.42);
@@ -121,11 +128,14 @@ vec3 surface(vec3 p, float m){
   return k;
 }`;
 
-let MAT = null;
-function kitMaterial() {
-  if (MAT) return MAT;
-  MAT = new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide });
-  MAT.onBeforeCompile = sh => {
+// closed solids hide their back faces; roofs and round shapes are open underneath
+const CLOSED = new Set(['box', 'taper', 'bwall']);
+const MATS = {};
+function kitMaterial(kind) {
+  const side = CLOSED.has(kind) ? THREE.FrontSide : THREE.DoubleSide;
+  if (MATS[side]) return MATS[side];
+  const mat = MATS[side] = new THREE.MeshLambertMaterial({ flatShading: true, side });
+  mat.onBeforeCompile = sh => {
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSurf; varying float vSurf; varying vec3 vKit;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = aSurf; vKit = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
@@ -133,7 +143,7 @@ function kitMaterial() {
       .replace('#include <common>', '#include <common>\nvarying float vSurf; varying vec3 vKit;' + SURF_GLSL)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= surface(vKit, vSurf);');
   };
-  return MAT;
+  return mat;
 }
 
 // ------------------------------------------------------------------ collector
@@ -163,7 +173,7 @@ export class Kit {
     for (const [kind, list] of Object.entries(this.lists)) {
       const g = solid(kind).clone();
       g.setAttribute('aSurf', new THREE.InstancedBufferAttribute(new Float32Array(list.map(b => b[7])), 1));
-      const im = this.meshes[kind] = new THREE.InstancedMesh(g, kitMaterial(), list.length);
+      const im = this.meshes[kind] = new THREE.InstancedMesh(g, kitMaterial(kind), list.length);
       list.forEach((b, i) => {
         p.set(b[0], b[1], b[2]); q.setFromAxisAngle(UP, b[8]);
         s.set(Math.max(0.01, b[3]), Math.max(0.01, b[4]), Math.max(0.01, b[5]));

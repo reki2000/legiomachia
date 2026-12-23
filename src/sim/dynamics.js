@@ -105,11 +105,11 @@ export class Dynamics {
     // resample navigation as the water rises. The step is 0.05 of the rise
     // (every 1.5 s of the 30 s rise, 20 steps instead of the old 5) so the
     // walkable shore moves in small increments instead of jumping; bridges
-    // stay dry (their decks stand above the new level) and pontoons are
-    // re-floated. Still staged, not continuous — see README.
+    // stay dry (their decks stand above the new level) and pontoons,
+    // finished or not, are re-floated. Still staged, not continuous — see README.
     if (k - f.lastStep >= 0.05 || (k >= 1 && f.lastStep < 1)) {
       f.lastStep = k;
-      for (const p of st.pontoons) if (p.done) st.setRect(p.x - p.width / 2, Math.min(p.z0, p.z0 + p.dir * p.total), p.x + p.width / 2, Math.max(p.z0, p.z0 + p.dir * p.total), (x, z) => Math.max(st.terrain(x, z) + 0.05, st.WL + 0.3), F_PONTOON);
+      for (const p of st.pontoons) if (p.len > 0) st.setRect(p.x - p.width / 2, Math.min(p.z0, p.z0 + p.dir * p.len), p.x + p.width / 2, Math.max(p.z0, p.z0 + p.dir * p.len), (x, z) => Math.max(st.terrain(x, z) + 0.05, st.WL + 0.3), F_PONTOON);
       const X = Math.min(490, 420 * st.S);
       st.changed(-X, -(st.river.half + 30), X, st.river.half + 30);
     }

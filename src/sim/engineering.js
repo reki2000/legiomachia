@@ -6,6 +6,15 @@ import { WallDefence, breachTarget, discharge } from './siegecraft.js';
 import { isActive, S_ALIVE } from './agent.js';
 import { ladderHandle, onLadder } from './wall-geometry.js';
 
+// Building materials are carried, not conjured: a pile stands where the unit parks its
+// carts, and a man brings one load at a time from it to the works.
+//   n      units in a load (stakes: poles; pontoon: metres of decking)
+//   speed  walking pace under the load, m/s
+const LOADS = { stakes: { kind: 'stakes', n: 4, speed: 3.2 }, pontoon: { kind: 'planks', n: 2, speed: 3.2 } };
+const PILE_R = 2.2;         // reach of the pile
+const LANE = 1;             // loads go out on one side of the deck, empty hands come back on the other
+const PILE_BANK = 9;        // the bridging park: metres back from the near end
+
 export class Engineering {
   constructor(world) {
     this.w = world;
@@ -18,7 +27,7 @@ export class Engineering {
     const st = this.stage, w = this.w;
     // cancel previous task of this unit
     for (const t of this.tasks) if (t.reg === reg) t.cancelled = true;
-    for (const a of reg.agents) { if (a.job) this.release(a); }
+    for (const a of reg.agents) { if (a.job || a.load) this.release(a); }
     if (spec.type === 'ram') { for (const a of reg.agents) if (a.kind === K_ENG) { a.mode = 'approach'; a.ramOff = (this.ramSeq = (this.ramSeq || 0) + 1) % 2 ? 2.4 : -2.4; } return; }
     if (spec.type === 'onager') { reg.targetReg = spec.target || null; return; }
     let task = null;
@@ -32,7 +41,7 @@ export class Engineering {
         const lz = row * 1.6;
         pts.push({ x: spec.x + rx * lx + fx * lz, z: spec.z + rz * lx + fz * lz, h: f, prog: 0, done: false, taken: null });
       }
-      task = { type: 'stakes', pts, reg };
+      task = { type: 'stakes', pts, reg, pile: { x: reg.cx, z: reg.cz, kind: 'stakes', total: n } };
     } else if (spec.type === 'ladder') {
       const C = st.city;
       if (!C) return;
@@ -55,7 +64,8 @@ export class Engineering {
     } else if (spec.type === 'pontoon') {
       if (!st.river) return;
       const p = st.startPontoon(spec.x, reg.team);
-      task = { type: 'pontoon', reg, pont: p };
+      // the park stands beside the approach, clear of the men crossing
+      task = { type: 'pontoon', reg, pont: p, pile: { x: p.x + 7, z: p.z0 - p.dir * PILE_BANK, kind: 'planks', total: p.total } };
     } else if (spec.type === 'ignite') {
       task = { type: 'ignite', reg, x: spec.x, z: spec.z, prog: 0, done: false };
     } else if (spec.type === 'clear') {
@@ -67,6 +77,7 @@ export class Engineering {
   }
   release(a) {
     const j = a.job;
+    a.load = null; // whatever he had on his shoulder is dropped
     if (!j) return;
     if (j.pt && j.pt.taken === a) j.pt.taken = null;
     if (j.ladder) j.ladder.carriers = j.ladder.carriers.filter(c => c !== a);
@@ -130,7 +141,7 @@ export class Engineering {
     }
   }
   finish(task) {
-    for (const a of task.reg.agents) if (a.job && a.job.task === task) this.release(a);
+    for (const a of task.reg.agents) if (a.job ? a.job.task === task : a.load) this.release(a);
     task.reg.task = null;
   }
 
@@ -145,6 +156,7 @@ export class Engineering {
     if (task.type === 'stakes') {
       const p = j.pt;
       if (p.done) { this.release(a); return false; }
+      if (!a.load) return this.fetchLoad(a, task, dt);
       gx = p.x - Math.sin(p.h) * 0.9; gz = p.z - Math.cos(p.h) * 0.9; face = p.h;
       working = Math.hypot(gx - a.x, gz - a.z) < 0.8;
     } else if (task.type === 'ladders') {
@@ -162,8 +174,9 @@ export class Engineering {
       working = Math.hypot(gx - a.x, gz - a.z) < 1.2;
     } else if (task.type === 'pontoon') {
       const p = task.pont;
+      if (!a.load) return this.fetchLoad(a, task, dt);
       const tip = p.z0 + p.dir * p.len;
-      gx = p.x + j.off; gz = tip - p.dir * (1.2 + Math.abs(j.off)); face = p.dir > 0 ? 0 : Math.PI;
+      gx = p.x + j.off * 0.8; gz = tip - p.dir * (1.2 + Math.abs(j.off)); face = p.dir > 0 ? 0 : Math.PI;
       working = Math.hypot(gx - a.x, gz - a.z) < 1.3;
     } else if (task.type === 'ignite') {
       gx = task.x + j.off; gz = task.z; face = 0;
@@ -174,6 +187,7 @@ export class Engineering {
       gx = (r.x0 + r.x1) / 2 + j.off * 6; gz = r.z0 - 2; face = 0;
       working = Math.hypot(gx - a.x, gz - a.z) < 2;
     }
+    if (task.type === 'pontoon' && !working && this.onDeckWay(a, task.pont, true, (gz - a.z) * task.pont.dir)) return true;
     const dx = gx - a.x, dz = gz - a.z, d = Math.hypot(dx, dz);
     if (working) {
       a.dvx = dx; a.dvz = dz;
@@ -184,9 +198,43 @@ export class Engineering {
     }
     const p = w.steerTo(a, gx, gz, 0, dt) || [gx, gz];
     const ex = p[0] - a.x, ez = p[1] - a.z, el = Math.hypot(ex, ez) || 1;
-    const v = a.carry ? Math.min(3, d * 2) : Math.min((a.T.run || 5) * 0.8, d * 1.5 + 0.5);
+    const v = a.carry ? Math.min(3, d * 2) : a.load ? Math.min(LOADS[task.type].speed, d * 1.5 + 0.5) : Math.min((a.T.run || 5) * 0.8, d * 1.5 + 0.5);
     a.dvx = ex / el * v; a.dvz = ez / el * v;
     if (d < 1) a.faceH = face;
+    return true;
+  }
+  // Keep to the lane on the deck; a man pushed off it wades back to the bank and starts over.
+  // left = metres still to go out along the deck. False when the ordinary route will do.
+  onDeckWay(a, p, out, left) {
+    const along = (a.z - p.z0) * p.dir, off = a.x - p.x, wet = Math.abs(off) > p.width / 2 - 0.1;
+    let x, z;
+    if (along > 0.3 && wet) { x = a.x + Math.sign(off) * 0.5; z = p.z0 - p.dir * 1.5; }           // alongside, in the river
+    else if (out) {
+      if (left < 2.5) return false;                                                                // at the works
+      const lane = p.x - LANE;
+      if (along < -4) return false;                                                                // still on the bank
+      x = lane; z = along < -0.3 && Math.abs(a.x - lane) > 0.8 ? p.z0 - p.dir : a.z + p.dir * 3;
+    } else {
+      if (along < 0) return false;
+      x = p.x + LANE; z = a.z - p.dir * 3;
+    }
+    const ex = x - a.x, ez = z - a.z, el = Math.hypot(ex, ez) || 1, v = a.load ? LOADS.pontoon.speed : (a.T.run || 5) * 0.8;
+    a.dvx = ex / el * v; a.dvz = ez / el * v;
+    return true;
+  }
+  // walk to the pile and shoulder a load
+  fetchLoad(a, task, dt) {
+    const s = task.pile, d = Math.hypot(s.x - a.x, s.z - a.z);
+    if (d < PILE_R) {
+      const L = LOADS[task.type];
+      a.load = { kind: L.kind, left: L.n };
+      this.w.emit('load', a);
+      return true;
+    }
+    if (task.type === 'pontoon' && this.onDeckWay(a, task.pont, false, 0)) return true;
+    const p = this.w.steerTo(a, s.x, s.z, 0, dt) || [s.x, s.z];
+    const ex = p[0] - a.x, ez = p[1] - a.z, el = Math.hypot(ex, ez) || 1, v = (a.T.run || 5) * 0.8;
+    a.dvx = ex / el * v; a.dvz = ez / el * v;
     return true;
   }
   // each hammer blow advances the job
@@ -199,13 +247,21 @@ export class Engineering {
     if (task.type === 'stakes') {
       const p = j.pt;
       p.prog += 0.22 * skill;
-      if (p.prog >= 1 && !p.done) { p.done = true; st.addStake(p.x, p.z, p.h); this.release(a); }
+      if (p.prog >= 1 && !p.done) { 
+        p.done = true; st.addStake(p.x, p.z, p.h);
+        // the next stake comes off his shoulder; an empty one sends him back to the pile
+        const load = a.load && --a.load.left > 0 ? a.load : null;
+        this.release(a); a.load = load;
+      }
     } else if (task.type === 'demolish') {
       task.prog += 0.007 * skill;
       if (w.fx && rand() < 0.3) w.fx.dust(a.x, a.y + 0.5, a.z, 0.4);
       if (task.prog >= 1) this.collapseBridge(task.bridge, task);
     } else if (task.type === 'pontoon') {
-      st.growPontoon(task.pont, 0.14 * skill);
+      if (!a.load) return;
+      const dl = Math.min(a.load.left, 0.5 * skill);
+      st.growPontoon(task.pont, dl);
+      if ((a.load.left -= dl) < 0.01) a.load = null;
     } else if (task.type === 'ignite') {
       task.prog = (task.prog || 0) + 0.25 * skill;
       if (task.prog >= 1 && !task.done) {

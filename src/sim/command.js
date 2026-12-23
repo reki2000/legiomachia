@@ -272,7 +272,7 @@ export class Command {
       if (ranged > e.alive * 0.4) continue;
       const dx = r.cx - e.cx, dz = r.cz - e.cz, d = Math.hypot(dx, dz) || 1;
       if (d < 70) {
-        const E = w.stage.extent;
+        const E = 300; // stay on the field: riders past 320 m have left the battle
         r.tx = Math.max(-E, Math.min(E, r.cx + dx / d * 46));
         r.tz = Math.max(-E, Math.min(E, r.cz + dz / d * 46));
         r.hold = false;

@@ -340,7 +340,7 @@ export function killInf(w, a, vx, vy, vz, ix, iy, iz, topple) {
     a.state = S_DEAD; a.hp = 0;
     w.setTarget(a, null);
     a.vx = a.vz = 0;
-    if (a.carry && w.engineering) w.engineering.dropCarry(a);
+    if ((a.carry || a.load) && w.engineering) w.engineering.dropCarry(a);
     w.moraleEvent(a, -0.035, 5);
     if (w.command) w.command.onDeath(a);
   }
@@ -355,7 +355,7 @@ export function knockDown(w, a, vx, vy, vz, topple) {
     w.setTarget(a, null);
     a.st.action = ACT_NONE;
     a.vx = a.vz = 0;
-    if (a.carry && w.engineering) w.engineering.dropCarry(a);
+    if ((a.carry || a.load) && w.engineering) w.engineering.dropCarry(a);
   }
 export function killMount(w, a, dx, dz, cause) {
     if (a.state === S_DEAD) return;

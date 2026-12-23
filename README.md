@@ -40,7 +40,7 @@ Removed values fall back, never silently to field: `stage=camp` → `siege`, `st
 
 | Stage | Notes |
 |---|---|
-| field 平原 | Pitched battle; engineers plant stakes first. |
+| field 平原 | Pitched battle; engineers plant stakes first, fetched from a pile. |
 | hills 丘陵 | High ground hits harder, uphill is slow; missile troops start on the hills. |
 | forest 森 | Every tree blocks movement and arrows; a few lanes funnel the armies. |
 | canyon 峡谷 | Cliffs close to a narrow neck; formations deepen. |
@@ -70,7 +70,7 @@ The world is a height field plus a raster of man-made floors (walls are plateaus
 
 `src/eras/` — a pack swaps factions, unit/weapon tables, deployments, stage reskins and the BGM track. China and Europe are three eras each, every era reusing the previous one plus its difference. Firearms stop at matchlock level.
 
-Names and buildings follow the era too: each army's soldiers are named from its own pack's pools, in that culture's format (family-first for Japan/China/Korea, epithets for Mongols/Norse/Carthaginians, era nicknames), and architecture follows the battlefield — a pack scenario's reskin (castle, Constantinople, lake city…) brings its own building style (roofs, tower caps, keeps, wall bands in `src/render/arch.js`); any other stage takes the active era's style (team 1's pack in a dream match). Houses, one civic monument, walls, gates, keeps, ships and tombs are all per culture (`src/render/buildings.js`, `fort.js`, `ships.js`).
+Names and buildings follow the era too: each army's soldiers are named from its own pack's pools, in that culture's format (family-first for Japan/China/Korea, epithets for Mongols/Norse/Carthaginians, era nicknames), and architecture follows the battlefield — a pack scenario's reskin (castle, Constantinople, lake city…) brings its own building style (roofs, tower caps, keeps, wall bands in `src/render/arch.js`); any other stage takes the active era's style (team 1's pack in a dream match). Houses (3–5 types each, plus wall-side clutter), one civic monument, walls, gates, keeps, ships and tombs are all per culture (`src/render/buildings.js`, `buildings-more.js`, `fort.js`, `ships.js`).
 
 The land follows too (`src/render/land.js`): tree species, ground colours, field walls and the skyline per region (Fuji-like volcano for Japan, snow peaks for the Aztecs). Japan, Korea and China CN2/CN3 flood their fields into rice paddies, which slow movement like mud.
 
@@ -106,7 +106,7 @@ BGM: one track per pack (pentatonic ×3 for China, Dorian ×3 for Europe, miyako
 
 ## Units and weapons (base pack)
 
-- Infantry: sword, axe (breaks shields), mace (knocks down), spear, pike (anti-cavalry, weak inside its reach), javelins (3 throws), sling, bow, crossbow, engineers (stakes, ladders, pontoons, demolition, ignite, rubble clearing)
+- Infantry: sword, axe (breaks shields), mace (knocks down), spear, pike (anti-cavalry, weak inside its reach), javelins (3 throws), sling, bow, crossbow, engineers (stakes, ladders, pontoons, demolition, ignite, rubble clearing); stakes (4 a man) and pontoon planks (2 m a man) are carried from a pile, ladders by up to four men
 - Mounted/animals: cavalry, cataphracts, horse archers (circle and shoot), camels (horses fear them), war elephants (can panic), scythed chariots, war dogs
 - Engines: battering ram, onager
 

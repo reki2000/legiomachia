@@ -2,7 +2,7 @@
 // collisions and charge impacts, melee and missile resolution, deaths and
 // ragdolls, morale events, and the order API used by the UI and the AI.
 import { clamp, approach, wrapAngle, rand, randRange, TAU } from '../util.js';
-import { W_SPEAR, W_PIKE, ACT_NONE } from '../anim/human.js';
+import { W_SPEAR, W_PIKE, ACT_NONE, ACT_WORK } from '../anim/human.js';
 import { quadStride, eleStride, ANIMALS } from '../anim/quadruped.js';
 import { groundHeight } from '../terrain.js';
 import { F_LADDER } from './stage.js';
@@ -536,8 +536,8 @@ export class World {
     st.climb = approach(st.climb, a.climbing ? 1 : 0, dt * 5);
     if (a.climbing) st.climbPh += dt * 7;
     st.swim = approach(st.swim, a.swimming ? 1 : 0, dt * 4);
-    st.carry = approach(st.carry, a.carry ? 1 : 0, dt * 3);
-    st.hideW = !!a.carry;
+    st.carry = approach(st.carry, a.carry || a.load && st.action !== ACT_WORK ? 1 : 0, dt * 3);
+    st.hideW = !!a.carry || !!a.load && st.action !== ACT_WORK;
     if (sp > 3.5) a.stamina -= dt * 0.03 * (1.45 - a.stats.vit / 110);
     else if (sp < 0.4 && !a.target) a.stamina += dt * 0.035;
     else a.stamina += dt * 0.006;
