@@ -71,7 +71,7 @@ export class Agent {
     this.hits = 0; this.kills = 0; // men this soldier has personally killed (battle MVP)
     this.swimming = false; this.climbing = false;
     this.slotBlocked = false; this.slotCheckT = rand(); this.path = null; this.pathI = 0; this.pathT = 0;
-    this.job = null; this.carry = null;
+    this.job = null; this.carry = null; this.load = null; // load: building material on his shoulder
     this.poseX = 0; this.poseZ = 0; this.poseY = 0; this.poseValid = false;
     this.lastHitT = -10; this.fallDrop = 0; this.yOff = 0;
     this.think = 0;

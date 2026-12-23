@@ -113,6 +113,18 @@ export class StageRenderer {
     if (fire) for (const it of fire.items) if (it.state === 2 && it.kind === 'struct' && this.kit.tagged.has(it.ref)) this.kit.char(it.ref, this.stage.flagAt(it.x, it.z) === 0);
   }
 
+  // the engineers' stack of stakes or planks: it shrinks as the work eats it up
+  emitPile(box, t, visible) {
+    const s = t.pile, st = this.stage, y = st.floorAt(s.x, s.z);
+    if (!visible(s.x, y, s.z, 4)) return;
+    const left = t.pts ? t.pts.filter(p => !p.done).length : s.total - t.pont.len;
+    const planks = s.kind === 'planks', n = Math.ceil(planks ? left / 1.2 : left), row = planks ? 5 : 8, w = planks ? 0.34 : 0.13, h = planks ? 0.09 : 0.12, L = planks ? 1.3 : 0.95;
+    for (const k of [-0.7, 0.7]) box.seg(s.x - row * w * 0.55, y + 0.06, s.z + k * L, s.x + row * w * 0.55, y + 0.06, s.z + k * L, 0, 1, 0, 0.12, 0.12, C_DARK);
+    for (let i = 0; i < n; i++) {
+      const x = s.x + (i % row - (row - 1) / 2) * w * 1.08, yy = y + 0.17 + Math.floor(i / row) * h;
+      box.seg(x, yy, s.z - L, x, yy, s.z + L, 1, 0, 0, w, h, i % 3 ? C_WOOD2 : C_WOOD);
+    }
+  }
   emitDynamic(S, world, visible) {
     const st = this.stage, box = S.box;
     this.sync(world.fire);
@@ -172,6 +184,7 @@ export class StageRenderer {
       }
     }
     if (world.landing) this.emitLanding(box, world, visible);
+    if (world.engineering) for (const t of world.engineering.tasks) if (t.pile && !t.cancelled) this.emitPile(box, t, visible);
     // pontoon bridges: boats and planks
     for (const p of st.pontoons) {
       if (p.len <= 0) continue;
@@ -180,9 +193,14 @@ export class StageRenderer {
         const z = p.z0 + p.dir * (d + 1);
         if (!visible(p.x, y, z, 4)) continue;
         const ty = Math.max(st.terrain(p.x, z) + 0.05, y + 0.3);
-        box.seg(p.x - p.width / 2, ty - 0.1, z, p.x + p.width / 2, ty - 0.1, z, 0, 1, 0, 1.9, 0.18, C_WOOD2);
-        if (Math.floor(d) % 6 === 0 && st.terrain(p.x, z) < y - 0.3) box.seg(p.x - p.width / 2 - 0.4, y - 0.3, z, p.x + p.width / 2 + 0.4, y - 0.3, z, 0, 1, 0, 1.2, 0.6, C_DARK);
+        box.seg(p.x - p.width / 2, ty - 0.1, z, p.x + p.width / 2, ty - 0.1, z, 0, 0, 1, 1.9, 0.18, C_WOOD2);
+        if (Math.floor(d) % 6 === 0 && st.terrain(p.x, z) < y - 0.3) box.seg(p.x - p.width / 2 - 0.4, y - 0.2, z, p.x + p.width / 2 + 0.4, y - 0.2, z, 0, 0, 1, 1.2, 0.6, C_DARK);
       }
+    }
+    // the next boat of a growing bridge is floated out alongside the deck and warped in
+    for (const p of st.pontoons) if (p.len > 0 && !p.done) {
+      const slot = Math.ceil(p.len / 6) * 6 + 1, k = 1 - (slot - 1 - p.len) / 6, z = p.z0 + p.dir * Math.min(slot, slot * k * 1.25), x = p.x - (p.width + 1.2) * Math.min(1, (1 - k) * 5);
+      if (slot < p.total && st.terrain(x, z) < st.WL - 0.3 && visible(x, st.WL, z, 4)) box.seg(x - p.width / 2 - 0.4, st.WL - 0.05, z, x + p.width / 2 + 0.4, st.WL - 0.05, z, 0, 0, 1, 1.2, 0.6, C_DARK);
     }
     // debris
     const cache = this._dc || (this._dc = new Map());

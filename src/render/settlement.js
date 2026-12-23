@@ -2,10 +2,12 @@
 // curtain walls, towers, gates, stairs, citadel, tombs, gardens and quays.
 // Collects everything into one building kit; the raster is never touched.
 import { M } from './build-kit.js';
-import { BUILD, plotRandom, pickOf, shade } from './buildings.js';
+import { BUILD as BASE, plotRandom, pickOf, shade } from './buildings.js';
+import { MORE, yardThings } from './buildings-more.js';
 import { beacon, curtain, fence, gatehouse, keep, tower } from './fort.js';
 import { boat, ship } from './ships.js';
 
+const BUILD = { ...BASE, ...MORE };
 const mid = s => [(s.x0 + s.x1) / 2, (s.z0 + s.z1) / 2];
 const HEADROOM = 2.4; // lowest eave above the ground outside
 
@@ -45,10 +47,23 @@ export function buildSettlement(kit, st, A) {
     const to = sq ? [sq.x, sq.z] : streets.length ? nearestOnSegs(streets, cx, cz) : [0, cz];
     const rot = w >= d ? (to[1] > cz ? 0 : Math.PI) : (to[0] > cx ? Math.PI / 2 : -Math.PI / 2);
     kit.tag = s;
-    BUILD[s === civic ? A.civic : typeof list === 'string' ? list : pickOf(list, r)](kit.at(cx, cz, rot), { w: Math.max(w, d), d: Math.min(w, d), g, y0, top: s.h, r, A });
+    const b = { w: Math.max(w, d), d: Math.min(w, d), g, y0, top: s.h, r, A }, at = kit.at(cx, cz, rot);
+    if (s === civic) BUILD[A.civic](at, b);
+    else {
+      // no two neighbours alike where the choice allows it
+      let kind = typeof list === 'string' ? list : pickOf(list, r);
+      const near = built.filter(q => Math.hypot(q.x - cx, q.z - cz) < 26).map(q => q.kind);
+      for (let k = 0; k < 3 && typeof list !== 'string' && near.slice(-2).includes(kind); k++) kind = pickOf(list, r);
+      built.push({ x: cx, z: cz, kind });
+      // half the houses are built the other way round
+      const p = r() < 0.5 ? at : (k, x, y, z, w2, h, d2, c, surf, a = 0) => at(k, -x, y, z, w2, h, d2, c, surf, -a);
+      BUILD[kind](p, b);
+      if (s.type === 'house') yardThings(p, b);
+    }
     kit.tag = null;
   };
 
+  const built = [];
   let ti = 0;
   for (const s of st.structs) {
     const [cx, cz] = mid(s);

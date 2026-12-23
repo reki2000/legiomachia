@@ -9,7 +9,7 @@
 import { M } from './build-kit.js';
 import { mulberryMix } from '../util.js';
 
-const DARK = 0x2a221c, WATER = 0x4a7a86;
+export const DARK = 0x2a221c, WATER = 0x4a7a86;
 export const shade = (hex, f) => {
   const c = s => Math.min(255, Math.round(((hex >> s) & 255) * f));
   return (c(16) << 16) | (c(8) << 8) | c(0);
@@ -21,41 +21,41 @@ export function plotRandom(x, z) {
 }
 
 // ------------------------------------------------------------------ shared pieces
-function body(p, b, c, surf, o = {}) {
+export function body(p, b, c, surf, o = {}) {
   const pl = o.plinth === undefined ? 0.45 : o.plinth;
   p('box', 0, b.y0, 0, b.w + 0.3, b.g + pl - b.y0, b.d + 0.3, o.stone || shade(b.A.stone, 0.85), M.rubble);
   p('box', 0, b.g + pl - 0.05, 0, b.w, b.top - b.g - pl + 0.05, b.d, c, surf);
 }
-const door = (p, b, x, w = 1.2, h = 2.1, c = b.A.door) => {
+export const door = (p, b, x, w = 1.2, h = 2.1, c = b.A.door) => {
   p('box', x, b.g, b.d / 2, w + 0.3, h + 0.2, 0.12, shade(b.A.timber, 0.9), M.plank);
   p('box', x, b.g, b.d / 2 + 0.03, w, h, 0.12, c, M.plank);
 };
 // a row of n windows on the front (s = 1) or back (s = -1)
-const windows = (p, b, y, n, w = 0.6, h = 0.8, c = DARK, s = 1, shutter = 0) => {
+export const windows = (p, b, y, n, w = 0.6, h = 0.8, c = DARK, s = 1, shutter = 0) => {
   for (let i = 0; i < n; i++) {
     const x = b.w * ((i + 0.5) / n - 0.5);
     p('box', x, y, s * b.d / 2, w, h, 0.1, c);
     if (shutter) for (const k of [-1, 1]) p('box', x + k * w * 0.78, y, s * (b.d / 2 + 0.03), w * 0.5, h, 0.08, shutter, M.plank);
   }
 };
-const posts = (p, xs, z, y, h, t, c, kind = 'box', surf = M.plain) => { for (const x of xs) p(kind, x, y, z, t, h, t, c, surf); };
-const span = (w, n) => Array.from({ length: n }, (_, i) => w * (i / (n - 1) - 0.5));
+export const posts = (p, xs, z, y, h, t, c, kind = 'box', surf = M.plain) => { for (const x of xs) p(kind, x, y, z, t, h, t, c, surf); };
+export const span = (w, n) => Array.from({ length: n }, (_, i) => w * (i / (n - 1) - 0.5));
 // an arched opening: dark box and half-round head
 export function archway(p, x, y, z, w, h, c = DARK, t = 0.14) {
   p('box', x, y, z, w, h - w / 2, t, c);
   p('vault', x, y + h - w / 2 - 0.01, z, t, w / 2, w, c, M.plain, Math.PI / 2);
 }
 // gabled roof with plastered gable ends showing inside the roof's edge
-function gable(p, y, w, d, h, c, surf, end, endS = M.plaster, over = 0.55) {
+export function gable(p, y, w, d, h, c, surf, end, endS = M.plaster, over = 0.55) {
   p('gable', 0, y - 0.12, 0, w + over * 2, h, d + over * 2, c, surf);
   if (end !== undefined) p('gable', 0, y - 0.12, 0, w + over * 2 + 0.06, h * 0.86, d + over * 0.4, end, endS);
 }
-function columns(p, xs, z, y, h, t, c) {
+export function columns(p, xs, z, y, h, t, c) {
   posts(p, xs, z, y, h, t, c, 'drum');
   posts(p, xs, z, y + h - 0.22, 0.22, t * 1.35, c);
   posts(p, xs, z, y, 0.18, t * 1.3, c);
 }
-function flatRoof(p, b, w, d, y, c, surf, h = 0.55) {
+export function flatRoof(p, b, w, d, y, c, surf, h = 0.55) {
   for (const s of [-1, 1]) {
     p('box', 0, y - 0.02, s * (d / 2 - 0.15), w, h, 0.3, c, surf);
     p('box', s * (w / 2 - 0.15), y - 0.02, 0, 0.3, h, d, c, surf);
@@ -227,8 +227,8 @@ export const BUILD = {
     door(p, { ...b, g: b.g + 1.1, d: b.d - 2.4 }, 0, 1.8, 2.2);
     for (let k = 0; k < 3; k++) p('box', 0, b.g, b.d / 2 + 0.2 + k * 0.16, 2.6, 0.95 - k * 0.3, 0.35, A.stone);
     p('skirt', 0, b.top - 0.1, 0, b.w + 2.2, 0.95, b.d + 2.2, t, M.tile);
-    p('box', 0, b.top + 0.6, 0, b.w * 0.72, 1.4, b.d * 0.7, A.timber, M.plank);
-    p('irimoya', 0, b.top + 1.9, 0, b.w * 0.98, 3, b.d * 1.05, t, M.tile);
+    p('box', 0, b.top - 0.1, 0, (b.w + 2.2) * 0.77, 2.1, (b.d + 2.2) * 0.77, A.timber, M.plank); // closes the eave's inner ring
+    p('irimoya', 0, b.top + 1.9, 0, b.w + 1.2, 3, b.d + 1.6, t, M.tile);
     p('box', 0, b.top + 4.75, 0, b.w * 0.64, 0.36, 0.38, shade(t, 0.75));
   },
   pagoda(p, b) { // a square Tang pagoda beside nothing taller for miles
@@ -289,7 +289,7 @@ export const BUILD = {
   longhouse(p, b) { // bowed timber hall, turf-banked walls, thatch almost to the ground
     const { A, r } = b, c = pickOf(A.house, r), th = pickOf(A.roof, r), H = b.top - b.g;
     p('taper', 0, b.y0, 0, b.w + 0.4, b.g + 0.9 - b.y0, b.d + 0.4, 0x6a6a3c, M.earth);
-    p('box', 0, b.g + 0.5, 0, b.w - 0.3, H - 0.5, b.d - 0.9, c, M.log);
+    p('box', 0, b.g + 0.5, 0, b.w - 0.3, H * 0.42 + 0.3, b.d - 0.9, c, M.log); // to just under the slope of the thatch
     p('gable', 0, b.g + H * 0.42, 0, b.w + 0.7, H * 0.58 + 2.6, b.d + 1.3, th, M.thatch);
     p('gable', 0, b.g + H * 0.42, 0, b.w + 0.2, H * 0.58 + 2.0, b.d - 0.2, shade(c, 0.9), M.log);
     for (const s of [-1, 1]) {
@@ -540,7 +540,7 @@ export const BUILD = {
     p('drum', mx, b.g, mz, 1.5, H + 10, 1.5, c, M.block); p('cyl', mx, b.top + 7, mz, 2.2, 0.5, 2.2, c); p('cone', mx, b.top + 10, mz, 1.6, 3.4, 1.6, A.lead);
   },
 };
-function gerAt(p, x, b, D, H, c, trim) {
+export function gerAt(p, x, b, D, H, c, trim) {
   p('cyl', x, b.y0, 0, D, b.g + H - b.y0, D, c, M.plaster);
   for (const f of [0.3, 0.72]) p('cyl', x, b.g + H * f, 0, D + 0.08, 0.1, D + 0.08, shade(c, 0.62));
   p('cyl', x, b.g + H - 0.3, 0, D + 0.1, 0.3, D + 0.1, trim);
