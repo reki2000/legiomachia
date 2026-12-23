@@ -11,7 +11,7 @@
 // walls and bombards in the attack. The sea chain and the Golden
 // Horn galleys are not representable in the siege geometry — noted.
 import { W_SPEAR, W_SWORD, W_BOW, W_GUN, W_FLAME, SH_ROUND, SH_SMALL, SH_NONE } from '../anim/human.js';
-import { K_INF, K_CAV, K_ENG, P_FIREARROW, registerNameSet } from '../sim/defs.js';
+import { K_INF, K_CAV, K_ENG, P_FIREARROW, P_ROCK, registerNameSet } from '../sim/defs.js';
 import { L } from '../i18n.js';
 import { fieldArmy, castleSiege } from './deploy.js';
 import { eraLook } from './look.js';
@@ -44,7 +44,7 @@ const TYPES_OT = {
   ot_azab: { kind: K_INF, name: L('アザブ兵', 'Azab'), weapon: W_SPEAR, hp: 108, run: 5.6, march: 1.9, mass: 74, chargeDist: 50, disc: 0.45, radius: 0.33 },
   ot_sipahi: { kind: K_CAV, name: L('シパーヒー', 'Sipahi'), animal: 'horse', rider: W_SWORD, barding: true, hp: 300, riderHp: 152, max: 11.5, march: 3.3, accel: 3.8, turn: 1.9, radius: 0.64, ext: 0.64, mass: 780, chargeDist: 140, disc: 0.78 },
   ot_akinci: { kind: K_CAV, name: L('アクンジュ', 'Akinci'), animal: 'horse', rider: W_BOW, hcav: true, hp: 155, riderHp: 96, max: 13.5, march: 3.6, accel: 4.6, turn: 2.3, radius: 0.61, ext: 0.61, mass: 560, chargeDist: 120, disc: 0.6 },
-  ot_bombard: { kind: K_ENG, name: L('巨砲', 'Great bombard'), sub: 'onager', hp: 900, max: 0.5, march: 0.5, accel: 0.4, turn: 0.4, radius: 1.9, ext: 1.4, mass: 5200, crew: 8, range: 380, disc: 1 },
+  ot_bombard: { kind: K_ENG, name: L('巨砲', 'Great bombard'), sub: 'onager', hp: 900, max: 0.5, march: 0.5, accel: 0.4, turn: 0.4, radius: 1.9, ext: 1.4, mass: 5200, crew: 8, range: 380, disc: 1, model: 'bombard', shot: { proj: P_ROCK, reload: [16, 20], breach: true, flat: true, smoke: 34 } },
   bz_theme: { kind: K_INF, name: L('テマ軍団兵', 'Theme spearman'), weapon: W_SPEAR, hp: 126, run: 5.2, march: 1.8, mass: 80, chargeDist: 46, disc: 0.65, radius: 0.34 },
   bz_greekfire: { kind: K_INF, name: L('ギリシア火兵', 'Greek fire siphon'), weapon: W_FLAME, hp: 100, run: 5.2, march: 1.8, mass: 76, chargeDist: 0, disc: 0.6, radius: 0.33 },
 };
@@ -90,5 +90,5 @@ export const ottoman = {
   id: 'ottoman', name: L('オスマン vs ビザンツ', 'Ottomans vs Byzantium'),
   factions: [{ name: L('オスマン軍', 'Ottomans'), names: 'ottoman0' }, { name: L('ビザンツ軍', 'Byzantines'), names: 'byzantine0' }],
   types: TYPES_OT, weapons: WEAPONS_OT, shields: SH_OT, look, advancedArms: true,
-  scenario: deployOttoman, arch: 'ottoman', reskin: { siege: 'constantinople' }, track: 'ottoman',
+  scenario: deployOttoman, arch: 'ottoman', reskin: { siege: 'constantinople' }, track: 'ottoman', wallDrop: 'fire', incendiary: true,
 };

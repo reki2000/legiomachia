@@ -6,8 +6,8 @@
 // number and closeness of fires within SMOKE_R; World.nearestEnemyAnywhere
 // scales an agent's sight by the multiplier of the cell the AGENT stands
 // in, so men inside the smoke cannot see out, while distant units are
-// completely unaffected. A burnt house keeps its standing mesh (the stage
-// renderer is static) but may collapse in the raster.
+// completely unaffected. A burnt house stands charred, or as a low
+// charred ruin where the raster block collapsed (StageRenderer.sync).
 import { rand } from '../util.js';
 import { isActive } from './agent.js';
 
@@ -22,6 +22,7 @@ const SMOKE_MAX = 0.6;      // worst sight cut inside thick smoke
 export class FireSystem {
   constructor(world) {
     this.w = world;
+    this.incendiaryOnly = false; // true: only fire weapons ignite, not plain stones
     this.items = []; // { x, z, r, kind:'tree'|'struct', ref, state:0|1|2, t, spreadT }
     const st = world.stage;
     if (st.trees) for (const t of st.trees) this.items.push({ x: t.x, z: t.z, r: 2.5, kind: 'tree', ref: t, state: 0, t: 0, spreadT: 0 });
@@ -101,7 +102,7 @@ export class FireSystem {
           st.setRect(it.x - 1, it.z - 1, it.x + 1, it.z + 1, null);
           st.changed(it.x - 2, it.z - 2, it.x + 2, it.z + 2);
         } else if (rand() < 0.5) {
-          // half the burnt houses collapse into rubble in the raster (mesh stays, see header)
+          // half the burnt houses collapse into rubble in the raster
           const s = it.ref;
           st.setRect(s.x0, s.z0, s.x1, s.z1, null);
           st.changed(s.x0, s.z0, s.x1, s.z1);

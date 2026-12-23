@@ -21,6 +21,7 @@ export function wrapAngle(a) {
 // Deterministic PRNG (mulberry32) so a battle can be replayed from a seed.
 let seed = 1234567;
 export function setSeed(s) { seed = s >>> 0; }
+export const getSeed = () => seed;
 export function rand() {
   seed = (seed + 0x6d2b79f5) | 0;
   return mulberryMix(seed);

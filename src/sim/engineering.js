@@ -2,6 +2,7 @@
 import { clamp, rand, randRange, wrapAngle } from '../util.js';
 import { ACT_NONE, ACT_WORK } from '../anim/human.js';
 import { K_INF, K_ENG, P_ROCK } from './defs.js';
+import { WallDefence, breachTarget, discharge } from './siegecraft.js';
 import { isActive, S_ALIVE } from './agent.js';
 import { ladderHandle, onLadder } from './wall-geometry.js';
 
@@ -77,6 +78,7 @@ export class Engineering {
   // ------------------------------------------------------------ per step
   update(dt) {
     const w = this.w, st = this.stage;
+    if (w.eraPacks) (this.walls ||= new WallDefence(w)).update(dt);
     for (const task of this.tasks) {
       if (task.cancelled || task.done) continue;
       const reg = task.reg;
@@ -313,7 +315,10 @@ export class Engineering {
       return;
     }
     if (T.sub === 'ram') {
-      const g = st.gates.find(x => x.alive);
+      // a siege tower is taller than any gate arch: it works the outer gate only,
+      // then draws aside to clear the breach for the rams
+      const g = T.model === 'tower' ? (st.gates[0] && st.gates[0].alive ? st.gates[0] : null) : st.gates.find(x => x.alive);
+      if (T.model === 'tower' && !g && a.mode !== 'done') { a.mode = 'done'; a.px = a.x + Math.sign(a.ramOff || 1) * 12; a.pz = a.z - 10; }
       if (!g || crew === 0) {
         a.dspd = 0; a.dh = a.heading;
         if (!g && a.mode === 'batter') { a.mode = 'done'; a.px = a.x - 3; a.pz = a.z - 10; }
@@ -362,7 +367,8 @@ export class Engineering {
         if (d > 1.5 && crew > 1) { a.dh = Math.atan2(tmp.x - a.x, tmp.z - a.z); a.dspd = T.max; }
       }
       if (crew < 2 || w.phase !== 'battle') return;
-      let tr = reg.targetReg && reg.targetReg.alive > 0 ? reg.targetReg : null;
+      const gate = T.shot && T.shot.breach ? breachTarget(w, a) : null;
+      let tr = gate ? { cx: gate.x, cz: gate.z } : reg.targetReg && reg.targetReg.alive > 0 ? reg.targetReg : null;
       if (!tr) {
         let bd = T.range;
         for (const r of w.regs) {
@@ -378,8 +384,10 @@ export class Engineering {
       for (const c of a.crew) if (c.alive && c.st.action === ACT_NONE && a.fireT > 1) c.st.start(ACT_WORK, 0.9);
       if (a.fireT <= 0 && Math.abs(wrapAngle(a.dh - a.heading)) < 0.1) {
         a.fireT = randRange(7, 9.5);
-        const t = tr.agents[Math.floor(rand() * tr.agents.length)];
-        if (t && isActive(t)) {
+        const t = gate || tr.agents[Math.floor(rand() * tr.agents.length)];
+        if (T.shot) {
+          if (gate || t && isActive(t)) { a.q.swing = 1; a.fireT = discharge(w, a, t, !!gate); }
+        } else if (t && isActive(t)) {
           a.q.swing = 1;
           const fx = Math.sin(a.heading), fz = Math.cos(a.heading);
           w.fireMissile(a.x + fx * 0.5, a.y + 3.2, a.z + fz * 0.5, t, true, a.team, P_ROCK);

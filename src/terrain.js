@@ -1,7 +1,7 @@
-import { makeTreeGeos } from './render/tree-geometries.js';
 export { makeTreeGeos } from './render/tree-geometries.js';
 import * as THREE from 'three';
 import { smoothstep, rand, setSeed } from './util.js';
+import { Grove, landOf, pickSpecies, skyline } from './render/land.js';
 import './sim/stage.js';
 
 // The current stage provides the height field. Everything that stands on the
@@ -32,6 +32,9 @@ const GROUND_PAL = {
   carthage: { stone: true,  paved: 0xbca98a, curb: 0x86765a, yard: 0xbaa37f, road: 0xb49c74, rut: 0x8b7654, verge: 0x705e42 },
   japan:    { stone: false, paved: 0x9b8d75, curb: 0x6a5f4d, yard: 0xa49275, road: 0x988464, rut: 0x746348, verge: 0x5d4f38 },
   china:    { stone: true,  paved: 0x989388, curb: 0x68645b, yard: 0xa69478, road: 0x9a8666, rut: 0x76654a, verge: 0x5f503a },
+  china1:   { stone: false, paved: 0xa08c6a, curb: 0x6f5f45, yard: 0xb09a70, road: 0xa88f64, rut: 0x836d49, verge: 0x6b5839 },
+  china3:   { stone: true,  paved: 0x8f8f8b, curb: 0x62625f, yard: 0xa29278, road: 0x978466, rut: 0x73634a, verge: 0x5d4f3a },
+  byzantine:{ stone: true,  paved: 0xb0a592, curb: 0x7b7161, yard: 0xae9d80, road: 0xa3906e, rut: 0x7d6c50, verge: 0x65563f },
   korea:    { stone: true,  paved: 0x9a958a, curb: 0x6a665d, yard: 0xa79579, road: 0x9a8767, rut: 0x76664b, verge: 0x5f513b },
   eu1:      { stone: false, paved: 0x8e7c60, curb: 0x5f513c, yard: 0x9c8768, road: 0x917b5a, rut: 0x6e5c41, verge: 0x574832 },
   eu2:      { stone: true,  paved: 0x969084, curb: 0x676259, yard: 0xa59376, road: 0x988362, rut: 0x746247, verge: 0x5d4e37 },
@@ -50,17 +53,17 @@ export function buildTerrain(scene, stage) {
     group.add(water);
     return (group.userData.water = water);
   };
-  const pal = GROUND_PAL[stage.arch] || GROUND_PAL.rome;
+  const pal = GROUND_PAL[stage.arch] || GROUND_PAL.rome, land = landOf(stage.arch);
   const seg = 250;
   const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
-  const grass = new THREE.Color(0x6f8a3c), dry = new THREE.Color(0x9c9a55), dirt = new THREE.Color(0x8a7048);
-  const rock = new THREE.Color(0x8a7f70), rockDark = new THREE.Color(0x625a50), rockWarm = new THREE.Color(0xa68560), rockPale = new THREE.Color(0xb2a58e);
+  const grass = new THREE.Color(land.grass), dry = new THREE.Color(land.dry), dirt = new THREE.Color(land.dirt);
+  const rock = new THREE.Color(land.rock), rockDark = new THREE.Color(0x625a50), rockWarm = new THREE.Color(0xa68560), rockPale = new THREE.Color(0xb2a58e);
   const mud = new THREE.Color(0x5a4a34), sand = new THREE.Color(0xb0a070), paved = new THREE.Color(pal.paved);
   const yardCol = new THREE.Color(pal.yard);
-  const wheat = new THREE.Color(0xb8a258), loam = new THREE.Color(0x755c3c), fallow = new THREE.Color(0x7e9044);
+  const wheat = new THREE.Color(land.wheat), loam = new THREE.Color(land.loam), fallow = new THREE.Color(land.fallow);
   const c = new THREE.Color(), tmp = new THREE.Color();
   const hash2 = (a, b) => {
     const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
@@ -106,7 +109,7 @@ export function buildTerrain(scene, stage) {
         else tmp.copy(fallow);
         const furrow = hval < 0.62 ? Math.sin((hval < 0.34 ? u : v) * 1.3) * 0.05 : 0;
         tmp.multiplyScalar(1 + furrow);
-        c.lerp(tmp, fm * patch * 0.58);
+        c.lerp(tmp, fm * patch * 0.58 * land.farms);
       }
     }
     const trample = Math.max(0, 1 - Math.abs(z) / 90) * Math.max(0, 1 - Math.abs(x) / (170 * stage.S));
@@ -371,7 +374,7 @@ function buildRoadsAndSquares(group, stage, pal) {
       const ix = cx + cs * ri, iz = cz + sn * ri;
       const ox = cx + cs * r, oz = cz + sn * r;
       const sh = shade(ix, iz);
-      mid.push([mx, stage.terrain(mx, mz) + lift, mz, cRut.clone().multiplyScalar(sh)]);
+      mid.push([mx, stage.terrain(mx, mz) + lift, mz, cMid.clone().lerp(cRut, 0.18).multiplyScalar(sh)]);
       inner.push([ix, stage.terrain(ix, iz) + lift, iz, cMid.clone().multiplyScalar(sh)]);
       outer.push([ox, stage.terrain(ox, oz) + lift, oz, cEdge.clone().multiplyScalar(sh)]);
     }
@@ -405,15 +408,27 @@ function buildRoadsAndSquares(group, stage, pal) {
       else { const c = new THREE.Color(r.color); strip(r.pts, r.w / 2, 3, 0.07, [-1, 1], [c, c], false); }
     }
     for (const p of GP.patches) {
-      const c = new THREE.Color(p.color), nx = Math.max(2, Math.round(p.w / 7)), nz = Math.max(2, Math.round(p.d / 7));
+      const c = new THREE.Color(p.paddy ? 0x5f8078 : p.color), nx = Math.max(2, Math.round(p.w / 7)), nz = Math.max(2, Math.round(p.d / 7));
       const cs = Math.cos(p.rot), sn = Math.sin(p.rot), V = [];
+      const at = (u, v) => [p.cx + u * cs + v * sn, p.cz - u * sn + v * cs];
       for (let i = 0; i <= nz; i++) for (let k = 0; k <= nx; k++) {
-        const u = (k / nx - 0.5) * p.w, v = (i / nz - 0.5) * p.d, x = p.cx + u * cs + v * sn, z = p.cz - u * sn + v * cs;
+        const [x, z] = at((k / nx - 0.5) * p.w, (i / nz - 0.5) * p.d);
         V.push([x, stage.terrain(x, z) + 0.06, z]);
       }
       for (let i = 0; i < nz; i++) for (let k = 0; k < nx; k++) {
         const a = V[i * (nx + 1) + k], b = V[i * (nx + 1) + k + 1], d = V[(i + 1) * (nx + 1) + k], e = V[(i + 1) * (nx + 1) + k + 1];
         pushTri(...a, ...b, ...d, c, c, c); pushTri(...b, ...e, ...d, c, c, c);
+      }
+      const row = (u0, v0, u1, v1, w, col, lift) => { const q = new THREE.Color(col); strip([at(u0, v0), at(u1, v1)], w, 7, lift, [-0.5, 0.5], [q, q], false); };
+      const hw = p.w / 2, hd = p.d / 2;
+      if (p.paddy) { // flooded paddy: seedling rows, bunds round each plot
+        for (let v = -hd + 1.4; v < hd - 0.8; v += 1.5) row(-hw + 1, v, hw - 1, v, 0.5, 0x6f9a3c, 0.15);
+        const n = Math.max(2, Math.round(p.w / 14));
+        for (let k = 0; k <= n; k++) row(-hw + p.w * k / n, -hd, -hw + p.w * k / n, hd, 0.95, 0x7d7446, 0.2);
+        for (const v of [-hd, hd]) row(-hw, v, hw, v, 0.95, 0x7d7446, 0.2);
+      } else { // drills and furrows along the plot
+        const dark = '#' + new THREE.Color(p.color).multiplyScalar(0.84).getHexString();
+        for (let v = -hd + 1.2; v < hd - 0.6; v += 2.4) row(-hw + 0.5, v, hw - 0.5, v, 0.8, dark, 0.085);
       }
     }
   }
@@ -493,7 +508,7 @@ function buildRoadsAndSquares(group, stage, pal) {
 }
 
 function buildDryStoneWalls(group, stage, keepOut) {
-  if (stage.id !== 'field' && stage.id !== 'hills') return;
+  if ((stage.id !== 'field' && stage.id !== 'hills') || !landOf(stage.arch).walls) return;
   const fieldCos = Math.cos(0.32), fieldSin = Math.sin(0.32);
   const segs = [];
   const addLine = (u0, v0, u1, v1) => {
@@ -546,20 +561,13 @@ function buildDryStoneWalls(group, stage, keepOut) {
 }
 
 function buildScenery(group, stage) {
-  const geos = makeTreeGeos();
+  const land = landOf(stage.arch), grove = new Grove(land, rand);
   const rockGeo = new THREE.OctahedronGeometry(1.3, 0);
-  const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5a4028, flatShading: true });
-  const crownMat = new THREE.MeshLambertMaterial({ flatShading: true });
   const rockMat = new THREE.MeshLambertMaterial({ flatShading: true });
-  const NT = 520, NS = 140, NR = 180;
-  const trunks = new THREE.InstancedMesh(geos.trunk, trunkMat, NT);
-  const pines = new THREE.InstancedMesh(geos.pine, crownMat, NT);
-  const cypresses = new THREE.InstancedMesh(geos.cypress, crownMat, NT);
-  const foliages = new THREE.InstancedMesh(geos.foliage, crownMat, NT + NS);
+  const NT = land.n, NS = 140, NR = 180;
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, NR);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
-  const put = (inst, i, h, sat, l) => { inst.setMatrixAt(i, m); col.setHSL(h, sat, l); inst.setColorAt(i, col); };
+  const col = new THREE.Color();
   const clearX = stage.city ? Math.max(210 * stage.S, stage.city.L + 30) : 210 * stage.S;
   const clearZ = stage.city ? stage.city.zb + 30 : 190;
   const keepOut = (x, z) => (Math.abs(x) < clearX && z > -190 && z < clearZ) ||
@@ -572,15 +580,7 @@ function buildScenery(group, stage) {
     const gz = (stage.terrain(x, z + 2) - stage.terrain(x, z - 2)) * 0.25;
     return Math.hypot(gx, gz);
   };
-  let nt = 0, np = 0, nc = 0, nf = 0, guard = 0;
-  // a trunk at (x, z) turned by one rand(); returns its foot height
-  const plantTrunk = (x, z, sc, sy) => {
-    const ty = stage.terrain(x, z) - 0.2;
-    p.set(x, ty, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc, sy, sc);
-    m.compose(p, q, s);
-    trunks.setMatrixAt(nt++, m);
-    return ty;
-  };
+  let guard = 0;
   // near a bridge or the ford: keep the crossings clear
   const nearCrossing = x => stage.bridges.some(b => Math.abs(x - b.cx) < b.width + 6) ||
     (stage.river.fordHalf > 0 && stage.river.fordHalf < 1000 && Math.abs(x - stage.river.fordX) < stage.river.fordHalf + 6);
@@ -590,50 +590,30 @@ function buildScenery(group, stage) {
       if (d.type !== 'garden') continue;
       for (let gx = -1; gx <= 1; gx++) {
         for (let gz = -1; gz <= 1; gz++) {
-          if (nt >= NT || (gx === 0 && gz === 0)) continue;
-          const x = d.x + gx * (d.w * 0.28) + (rand() - 0.5) * 1.8;
-          const z = d.z + gz * (d.d * 0.28) + (rand() - 0.5) * 1.8;
-          const sc = 0.65 + rand() * 0.3, sy = sc * (0.9 + rand() * 0.25);
-          const ty = plantTrunk(x, z, sc, sy);
-          if (rand() < 0.45) {
-            put(cypresses, nc++, 0.29 + rand() * 0.04, 0.30, 0.21 + rand() * 0.06);
-          } else {
-            p.set(x, ty + 4.3 * sy, z); m.compose(p, q, s);
-            put(foliages, nf++, 0.22 + rand() * 0.05, 0.34, 0.29 + rand() * 0.08);
-          }
+          if (gx === 0 && gz === 0) continue;
+          const x = d.x + gx * (d.w * 0.28) + (rand() - 0.5) * 1.8, z = d.z + gz * (d.d * 0.28) + (rand() - 0.5) * 1.8;
+          grove.tree(rand() < 0.5 ? 'broad' : pickSpecies(land, rand()), x, stage.terrain(x, z) - 0.2, z, 0.55 + rand() * 0.25);
         }
       }
     }
   }
-  while (nt < NT && guard++ < 40000) {
+  while (grove.count < NT && guard++ < 40000) {
     const x = (rand() * 2 - 1) * WORLD_HALF * 0.95, z = (rand() * 2 - 1) * WORLD_HALF * 0.95;
     const r = Math.hypot(x, z);
     if (keepOut(x, z)) continue;
     if (rand() > smoothstep(stage.flatR + 40, stage.flatR + 170, r) * 0.9 + 0.1) continue;
     if (slopeAt(x, z) > 0.52) continue;
-    const sc = 0.75 + rand() * 0.8, sy = sc * (0.85 + rand() * 0.45);
-    const ty = plantTrunk(x, z, sc, sy);
-    const sp = rand();
-    if (sp < 0.42) {
-      put(pines, np++, 0.26 + rand() * 0.06, 0.34 + rand() * 0.18, 0.24 + rand() * 0.10);
-    } else if (sp < 0.68) {
-      put(cypresses, nc++, 0.29 + rand() * 0.05, 0.28 + rand() * 0.14, 0.19 + rand() * 0.08);
-    } else {
-      p.set(x, ty + 4.3 * sy, z); m.compose(p, q, s);
-      put(foliages, nf++, 0.20 + rand() * 0.07, 0.32 + rand() * 0.18, 0.27 + rand() * 0.12);
-    }
+    const sc = 0.75 + rand() * 0.8;
+    grove.tree(pickSpecies(land, rand()), x, stage.terrain(x, z) - 0.2, z, sc, sc * (0.85 + rand() * 0.45));
   }
-  trunks.count = nt; pines.count = np; cypresses.count = nc;
 
-  // shrubs & reeds sharing foliage InstancedMesh
+  // shrubs & reeds
   let ns = 0;
   const addShrub = (x, z, sc, hue = 0.23, sat = 0.36, lit = 0.28) => {
     if (ns >= NS || Math.abs(x) > WORLD_HALF * 0.9 || Math.abs(z) > WORLD_HALF * 0.9) return;
     const h = stage.terrain(x, z);
     if (stage.hasWater && h < stage.WL + 0.05) return;
-    p.set(x, h + 0.28 * sc, z); q.setFromAxisAngle(up, rand() * 6.28); s.set(sc * 0.45, sc * 0.32, sc * 0.45);
-    m.compose(p, q, s);
-    put(foliages, nf++, hue + rand() * 0.06, sat + rand() * 0.14, lit + rand() * 0.1);
+    grove.shrub(x, h + 0.28 * sc, z, sc, hue + land.green[0] + rand() * 0.06, sat + land.green[1] + rand() * 0.14, lit + rand() * 0.1);
     ns++;
   };
   if (stage.river) {
@@ -650,10 +630,10 @@ function buildScenery(group, stage) {
     if (keepOut(x, z) || slopeAt(x, z) > 0.48) continue;
     addShrub(x, z, 0.7 + rand() * 0.85, 0.21, 0.30, 0.27);
   }
-  foliages.count = nf;
 
   // clustered boulders, talus, riverbank rocks & breakwater stones
   let nr = 0;
+  const rockTone = new THREE.Color(land.rock);
   const addRock = (x, z, sc, tintHex = 0x8a8274) => {
     if (nr >= NR || Math.abs(x) > WORLD_HALF * 0.95 || Math.abs(z) > WORLD_HALF * 0.95) return;
     p.set(x, stage.terrain(x, z) - 0.32 * sc, z);
@@ -661,7 +641,7 @@ function buildScenery(group, stage) {
     s.set(sc * (0.85 + rand() * 0.35), sc * (0.55 + rand() * 0.35), sc * (0.9 + rand() * 0.45));
     m.compose(p, q, s);
     rocks.setMatrixAt(nr, m);
-    col.setHex(tintHex).multiplyScalar(0.84 + rand() * 0.26);
+    col.setHex(tintHex).lerp(rockTone, 0.6).multiplyScalar(0.84 + rand() * 0.26);
     rocks.setColorAt(nr++, col);
   };
   if (stage.canyon || stage.id === 'canyon') {
@@ -704,18 +684,19 @@ function buildScenery(group, stage) {
     for (let k = 0; k < kMax && nr < NR; k++) addRock(cx + (rand() * 2 - 1) * 4.5, cz + (rand() * 2 - 1) * 4.5, 0.55 + rand() * 1.4, 0x8a8376);
   }
   rocks.count = nr;
-  group.add(trunks, pines, cypresses, foliages, rocks);
+  group.add(rocks);
+  grove.build(group);
   buildDryStoneWalls(group, stage, keepOut);
 
   // continuous low-poly distant mountain ridge ring (2 rings: foot + crest, open to sea on harbor)
-  const segA = stage.harbor ? 32 : 48;
+  const R = land.ridge, segA = stage.harbor ? 64 : 96;
   const a0 = stage.harbor ? 0.04 * Math.PI : 0;
   const aSpan = stage.harbor ? 0.92 * Math.PI : Math.PI * 2;
   const rings = [560, 760];
   const rPos = new Float32Array((segA + 1) * 2 * 3);
   const rCol = new Float32Array((segA + 1) * 2 * 3);
   const rIdx = [];
-  const baseCol = new THREE.Color(0x6e7884), peakCol = new THREE.Color(0x96a0ac), mistCol = new THREE.Color(0x8896a4);
+  const baseCol = new THREE.Color(R[2]), peakCol = new THREE.Color(R[3]), snow = new THREE.Color(0xe8edf0), mistCol = new THREE.Color(0x8896a4);
   for (let ir = 0; ir < 2; ir++) {
     for (let ia = 0; ia <= segA; ia++) {
       const t = ia / segA, a = a0 + t * aSpan;
@@ -723,12 +704,13 @@ function buildScenery(group, stage) {
       let y = -12;
       if (ir === 1) {
         const endFade = stage.harbor ? smoothstep(0, 0.14, t) * smoothstep(1, 0.86, t) : 1;
-        const ridge = 72 + 48 * Math.sin(a * 5 + 0.7) + 32 * Math.cos(a * 11 - 0.5) + 18 * Math.sin(a * 19 + 2.1);
+        const ridge = skyline(R, a);
         y = Math.max(8, ridge * endFade);
       }
       const idx = ir * (segA + 1) + ia;
       rPos[idx * 3] = Math.cos(a) * rad; rPos[idx * 3 + 1] = y; rPos[idx * 3 + 2] = Math.sin(a) * rad;
       col.copy(baseCol).lerp(peakCol, smoothstep(0, 145, y)).lerp(mistCol, ir === 0 ? 0.25 : 0.45);
+      if (ir === 1) col.lerp(snow, Math.max(smoothstep(R[4], R[4] + 25, y), R[5] ? smoothstep(R[5] * 0.6, R[5] * 0.78, y) : 0));
       col.multiplyScalar(0.94 + Math.sin(ia * 1.7 + ir) * 0.06);
       rCol[idx * 3] = col.r; rCol[idx * 3 + 1] = col.g; rCol[idx * 3 + 2] = col.b;
     }
@@ -742,5 +724,8 @@ function buildScenery(group, stage) {
   ridgeGeo.setAttribute('color', new THREE.BufferAttribute(rCol, 3));
   ridgeGeo.setIndex(rIdx);
   ridgeGeo.computeVertexNormals();
-  group.add(new THREE.Mesh(ridgeGeo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })));
+  // thinner haze than the ground's, so the region's own hills and snow show through
+  const ridgeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+  ridgeMat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth *= 0.58;\n#endif'); };
+  group.add(new THREE.Mesh(ridgeGeo, ridgeMat));
 }

@@ -37,6 +37,8 @@ export const STAGE_FAMILY = {
   farmland: 'field',
 };
 
+const PADDY_MUD = 0.45, RICE_PLOTS = [0x77572f, 0x5d7d33, 0x6d8a3c]; // tilled and crop colours of buildFarmland / buildSiege
+
 export class Stage {
   constructor(id, scale = 1) {
     this.id = id;
@@ -364,6 +366,7 @@ export class Stage {
   }
   // marsh mud: 0 = firm ground, up to ~1 in the middle of a patch
   mudAt(x, z) {
+    if (this.paddy) { const i = this.idx(x, z); if (i >= 0 && this.paddy[i] && !this.flags[i]) return PADDY_MUD; }
     if (!this.mudAreas) return 0;
     // the castle road is metalled: no mud on it, ditch crossing included
     if (this.roadSegs && segListDist(this.roadSegs, x, z) < 3.4) return 0;
@@ -373,6 +376,21 @@ export class Stage {
       if (dd < m.r) d = Math.max(d, m.depth * (1 - dd / m.r * 0.45));
     }
     return d;
+  }
+  // rice country: the green and tilled plots of the farmland lie under water, knee-deep
+  // mud that slows men a little and horses a lot (set by the era pack, before deployment)
+  floodPaddies() {
+    if (!this.groundPaint || !this.floor) return;
+    this.paddy = new Uint8Array(this.rw * this.rh);
+    for (const p of this.groundPaint.patches) {
+      if (!RICE_PLOTS.includes(p.color)) continue;
+      p.paddy = true;
+      const cs = Math.cos(p.rot), sn = Math.sin(p.rot), r = Math.hypot(p.w, p.d) / 2;
+      for (let z = p.cz - r; z <= p.cz + r; z += this.res) for (let x = p.cx - r; x <= p.cx + r; x += this.res) {
+        const dx = x - p.cx, dz = z - p.cz, i = this.idx(x, z);
+        if (i >= 0 && Math.abs(dx * cs - dz * sn) < p.w / 2 && Math.abs(dx * sn + dz * cs) < p.d / 2) this.paddy[i] = 1;
+      }
+    }
   }
   iceAt(x, z) { return this.ice && (this.flagAt(x, z) & F_ICE) !== 0; }
 

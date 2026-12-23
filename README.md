@@ -70,7 +70,19 @@ The world is a height field plus a raster of man-made floors (walls are plateaus
 
 `src/eras/` — a pack swaps factions, unit/weapon tables, deployments, stage reskins and the BGM track. China and Europe are three eras each, every era reusing the previous one plus its difference. Firearms stop at matchlock level.
 
-Names and buildings follow the era too: each army's soldiers are named from its own pack's pools, in that culture's format (family-first for Japan/China/Korea, epithets for Mongols/Norse/Carthaginians, era nicknames), and architecture follows the battlefield — a pack scenario's reskin (castle, Constantinople, lake city…) brings its own building style (roofs, tower caps, keeps, wall bands in `src/render/arch.js`); any other stage takes the active era's style (team 1's pack in a dream match).
+Names and buildings follow the era too: each army's soldiers are named from its own pack's pools, in that culture's format (family-first for Japan/China/Korea, epithets for Mongols/Norse/Carthaginians, era nicknames), and architecture follows the battlefield — a pack scenario's reskin (castle, Constantinople, lake city…) brings its own building style (roofs, tower caps, keeps, wall bands in `src/render/arch.js`); any other stage takes the active era's style (team 1's pack in a dream match). Houses, one civic monument, walls, gates, keeps, ships and tombs are all per culture (`src/render/buildings.js`, `fort.js`, `ships.js`).
+
+The land follows too (`src/render/land.js`): tree species, ground colours, field walls and the skyline per region (Fuji-like volcano for Japan, snow peaks for the Aztecs). Japan, Korea and China CN2/CN3 flood their fields into rice paddies, which slow movement like mud.
+
+Siegecraft (`src/sim/siegecraft.js`, era packs only):
+
+| Weapon | Pack | Effect |
+|---|---|---|
+| Bombard | `ottoman` | flat stone shot at the outer gate, every 16–20 s |
+| Counterweight trebuchet | `europe-mid` `china-late` `mongol` | stones at the outer gate, then the defenders; China and the Mongols mix in fire pots |
+| Hwacha | `korea` | 36 fire arrows per volley, every 22–28 s |
+| Siege tower | `europe-mid` | rams the outer gate, then draws aside |
+| Wall defence | defending pack | men above a ladder or gate drop stones; boiling oil in `europe-mid` / `europe-late`, fire pots in `china-late` / `ottoman` (60 loads) |
 
 | Pack | id | Contents |
 |---|---|---|
@@ -84,7 +96,7 @@ Names and buildings follow the era too: each army's soldiers are named from its 
 | 欧州 EU1 中世前期 | `europe-early` | Vikings folded in: shield wall, berserkers, huscarls, Norman proto-knights; landing raid (harbor), Hastings-style hills. |
 | 欧州 EU2 中世盛期 | `europe-mid` | Knights with couched-lance first-charge (×2.2, 20 s re-couch), squires, trebuchets, siege towers, stone-castle siege. |
 | 欧州 EU3 中世後期 | `europe-late` | Longbows (range 215), handgonnes, Swiss pike, early cannon; 泥の弓戦 (marsh: defender longbows behind wet ground). |
-| モンゴル | `mongol` | Horse archers with feigned-retreat kiting (melee pursuers only), lancers, heavy cavalry, borrowed onagers. 元寇・神風： vs Japan on harbor/naval, a typhoon at 420 s. |
+| モンゴル | `mongol` | Horse archers with feigned-retreat kiting (melee pursuers only), lancers, heavy cavalry, trebuchets with fire pots. 元寇・神風： vs Japan on harbor/naval, a typhoon at 420 s. |
 | 朝鮮 | `korea` | Bow-centric army, 勝字銃筒， 火車， 義兵 militia; 亀甲船 = naval-defence hook (shore battery + cannonade). Imjin presets: vs `japan`, Ming relief = `china-late`. |
 | オスマン vs ビザンツ | `ottoman` | Janissary guns, Sipahi, giant bombard (range 380); Greek fire (26 m igniting projector). コンスタンティノープル = siege at full stretch. |
 | インド | `india` | 10 war elephants a side (temperament-driven panic chains), chariots, Rajputs; monsoon hook at 300 s. |
@@ -172,7 +184,7 @@ src/
   minimap.js          minimap canvas and click-to-jump
   anim/               human.js (18-joint procedural), quadruped.js (horse/camel/dog, elephant)
   sim/                stage, nav (A*), agent, world, combat, ai, objective, command,
-                      engineering, landing, projectiles, ragdoll, stageEvents,
+                      engineering, siegecraft, landing, projectiles, ragdoll, stageEvents,
                       fire (ignition/spread/smoke grid), dynamics (flood, ice, galleys, fires)
   render/             instanced bodies, stage structures, particles
 tools/                bench / balance (win-rate sweeps incl. escort), test (deterministic snapshot),
@@ -185,7 +197,7 @@ tools/                bench / balance (win-rate sweeps incl. escort), test (dete
 npm test                    # deterministic snapshot vs tools/baseline.json (±3)
 node tools/test.mjs --update   # regenerate the baseline after an INTENTIONAL sim change (say so in the commit)
 node tools/balance.mjs field,canyon 1,7,42 S 600 escort   # win-rate sweep (stages, seeds, size, seconds, mode)
-node tools/bench.mjs siege S 45                            # one-stage smoke with per-regiment end states
+node tools/bench.mjs siege S 45                            # one-stage smoke with per-regiment end states (ERA=korea or ERA=mongol,china-late)
 node tools/ui-check.mjs     # browser UI verification; own vite server on :5199
 node tools/facing-probe.mjs # facing audit: post-pose joint geometry vs heading for every unit type (all packs)
 ```
@@ -194,10 +206,9 @@ node tools/facing-probe.mjs # facing audit: post-pose joint geometry vs heading 
 
 Deliberate, documented in the code where they live:
 
-- Burnt houses keep their mesh (the stage renderer is static); only the raster block collapses.
 - Naval galleys berth and land marines over a gangplank; no ship-to-ship grappling. Turtle ships are an effect (shore battery + cannonade), not a hull prop.
 - The flood resamples navigation in fine steps (0.05 of the rise) instead of flowing continuously; evacuation to final-level high ground is continuous (0.5 s scan).
-- Era packs: siege towers task like rams (no wall bridging); the giant bombard's calibre is range/size on standard rock mechanics; Greek fire cannot be quenched is not modelled (normal ignition); the Immortals' spear half, hwacha rockets (rock arc), Aztec capture-warfare (fanatical morale) and uibyeong terrain stubbornness (numbers) are approximated; the Genko typhoon degrades all missile fire and drowns embarked marines but hulls do not visibly sink; longship/dragon-prow and castle reskins are dressing keys, geometry is shared.
+- Era packs: siege towers task like rams (no wall bridging); the bombard's stone hits like any rock; Greek fire cannot be quenched is not modelled (normal ignition); the Immortals' spear half, Aztec capture-warfare (fanatical morale) and uibyeong terrain stubbornness (numbers) are approximated; the Genko typhoon degrades all missile fire and drowns embarked marines but hulls do not visibly sink.
 - Cross-era dream matchups are not balance-tuned (elephants rout low-discipline gun lines; gunpowder counters pure cavalry).
 
 ## License

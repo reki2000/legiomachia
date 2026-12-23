@@ -619,7 +619,7 @@ export class Command {
       // assault troops pair up with ladder spots
       const inf = w.regs.filter(r => r.team === 0 && r.kind === K_INF && !WEAPONS[r.T.weapon].ranged && r.type !== 'engineer');
       if (spots.length) inf.forEach((r, i) => { r.assaultSpot = spots[i % spots.length]; });
-      for (const r of w.regs) if (r.kind === K_ENG && r.team === 0 && w.auto[0]) w.engineering.assign(r, { type: r.type === 'ram' ? 'ram' : 'onager' });
+      for (const r of w.regs) if (r.kind === K_ENG && r.team === 0 && w.auto[0]) w.engineering.assign(r, { type: r.T.sub === 'ram' ? 'ram' : 'onager' });
     }
     if (st.kind === 'river') {
       // the attackers' engineers throw pontoon bridges across (one site each where the stage lists several)

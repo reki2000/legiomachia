@@ -19,6 +19,7 @@ export function buildScenario(world, stageKind, sizeKey = 'M', seed = 7) {
   const b = new Builder(world, sq, world.stage.S);
   const st = world.stage;
   world.builder = b;
+  if (world.eraPacks && world.eraPacks[0].paddies) st.floodPaddies();
   // era packs may replace the deployment wholesale (world.eraDeploy is
   // set by main.js from the two teams' packs; it returns true when it
   // handled this stage kind, false to fall through to the standard one)
@@ -38,6 +39,11 @@ export function buildScenario(world, stageKind, sizeKey = 'M', seed = 7) {
   if (world.eraStageHooks) for (const h of world.eraStageHooks) h(b, st);
   // fire and dramatic stage dynamics attach to the finished deployment
   if (st.id === 'burnforest' || st.id === 'firestorm') world.fire = new FireSystem(world);
+  // fire weapons on a built-up battlefield: era packs' fire pots, rockets and Greek fire
+  else if (!world.fire && world.eraPacks && world.eraPacks.some(p => p.incendiary) && st.structs.some(s => s.type === 'house')) {
+    world.fire = new FireSystem(world);
+    world.fire.incendiaryOnly = true;
+  }
   setupDynamics(world);
   return world;
 }

@@ -103,6 +103,27 @@ export class FX {
         0.18 + cosmeticRand() * 0.15, 0.06, 0, 9.8, 1, 0.9, 0.5, 1);
     }
   }
+  // powder smoke rolling out of a muzzle, with a flash at its heart
+  powder(x, y, z, dx, dz, n) {
+    for (let i = 0; i < n; i++) {
+      const s = 1 + cosmeticRand() * 5, c = 0.72 + cosmeticRand() * 0.16;
+      this.spawn(x, y, z, dx * s + (cosmeticRand() - 0.5) * 2, 0.2 + cosmeticRand() * 0.9, dz * s + (cosmeticRand() - 0.5) * 2,
+        3 + cosmeticRand() * 3, 0.6, 1.0, -0.04, c, c, c * 0.98, 0.42);
+      if (i % 4 === 0) this.spawn(x, y, z, dx * s * 2, cosmeticRand(), dz * s * 2, 0.16, 0.6, 1.5, 0, 1, 0.75, 0.3, 0.95);
+    }
+  }
+  fireBurst(x, y, z, n) {
+    for (let i = 0; i < n; i++) {
+      const a = cosmeticRand() * 6.28, s = 1 + cosmeticRand() * 4;
+      this.spawn(x, y, z, Math.cos(a) * s, 1 + cosmeticRand() * 3, Math.sin(a) * s, 0.5 + cosmeticRand() * 0.6, 0.4, 0.6, 1.5, 1, 0.35 + cosmeticRand() * 0.4, 0.08, 0.9);
+      if (i % 2) this.spawn(x, y + 0.4, z, Math.cos(a) * s * 0.4, 1.2, Math.sin(a) * s * 0.4, 2.5 + cosmeticRand() * 2, 0.6, 0.8, -0.1, 0.2, 0.18, 0.16, 0.35);
+    }
+  }
+  // boiling oil or water poured from height h: the falling sheet and its steam
+  steam(x, y, z, h) {
+    for (let i = 0; i < 12; i++) this.spawn(x + (cosmeticRand() - 0.5) * 0.8, h - i * (h - y) / 14, z + (cosmeticRand() - 0.5) * 0.8, 0, -3, 0, 0.7, 0.2, 0.1, 9.8, 0.36, 0.28, 0.14, 0.9);
+    for (let i = 0; i < 10; i++) this.spawn(x, y, z, (cosmeticRand() - 0.5) * 3, 0.6 + cosmeticRand(), (cosmeticRand() - 0.5) * 3, 1.6 + cosmeticRand(), 0.5, 0.9, -0.1, 0.92, 0.92, 0.9, 0.3);
+  }
   step(dt) {
     const p = this.pos, v = this.vel, L = this.life, c = this.col;
     for (let i = 0; i < CAP; i++) {

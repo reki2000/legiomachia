@@ -429,6 +429,71 @@ export function emitOnager(S, a, lod) {
   for (const s of [-1, 1]) for (const z of [-1.5, 1.3]) lseg(cyl, B, s * 0.95 - 0.06, 0.3, z, s * 0.95 + 0.06, 0.3, z, 0, 1, 0, 0.55, 0.55, L.dark);
 }
 
+// Siege tower: a storeyed timber tower hung with raw hides on four wheels, a ram slung
+// in its lowest floor (it works the gate) and a drawbridge at the top.
+export function emitSiegeTower(S, a, lod) {
+  const B = a.basis, L = a.look, box = S.box, cyl = S.cyl, w = a.q.wheel, cw = Math.cos(w), sw = Math.sin(w);
+  for (const sx of [-1.35, 1.35]) for (const sz of [-1.7, 1.7]) lseg(cyl, B, sx - 0.12, 0.55, sz, sx + 0.12, 0.55, sz, 0, cw, sw, 1.1, 1.1, L.dark);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) lseg(box, B, sx * 1.25, 0.6, sz * 1.9, sx * 0.95, 9.2, sz * 1.35, 1, 0, 0, 0.24, 0.24, L.wood);
+  for (const [y, hx, hz] of [[0.75, 1.3, 1.95], [2.9, 1.2, 1.8], [5.1, 1.1, 1.65], [7.3, 1.05, 1.5]]) lseg(box, B, 0, y, -hz, 0, y, hz, 1, 0, 0, hx * 2, 0.14, L.wood);
+  // hides on the front and flanks, open at the ram's floor and at the back
+  lseg(box, B, 0, 3.0, 1.88, 0, 7.2, 1.58, 1, 0, 0, 2.3, 0.1, L.hide);
+  for (const s of [-1, 1]) lseg(box, B, s * 1.27, 2.9, 0, s * 1.08, 7.3, 0, 0, 0, 1, 3.3, 0.1, L.hide);
+  for (const s of [-1, 1]) lseg(box, B, s * 1.0, 7.8, -1.4, s * 1.0, 7.8, 1.4, 0, 1, 0, 0.9, 0.1, L.wood);
+  lseg(box, B, 0, 7.4, 1.5, 0, 9.4, 1.95, 1, 0, 0, 2.0, 0.12, L.wood); // drawbridge, still up
+  const g = a.q.swing * 0.9;
+  lseg(cyl, B, 0, 1.5, -1.6 + g, 0, 1.5, 3.2 + g, 1, 0, 0, 0.42, 0.42, L.wood);
+  lseg(box, B, 0, 1.5, 3.2 + g, 0, 1.5, 3.6 + g, 1, 0, 0, 0.5, 0.5, L.metal);
+  if (lod === 0) for (let k = 0; k < 9; k++) lseg(box, B, -0.4, 1 + k * 0.75, -1.85 + k * 0.05, 0.4, 1 + k * 0.75, -1.85 + k * 0.05, 0, 1, 0, 0.06, 0.06, L.wood);
+}
+
+// Counterweight trebuchet: a long beam on a tall trestle; the box of stones drops as it throws.
+export function emitTrebuchet(S, a, lod) {
+  const B = a.basis, L = a.look, box = S.box, cyl = S.cyl, H = 5;
+  for (const s of [-1, 1]) {
+    lseg(box, B, s * 1.1, 0.2, -3.4, s * 1.1, 0.2, 2.6, 1, 0, 0, 0.3, 0.3, L.wood);
+    lseg(box, B, s * 1.1, 0.2, -1.9, s * 0.7, H + 0.2, 0, 1, 0, 0, 0.26, 0.26, L.wood); lseg(box, B, s * 1.1, 0.2, 1.9, s * 0.7, H + 0.2, 0, 1, 0, 0, 0.26, 0.26, L.wood);
+    if (lod === 0) lseg(box, B, s * 1.7, 0.2, 0, s * 0.8, 3.4, 0, 0, 0, 1, 0.2, 0.2, L.wood);
+  }
+  for (const z of [-3.2, -1.7, 1.7, 2.5]) lseg(box, B, -1.2, 0.2, z, 1.2, 0.2, z, 0, 1, 0, 0.24, 0.24, L.wood);
+  lseg(cyl, B, -0.85, H, 0, 0.85, H, 0, 0, 1, 0, 0.32, 0.32, L.metal);
+  // beam: cocked it lies back and down, thrown it stands up and forward
+  const t = Math.min(1, a.q.swing), th = 3.83 - 1.95 * t, cy = Math.sin(th), cz = Math.cos(th), long = 5.8, sh = 1.7;
+  const ty = H + cy * long, tz = cz * long, by = H - cy * sh, bz = -cz * sh;
+  lseg(box, B, 0, by, bz, 0, ty, tz, 1, 0, 0, 0.26, 0.26, L.wood);
+  lseg(box, B, 0, by - 0.2, bz, 0, by - 2.0, bz, 1, 0, 0, 1.15, 1.1, L.dark); // counterweight box
+  if (t < 0.2) lseg(box, B, 0, ty, tz, 0, 0.45, -1.6, 1, 0, 0, 0.05, 0.05, L.rope); else lseg(box, B, 0, ty, tz, 0, ty + 1.2, tz + 1.9, 1, 0, 0, 0.05, 0.05, L.rope);
+}
+
+// Great bombard: a hooped bronze barrel bedded on timbers behind a mantlet of earth baskets.
+export function emitBombard(S, a, lod) {
+  const B = a.basis, L = a.look, box = S.box, cyl = S.cyl, back = -0.7 * Math.max(0, a.q.swing); // recoil
+  for (const z of [-2.2, -0.8, 0.8, 2]) lseg(box, B, -1.1, 0.25, z, 1.1, 0.25, z, 0, 1, 0, 0.4, 0.4, L.wood);
+  for (const s of [-1, 1]) lseg(box, B, s * 0.7, 0.62, -2.5, s * 0.7, 0.7, 2.2, 1, 0, 0, 0.3, 0.4, L.wood);
+  lseg(cyl, B, 0, 1.05, -2.5 + back, 0, 1.1, -0.9 + back, 1, 0, 0, 0.85, 0.85, L.metal); // powder chamber
+  lseg(cyl, B, 0, 1.12, -0.9 + back, 0, 1.32, 2.7 + back, 1, 0, 0, 1.25, 1.25, L.metal);
+  for (const z of [-0.8, 0.3, 1.4, 2.6]) lseg(cyl, B, 0, 1.13 + z * 0.055, z - 0.09 + back, 0, 1.14 + z * 0.055, z + 0.09 + back, 1, 0, 0, 1.42, 1.42, L.dark);
+  lseg(cyl, B, 0, 1.32, 2.7 + back, 0, 1.325, 2.74 + back, 1, 0, 0, 0.95, 0.95, C_BORE);
+  for (const s of [-1, 1]) for (const x of [1.7, 2.7]) lseg(cyl, B, s * x, 0, 2.0, s * x, 1.5, 2.0, 1, 0, 0, 0.95, 0.95, L.rope);
+  if (lod === 0) for (const [x, z] of [[-2, -1.4], [-2.6, -1.2], [-2.3, -2]]) lseg(cyl, B, x, 0, z, x, 0.6, z, 1, 0, 0, 0.7, 0.7, C_SHOT);
+}
+
+// Hwacha: a two-wheeled cart, its box of tubes tilted at the sky.
+export function emitHwacha(S, a, lod) {
+  const B = a.basis, L = a.look, box = S.box, cyl = S.cyl, w = a.q.wheel, cw = Math.cos(w), sw = Math.sin(w);
+  for (const s of [-1, 1]) { lseg(cyl, B, s * 0.95, 0.6, 0, s * 1.05, 0.6, 0, 0, cw, sw, 1.2, 1.2, L.dark); lseg(box, B, s * 0.6, 0.65, 0.7, s * 0.45, 0.35, -2.2, 1, 0, 0, 0.12, 0.12, L.wood); }
+  lseg(box, B, -0.9, 0.62, 0, 0.9, 0.62, 0, 0, 1, 0, 0.14, 0.14, L.wood); lseg(box, B, 0, 0.8, -0.8, 0, 0.8, 0.8, 1, 0, 0, 1.3, 0.12, L.wood);
+  lseg(box, B, 0, 1.15, -0.55, 0, 1.95, 0.65, 1, 0, 0, 1.35, 0.8, L.wood);
+  // the tube mouths; loaded arrows show until the volley goes
+  for (let i = 0; i < (lod === 0 ? 7 : 4); i++) for (let j = 0; j < 3; j++) {
+    const x = (i / (lod === 0 ? 6 : 3) - 0.5) * 1.1, y = 1.72 + j * 0.2, z = 0.82 - j * 0.13;
+    lseg(cyl, B, x, y, z, x, y + 0.03, z + 0.05, 1, 0, 0, 0.12, 0.12, C_BORE);
+    if (a.q.swing < 0.05) lseg(box, B, x, y, z, x, y + 0.16, z + 0.24, 1, 0, 0, 0.04, 0.04, L.rope);
+  }
+}
+const C_BORE = col(0x14110e), C_SHOT = col(0x9a948a);
+const ENGINE_MODELS = { tower: emitSiegeTower, trebuchet: emitTrebuchet, bombard: emitBombard, hwacha: emitHwacha };
+
 // ---------------------------------------------------------------- world
 const sphere = new THREE.Sphere();
 const tmpJ = new Float32Array(18 * 3);
@@ -611,6 +676,6 @@ export class BodyRenderer {
     else if (a.kind === K_DOG) emitQuad(S, a.mj, a.look, a.basis, ANIMALS.dog, false, lod);
     else if (a.kind === K_ELE) emitElephant(S, a.mj, a.look, a.basis, lod);
     else if (a.kind === K_CHR) emitChariot(S, a, lod);
-    else if (a.kind === K_ENG) { if (a.T.sub === 'ram') emitRam(S, a, lod); else emitOnager(S, a, lod); }
+    else if (a.kind === K_ENG) { (ENGINE_MODELS[a.T.model] || (a.T.sub === 'ram' ? emitRam : emitOnager))(S, a, lod); }
   }
 }

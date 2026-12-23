@@ -11,7 +11,7 @@
 //     mercenaries, early cannon; the Ottoman Constantinople preset
 //     pairs against this era.
 import { W_SWORD, W_SPEAR, W_BOW, W_AXE, W_PIKE, W_XBOW, W_LANCE, W_HANDGUN, W_LONGBOW, W_CANNON, SH_SMALL, SH_ROUND } from '../anim/human.js';
-import { K_INF, K_CAV, K_ENG, P_ARROW, P_BULLET, registerNameSet } from '../sim/defs.js';
+import { K_INF, K_CAV, K_ENG, P_ARROW, P_BULLET, P_ROCK, registerNameSet } from '../sim/defs.js';
 import { L } from '../i18n.js';
 import { fieldArmy, castleSiege } from './deploy.js';
 import { eraLook, jit } from './look.js';
@@ -116,8 +116,8 @@ const TYPES_EU2 = {
   eu_squire: { kind: K_CAV, name: L('従騎士', 'Squire'), animal: 'horse', rider: W_SPEAR, hp: 200, riderHp: 120, max: 12.5, march: 3.5, accel: 4.2, turn: 2.1, radius: 0.62, ext: 0.62, mass: 610, chargeDist: 140, disc: 0.6 },
   eu_heavyinf: { kind: K_INF, name: L('重装歩兵', 'Men-at-arms'), weapon: W_SWORD, hp: 160, run: 5.0, march: 1.7, mass: 92, chargeDist: 40, disc: 0.75, radius: 0.34 },
   eu_xbow_e: { kind: K_INF, name: L('弩兵', 'Crossbowman'), weapon: W_XBOW, hp: 95, run: 5.2, march: 1.8, mass: 75, chargeDist: 0, disc: 0.5, radius: 0.32 },
-  eu_trebuchet: { kind: K_ENG, name: L('トレビュシェット', 'Trebuchet'), sub: 'onager', hp: 750, max: 0.6, march: 0.6, accel: 0.5, turn: 0.5, radius: 1.6, ext: 1.2, mass: 3400, crew: 5, range: 330, disc: 1 },
-  eu_siegetower: { kind: K_ENG, name: L('攻城塔', 'Siege tower'), sub: 'ram', hp: 2600, max: 1.0, march: 1.0, accel: 0.6, turn: 0.4, radius: 1.5, ext: 2.4, mass: 6000, crew: 8, disc: 1 },
+  eu_trebuchet: { kind: K_ENG, name: L('トレビュシェット', 'Trebuchet'), sub: 'onager', hp: 750, max: 0.6, march: 0.6, accel: 0.5, turn: 0.5, radius: 1.6, ext: 1.2, mass: 3400, crew: 5, range: 330, disc: 1, model: 'trebuchet', shot: { proj: P_ROCK, reload: [12, 15], breach: true } },
+  eu_siegetower: { kind: K_ENG, name: L('攻城塔', 'Siege tower'), sub: 'ram', hp: 2600, max: 1.0, march: 1.0, accel: 0.6, turn: 0.4, radius: 1.5, ext: 2.4, mass: 6000, crew: 8, disc: 1, model: 'tower' },
 };
 const WEAPONS_EU2 = {
   [W_LANCE]: { name: L('ランス', 'Lance'), reach: 2.6, dmg: [26, 48], atk: [1.0, 1.25], knock: 0.06, antiCav: 0.3, cap: 3, lance: true },
@@ -146,6 +146,7 @@ function deployEU2(b, st, team) {
       citadel: [['eu_knight', 5, 2, 22, 14, L('近衛騎士', 'Household knights'), { q: 0.9 }]]
     },
     attack: [
+      ['ram', 1, 1, 0, -14, L('破城槌', 'Battering ram'), { fixed: true }],
       ['eu_siegetower', 1, 1, -30, -6, L('攻城塔 I', 'Siege tower I'), { fixed: true }], ['eu_siegetower', 1, 1, 30, -6, L('攻城塔 II', 'Siege tower II'), { fixed: true }],
       ['eu_heavyinf', 16, 6, -44, -16, L('重装歩兵 I', 'Men-at-arms I'), { q: 0.7 }], ['eu_heavyinf', 16, 6, 44, -16, L('重装歩兵 II', 'Men-at-arms II'), { q: 0.7 }],
       ['eu_xbow_e', 18, 3, 0, -8, L('弩兵隊', 'Crossbowmen'), { q: 0.55 }],
@@ -161,7 +162,7 @@ export const europeMid = {
   id: 'europe-mid', name: L('欧州・中世盛期', 'High Medieval Europe'),
   factions: [{ name: L('フランス軍', 'French'), names: 'europe0' }, { name: L('帝国軍', 'Imperial Army'), names: 'europe1' }],
   types: TYPES_EU2, weapons: WEAPONS_EU2, shields: SH_EU, look: (team, role) => look(team, role, 'mid'),
-  scenario: deployEU2, arch: 'eu2', reskin: { siege: 'castle-eu' }, track: 'europe-mid',
+  scenario: deployEU2, arch: 'eu2', reskin: { siege: 'castle-eu' }, track: 'europe-mid', wallDrop: 'oil',
 };
 
 // ------------------------------------------------------------ EU3 late (Hundred Years War)
@@ -220,5 +221,5 @@ export const europeLate = {
   factions: [{ name: L('イングランド軍', 'English'), names: 'europe0' }, { name: L('フランス軍', 'French'), names: 'europe1' }],
   types: TYPES_EU3, weapons: WEAPONS_EU3, shields: SH_EU, look: (team, role) => look(team, role, 'late'),
   advancedArms: true,
-  scenario: deployEU3, arch: 'eu3', reskin: {}, track: 'europe-late',
+  scenario: deployEU3, arch: 'eu3', reskin: {}, track: 'europe-late', wallDrop: 'oil',
 };
