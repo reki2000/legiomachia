@@ -1,89 +1,112 @@
-// Architecture styles per era (render only — footprints, heights and
-// obstacles never change with the style; only colours, roof profiles,
-// tower caps and keep shapes do). The stage's style is resolved in
-// main.js: a reskin imposed by a pack scenario (a Japanese castle, a
-// Constantinople siege, a lake city...) brings that battlefield's
-// style; any other stage takes the active era selection (team 1's pack
-// in a dream match). Rome is the original look, unchanged.
+// Architecture styles per culture (render only — footprints, heights and
+// obstacles never change with the style). The stage's style is resolved in
+// main.js: a reskin imposed by a pack scenario (a Japanese castle, the walls of
+// Constantinople, a lake city...) brings that battlefield's style; any other
+// stage takes the active era selection (team 1's pack in a dream match).
 //
-// roofKind: 'pyramid' (the original 4-sided cone) | 'gable' (prism) |
-//           'hip' (wide pyramid over an eaves rim) | 'flat' (slab +
-//           parapet) | 'dome' (half-sphere)
-// towerCap: 'crenel' (original blocks) | 'flat' | 'cone' | 'dome' | 'hip'
-// keep:     null | 'tenshu' | 'stone' | 'dome' | 'pyramid' — the shape
-//           used for a render-only 'keep'/'tenshu' struct when the
-//           era deployment placed one behind the walls
-// band:     a coloured strip along the top of fort walls (tile bands,
-//           dancheong paint, red tile), or null
+// wall / wallS   fortress masonry colours and surface (build-kit M)
+// house / roof   wall and roof colours of ordinary buildings
+// timber / trim  framing timber; painted or dressed trim
+// homes          house builders (buildings.js), picked per house
+// ware / civic   warehouse builder; the settlement's one monumental building
+// parapet        battlement of walls and towers (fort.js)
+// tower / gate   tower body and cap; gatehouse
+// keep           citadel building for a render-only 'keep' / 'tenshu' struct
+// beacon / rig   harbour light; ship and boat type (fort.js, ships.js)
+// fence          low village walls
+import { M } from './build-kit.js';
+
+const rome = {
+  wall: [0x9a8f7a, 0x958a74, 0xa39884], wallS: M.block, house: [0xd8c4a0, 0xcfae86, 0xddd0b4], roof: [0xa8543a, 0xb2603f, 0x9a4c36],
+  timber: 0x6a4a2c, trim: 0x8c2f22, door: 0x5a3a1e, stone: 0xc8bfab,
+  homes: ['domus', 'domus', 'insula', 'cottage'], ware: 'horreum', civic: 'temple',
+  parapet: 'merlon', tower: 'roman', gate: 'roman', keep: null, beacon: 'pharos', rig: 'square', fence: 'stone',
+};
+const china = {
+  wall: [0x8f8d84, 0x8a877c, 0x99968c], wallS: M.brick, house: [0xe0d4ba, 0xd6c8aa, 0xe6dcc6], roof: [0x5b646b, 0x666f75, 0x535b62],
+  timber: 0x7a2a20, trim: 0x2f6a5a, door: 0x7a2020, stone: 0xa09a8c,
+  homes: ['siheyuan', 'siheyuan', 'chineseShop', 'chineseShop'], ware: 'chineseWare', civic: 'pagoda',
+  parapet: 'fine', tower: 'pavilion', gate: 'pavilion', keep: 'palace', beacon: 'pagoda', rig: 'junk', fence: 'plaster',
+};
+const byzantine = {
+  wall: [0xc2b394, 0xb9aa8a, 0xcabd9f], wallS: M.band, house: [0xcdb08a, 0xc3a27c, 0xd8c3a0], roof: [0xa65c40, 0x9c5439, 0xb0674a],
+  timber: 0x5e432c, trim: 0x9a5a44, door: 0x4a3826, stone: 0xc9bfa8, lead: 0x7f888c,
+  homes: ['byzHouse', 'byzHouse', 'insula'], ware: 'horreum', civic: 'byzChurch',
+  parapet: 'merlon', tower: 'roman', gate: 'golden', keep: 'hagia', beacon: 'pharos', rig: 'lateen', fence: 'stone',
+};
+
 export const ARCH = {
-  rome: {
-    wall: [0x9a8f7a, 0x958a74, 0xa39884], house: [0xc8b898, 0xb8a888, 0xd0c0a0],
-    roof: 0xa0503a, roofKind: 'pyramid', roofH: 1, towerCap: 'crenel', tower: 0x8c8270, band: null,
-    gateBody: null, gateDoor: 0x5a3a1e, tent: [0xd9cfae, 0xb8493a], tentKind: 'cone', keep: null,
-  },
-  japan: {
-    wall: [0x7d7a72, 0x76736b, 0x86837a], house: [0xe9e3d3, 0xdfd7c2, 0xefe9da],
-    roof: 0x2f333b, roofKind: 'hip', roofH: 1, towerCap: 'hip', tower: 0x6e6a62, band: 0x2f333b,
-    gateBody: 0x7d7a72, gateDoor: 0x2e2018, tent: [0xd9cfae, 0x8a2a20], tentKind: 'cone', keep: 'tenshu',
-  },
-  china: {
-    wall: [0x8f8d84, 0x8a877c, 0x99968c], house: [0xdccbaa, 0xd2bd96, 0xe4d2ae],
-    roof: 0x68727a, roofKind: 'hip', roofH: 1, towerCap: 'hip', tower: 0x807e76, band: 0xa33327,
-    gateBody: 0x8f8d84, gateDoor: 0x7a2020, tent: [0xd9cfae, 0x8a2a20], tentKind: 'cone', keep: null,
-  },
-  korea: {
-    wall: [0x8d8a80, 0x86837a, 0x96928a], house: [0xece5d3, 0xe2dac4, 0xf0ead9],
-    roof: 0x363c44, roofKind: 'hip', roofH: 1, towerCap: 'hip', tower: 0x7e7a70, band: 0x206a5e,
-    gateBody: 0x8d8a80, gateDoor: 0x5a3424, tent: [0xd9cfae, 0x2a4a8a], tentKind: 'cone', keep: null,
-  },
-  eu1: {
-    wall: [0x97866a, 0x8f8062, 0xa08c72], house: [0xa08055, 0x957950, 0xab8a5e],
-    roof: 0x77603a, roofKind: 'gable', roofH: 1.25, towerCap: 'flat', tower: 0x8f8062, band: null,
-    gateBody: null, gateDoor: 0x4a3420, tent: [0xcabf9e, 0x9a4a34], tentKind: 'cone', keep: null,
-  },
-  eu2: {
-    wall: [0xa49a86, 0x9d937f, 0xaca38f], house: [0xd3c6a6, 0xc9bb9c, 0xdbcdaf],
-    roof: 0x8a4a34, roofKind: 'gable', roofH: 1.1, towerCap: 'cone', tower: 0x9d937f, band: null,
-    gateBody: 0xa49a86, gateDoor: 0x4a3420, tent: [0xd9cfae, 0x3a5ac8], tentKind: 'cone', keep: 'stone',
-  },
-  eu3: {
-    wall: [0x99917e, 0x918972, 0xa1988a], house: [0xe2d8c0, 0xdccfb2, 0xe8ddc6],
-    roof: 0x474c56, roofKind: 'gable', roofH: 1.35, towerCap: 'cone', tower: 0x918972, band: null,
-    gateBody: 0x99917e, gateDoor: 0x3a2e20, tent: [0xd9cfae, 0x6a2a2a], tentKind: 'cone', keep: null,
-  },
-  mongol: {
-    wall: [0x9a8f7a, 0x958a74, 0xa39884], house: [0xb99a6c, 0xac8f60, 0xc4a476],
-    roof: 0x6e4e2e, roofKind: 'gable', roofH: 1, towerCap: 'flat', tower: 0x8c8270, band: null,
-    gateBody: null, gateDoor: 0x5a3a1e, tent: [0xe9e3d2, 0xdcd2ba], tentKind: 'ger', tentRoof: 0xc8b990, keep: null,
+  rome,
+  greece: {
+    ...rome, wall: [0xcfc8b4, 0xc7bfa9, 0xd8d1be], house: [0xefeade, 0xe7e1cf, 0xf4efe2], roof: [0xb06a48, 0xa85f3f, 0xba7552],
+    trim: 0x33567e, door: 0x6a4a2c, stone: 0xe6e0d0,
+    homes: ['pastas', 'pastas', 'cottage'], ware: 'stoa', civic: 'temple', tower: 'greek', gate: 'greek',
   },
   carthage: {
-    wall: [0xc9ae82, 0xc2a67a, 0xd0b68a], house: [0xdec096, 0xd4b78a, 0xe6ca9e],
-    roof: 0xcbb28a, roofKind: 'flat', roofH: 1, towerCap: 'crenel', tower: 0xc2a67a, band: null,
-    gateBody: 0xc9ae82, gateDoor: 0x5a4028, tent: [0xe0cda0, 0xb8493a], tentKind: 'cone', keep: null,
+    ...rome, wall: [0xc9ae82, 0xc2a67a, 0xd0b68a], house: [0xe0c69c, 0xd4b78a, 0xeadab8], roof: [0xcbb28a, 0xc2a880, 0xd4bd98],
+    timber: 0x6e5030, trim: 0x8a3a2a, door: 0x5a4028, stone: 0xd8c6a2,
+    homes: ['punic', 'punic', 'adobe'], ware: 'adobeWare', civic: 'punicTemple', parapet: 'round', tower: 'flat', gate: 'punic',
   },
-  greece: {
-    wall: [0xe0dac9, 0xd9d2bd, 0xe6e0cf], house: [0xefeade, 0xe7e1cf, 0xf4efe2],
-    roof: 0xa85438, roofKind: 'gable', roofH: 0.8, towerCap: 'flat', tower: 0xd9d2bd, band: 0xa85438,
-    gateBody: 0xe0dac9, gateDoor: 0x6a4a2c, tent: [0xe8e2d0, 0xa03a30], tentKind: 'cone', keep: null,
+  japan: {
+    wall: [0x7d7a72, 0x76736b, 0x86837a], wallS: M.rubble, house: [0xe9e3d3, 0xdfd7c2, 0xefe9da], roof: [0x3a3f47, 0x343941, 0x42474f],
+    thatch: [0x8a7550, 0x7d6a48, 0x957f59], timber: 0x3e2c20, trim: 0x9a3a28, door: 0x4a3424, stone: 0x86827a,
+    homes: ['minka', 'minka', 'machiya', 'machiya'], town: ['machiya', 'machiya', 'machiya', 'minka'], ware: 'kura', civic: 'shrine',
+    parapet: 'dobei', tower: 'yagura', gate: 'yaguramon', keep: 'tenshu', beacon: 'lantern', rig: 'sekibune', fence: 'bamboo',
   },
+  china1: { // Warring States - Han: rammed earth, no brick facing yet; que gate towers
+    ...china, wall: [0xb59c70, 0xac9367, 0xbda67b], wallS: M.earth, house: [0xc9ac7c, 0xbfa173, 0xd3b98c], roof: [0x747873, 0x6b6f6a, 0x7d817b],
+    timber: 0x5a3426, trim: 0x8a2a20, homes: ['siheyuan', 'chineseShop', 'cottage'], civic: 'chineseHall',
+  },
+  china,
+  china3: { ...china, wall: [0x7d8084, 0x777a7e, 0x868a8d], roof: [0x4e5a60, 0x59666b, 0x475157], trim: 0x2a5a7a },
+  korea: {
+    ...china, wall: [0x97917f, 0x8e8877, 0xa09a88], wallS: M.rubble, house: [0xe6dcc4, 0xdccfb2, 0xeee6d2], roof: [0x3f464d, 0x383f46, 0x474e55],
+    thatch: [0xa08c60, 0x957f54, 0xab976b], timber: 0x5e3a28, trim: 0x256e5e, door: 0x5a3424, stone: 0x9a9484,
+    homes: ['choga', 'choga', 'choga', 'hanok'], town: ['hanok', 'choga', 'hanok'], ware: 'hanok', civic: 'koreanHall',
+    parapet: 'coped', fence: 'stone', beacon: 'lantern',
+  },
+  eu1: { // timber and earth: ringwork ramparts, longhouses
+    wall: [0x7a5a3a, 0x705234, 0x846342], wallS: M.log, house: [0xa98a5e, 0x9c7e54, 0xb4966a], roof: [0x8c7748, 0x806b40, 0x978252],
+    timber: 0x553c24, trim: 0x8a4a2a, door: 0x4a3420, stone: 0x8a8474,
+    homes: ['longhouse', 'longhouse', 'wattle'], ware: 'timberBarn', civic: 'stave',
+    parapet: 'stake', tower: 'timber', gate: 'timber', keep: 'motte', beacon: 'timber', rig: 'longship', fence: 'wattle',
+  },
+  eu2: {
+    wall: [0xa49a86, 0x9d937f, 0xaca38f], wallS: M.block, house: [0xb8ac94, 0xaea088, 0xc4b89e], roof: [0x8f7a4e, 0x9a4e36, 0x857046],
+    timber: 0x5a4028, trim: 0x2f4f9a, door: 0x4a3420, stone: 0xa89e8a, slate: 0x5a5f68,
+    homes: ['cruck', 'cruck', 'stoneHouse'], ware: 'titheBarn', civic: 'romanesque',
+    parapet: 'merlon', tower: 'round', gate: 'twin', keep: 'donjon', beacon: 'square', rig: 'cog', fence: 'wattle',
+  },
+  eu3: {
+    wall: [0x99917e, 0x918972, 0xa1988a], wallS: M.block, house: [0xe4dac2, 0xdccfb0, 0xe9dfca], roof: [0x565b66, 0x4d525c, 0x8a4a36],
+    timber: 0x3e2c1e, trim: 0x7a2a2a, door: 0x3a2e20, stone: 0x9c9482, slate: 0x4a4f5a,
+    homes: ['halfTimber', 'halfTimber', 'halfTimber', 'cruck'], ware: 'titheBarn', civic: 'gothic',
+    parapet: 'machicolis', tower: 'round', gate: 'twin', keep: 'donjon', beacon: 'square', rig: 'cog', fence: 'stone',
+  },
+  mongol: {
+    ...china, wall: [0xb59f78, 0xac956e, 0xbda883], wallS: M.earth, house: [0xeae4d4, 0xe0d8c4, 0xf0ebdd], roof: [0xd8ceb6, 0xcfc4aa, 0xe0d8c4],
+    timber: 0x8a4a2a, trim: 0x2a5a8a, door: 0xa04a2a, homes: ['ger'], ware: 'chineseWare', civic: 'greatGer', fence: 'wattle', keep: null,
+  },
+  byzantine,
   ottoman: {
-    wall: [0xb3a58c, 0xab9e83, 0xbbae96], house: [0xdccaa6, 0xd2bf98, 0xe4d2b0],
-    roof: 0x6f777f, roofKind: 'dome', roofH: 1, towerCap: 'dome', tower: 0xab9e83, band: 0x6f777f,
-    gateBody: 0xb3a58c, gateDoor: 0x4a3826, tent: [0xd9cfae, 0x2a6a5a], tentKind: 'cone', keep: 'dome',
+    ...byzantine, house: [0xe2d4b4, 0xd2bf98, 0xc98f6c], wallS: M.block, wall: [0xb3a58c, 0xab9e83, 0xbbae96], trim: 0x2a6a5a,
+    homes: ['konak', 'konak', 'byzHouse'], civic: 'mosque', gate: 'ottoman', keep: 'mosque',
   },
   india: {
-    wall: [0xbb8060, 0xb2765a, 0xc48a66], house: [0xcf9a6e, 0xc68f63, 0xd8a878],
-    roof: 0x9a5a3c, roofKind: 'pyramid', roofH: 1, towerCap: 'dome', tower: 0xb2765a, band: 0x8a4a30,
-    gateBody: 0xbb8060, gateDoor: 0x54331e, tent: [0xe0c090, 0xa03a50], tentKind: 'cone', keep: null,
+    wall: [0xbb8060, 0xb2765a, 0xc48a66], wallS: M.block, house: [0xdcb48a, 0xd2a478, 0xe6c49c], roof: [0xc89468, 0xbe895e, 0xd2a076],
+    timber: 0x5e3a22, trim: 0xf0e4cc, door: 0x54331e, stone: 0xc89a72,
+    homes: ['haveli', 'haveli', 'adobe', 'mudHut'], ware: 'adobeWare', civic: 'shikhara',
+    parapet: 'kangura', tower: 'bastion', gate: 'rajput', keep: 'haveliPalace', beacon: 'square', rig: 'lateen', fence: 'stone', thatch: [0xa08a58, 0x94804f, 0xac9663],
   },
   aztec: {
-    wall: [0xa99a80, 0xa19179, 0xb2a48b], house: [0xbfb094, 0xb3a487, 0xcabda2],
-    roof: 0xa89878, roofKind: 'flat', roofH: 1, towerCap: 'flat', tower: 0xa19179, band: null,
-    gateBody: 0xa99a80, gateDoor: 0x4e3a24, tent: [0xd8c8a0, 0x8a6a30], tentKind: 'cone', keep: 'pyramid',
+    wall: [0xc9bda6, 0xbfb29a, 0xd4c9b4], wallS: M.plaster, house: [0xeee6d4, 0xe2d6bf, 0xf3eddf], roof: [0xe0d4bc, 0xd6c9b0, 0xe8dec8],
+    timber: 0x6a4a2c, trim: 0xa8382a, door: 0x4e3a24, stone: 0xb4a78e, thatch: [0xa38d58, 0x97814e, 0xaf9963],
+    homes: ['calli', 'calli', 'mudHut'], ware: 'calli', civic: 'teocalli',
+    parapet: 'stepped', tower: 'flat', gate: 'punic', keep: 'templo', beacon: 'teocalli', rig: 'canoe', fence: 'stone',
   },
 };
 // reskin keys set by era deployments -> the architecture they imply
 export const RESKIN_ARCH = {
-  castle: 'japan', 'castle-eu': 'eu2', constantinople: 'ottoman',
+  castle: 'japan', 'castle-eu': 'eu2', 'castle-cn': 'china3', 'castle-kr': 'korea', constantinople: 'byzantine',
   desert: 'carthage', lakecity: 'aztec', longship: 'eu1',
 };

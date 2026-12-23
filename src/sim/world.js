@@ -7,7 +7,7 @@ import { quadStride, eleStride, ANIMALS } from '../anim/quadruped.js';
 import { groundHeight } from '../terrain.js';
 import { F_LADDER } from './stage.js';
 import './ragdoll.js';
-import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, P_ARROW, P_JAV, P_STONE, P_BOLT, P_ROCK } from './defs.js';
+import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, P_ARROW, P_JAV, P_STONE, P_BOLT, P_ROCK, P_POT } from './defs.js';
 import './projectiles.js';
 import './mounts.js';
 import { Agent, Regiment, isActive, S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE } from './agent.js';
@@ -695,12 +695,12 @@ export class World {
     let tx = t.x, tz = t.z;
     const ty = t.y + (t.kind === K_INF ? 1.1 : 1.6);
     let theta = 0.5, v = 50;
-    const vLow = type === P_JAV ? 24 : type === P_STONE ? 46 : type === P_BOLT ? 72 : type === P_ROCK ? 45 : type === 5 ? 95 : 55;   // 5 = P_BULLET (flat and fast)
+    const vLow = type === P_JAV ? 24 : type === P_STONE ? 46 : type === P_BOLT ? 72 : type === P_ROCK ? 45 : type === P_POT ? 45 : type === 5 ? 95 : 55;   // 5 = P_BULLET (flat and fast)
     for (let it = 0; it < 2; it++) {
       const D = Math.max(1, Math.hypot(tx - ox, tz - oz));
       const H = ty - oy;
       if (high) {
-        theta = type === P_ROCK ? randRange(0.7, 0.85) : randRange(0.6, 0.8);
+        theta = type === P_ROCK || type === P_POT ? randRange(0.7, 0.85) : randRange(0.6, 0.8);
         const den = 2 * Math.cos(theta) ** 2 * (D * Math.tan(theta) - H);
         v = den > 0.1 ? Math.sqrt(G * D * D / den) : 40;
       } else {
@@ -712,12 +712,12 @@ export class World {
       tx = t.x + t.vx * T * 0.8; tz = t.z + t.vz * T * 0.8;
     }
     v = Math.min(v, 85) * randRange(0.97, 1.03);
-    const spread = type === P_ROCK ? 0.03 : high ? 0.035 : type === P_JAV ? 0.03 : 0.015;
+    const spread = type === P_ROCK || type === P_POT ? 0.03 : high ? 0.035 : type === P_JAV ? 0.03 : 0.015;
     const yaw = Math.atan2(tx - ox, tz - oz) + randRange(-1, 1) * spread / this.env.acc;
     theta += randRange(-1, 1) * 0.02 / this.env.acc;
     const h = v * Math.cos(theta);
     this.proj.spawn(ox, oy, oz, Math.sin(yaw) * h, v * Math.sin(theta), Math.cos(yaw) * h, team, type, dmgMul);
-    this.emit(type === P_ROCK ? 'onager' : type === P_STONE ? 'sling' : type === P_JAV ? 'javelin' : 'arrow');
+    this.emit(type === P_ROCK || type === P_POT ? 'onager' : type === P_STONE ? 'sling' : type === P_JAV ? 'javelin' : 'arrow');
     return theta;
   }
   aimPitch(a, t, high) {

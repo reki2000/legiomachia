@@ -22,6 +22,7 @@ import { Objective, MODES } from './sim/objective.js';
 import { Minimap } from './ui/minimap.js';
 import { L, LANG, setLangPref } from './i18n.js';
 import { translateDom } from './ui/i18n-dom.js';
+import { getSeed, setSeed } from './util.js';
 translateDom();
 
 const $ = id => document.getElementById(id);
@@ -121,8 +122,11 @@ if (world.factionNames) { $('fn0').textContent = world.factionNames[0]; $('fn1')
 world.command.setup();
 world.objective = new Objective(world, MODES[params.get('mode')] ? params.get('mode') : 'annihilate', world.builder);
 // built after the scenario: era deployments may reskin the stage (castle, tenshu, ...)
+// (they draw on the seeded PRNG for scatter: put its state back, so the look never moves the battle)
+const simSeed = getSeed();
 const terrain = buildTerrain(scene, stage);
 const stageR = new StageRenderer(scene, stage);
+setSeed(simSeed);
 $('sMode').value = world.objective.mode;
 world.auto[0] = true;   // own-side AI is always on; hand-ordered regiments still go manual and leave it
 {
@@ -205,6 +209,8 @@ const teamName = t => (world.factionNames || L(['軍団', '東方王国'], ['Leg
 const timeline = [];
 let lastIgniteT = -1e9;
 function noteTimeline(text) { timeline.push({ t: world.elapsed(), text }); if (timeline.length > 200) timeline.shift(); }
+const seen = new Set();
+const onceSeen = k => seen.has(k) || !seen.add(k);
 function onWorldEvent(type, data) {
   sound.event(type, data, camera);
   switch (type) {
@@ -230,6 +236,10 @@ function onWorldEvent(type, data) {
     case 'rubbleclear': { const s = L('瓦礫が除去され隘路が開通', 'The rubble is cleared, the pass is open'); log(s); noteTimeline(s); } break;
     case 'icecrack': { const s = L('氷が割れた', 'The ice cracks'); log(s); noteTimeline(s); } break;
     case 'galley': { const s = L('敵ガレー船が接舷', 'Enemy galley alongside'); banner(s, 3); noteTimeline(s); } break;
+    case 'bombard': if (!onceSeen('bombard')) banner(L('巨砲、城門を撃つ', 'The great bombard opens fire'), 3); break;
+    case 'trebuchet': if (data.atGate && !onceSeen('trebuchet')) { const s = L('投石機が城門を狙い撃つ', 'The trebuchets range in on the gate'); log(s); noteTimeline(s); } break;
+    case 'rocketvolley': if (!onceSeen('rocketvolley')) { const s = L('火車の一斉射', 'The hwacha looses its volley'); log(s); noteTimeline(s); } break;
+    case 'walldrop': if (!onceSeen('walldrop')) { const s = { stone: L('城壁から石が落とされる', 'Stones rain from the wall'), oil: L('城壁から煮え油が注がれる', 'Boiling oil pours from the wall'), fire: L('城壁から火罐が投げ落とされる', 'Fire pots fall from the wall') }[data.kind]; log(s); noteTimeline(s); } break;
     case 'ignite':
       // timeline only, throttled: a spreading fire would flood the list
       if (world.elapsed() - lastIgniteT >= 10) { lastIgniteT = world.elapsed(); noteTimeline(L('火災が発生した', 'Fire breaks out')); }

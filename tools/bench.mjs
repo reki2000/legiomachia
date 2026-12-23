@@ -8,6 +8,7 @@ import { Command } from '../src/sim/command.js';
 import { Objective } from '../src/sim/objective.js';
 import { setStage } from '../src/terrain.js';
 import { buildScenario } from '../src/scenario/scenario.js';
+import { applyEraTables, composeEra, eraById } from '../src/eras/index.js';
 const stageKind = process.argv[2] || 'field', size = process.argv[3] || 'M', secs = Number(process.argv[4] || 60);
 let t = performance.now();
 const stage = buildStage(stageKind, { S: 0.4, M: 1, L: 2.2, XL: 5, XXL: 10 }[size]);
@@ -16,6 +17,9 @@ const nav = new Nav(stage);
 console.log('stage+nav', (performance.now() - t).toFixed(0), 'ms');
 const w = new World(stage, nav); w.proj = new Projectiles();
 w.engineering = new Engineering(w); w.command = new Command(w);
+// ERA=japan for both sides, or ERA=mongol,china-late per side
+const eras = (process.env.ERA || 'rome').split(',').map(eraById);
+if (process.env.ERA) { applyEraTables(); composeEra(w, eras[0], eras[1] || eras[0]); }
 buildScenario(w, stageKind, size, Number(process.env.SEED || 7));
 w.command.setup();
 w.objective = new Objective(w, process.env.MODE || 'annihilate', w.builder);

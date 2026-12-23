@@ -9,7 +9,7 @@ import {
   SH_NONE, SH_RECT, SH_SMALL, SEAT_GROUND, ACT_NONE, ACT_ATTACK, ACT_BLOCK,
 } from '../anim/human.js';
 import { Ragdoll } from './ragdoll.js';
-import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, P_ROCK, P_JAV, P_BOLT } from './defs.js';
+import { WEAPONS, K_INF, K_CAV, K_ELE, K_CHR, K_DOG, K_ENG, P_ROCK, P_JAV, P_BOLT, P_POT, P_DROP, bursts } from './defs.js';
 import { PROJ } from './projectiles.js';
 import { computeMount, computeCrew } from './mounts.js';
 import { Agent, isActive, S_ALIVE, S_DOWN, S_GETUP, S_DEAD, S_GONE } from './agent.js';
@@ -139,7 +139,7 @@ export function missileHit(w, ax, ay, az, vx, vy, vz, team, type, dmgMul) {
         const top = 1.8 * t.st.scale;
         if (hy < 0 || hy > top) continue;
         if (Math.hypot(ax - t.x, az - t.z) > (type === P_ROCK ? 0.8 : 0.36)) continue;
-        if (type === P_ROCK) return 'rock';
+        if (bursts(type)) return 'rock';
         const l = Math.hypot(vx, vz) || 1;
         const dx = vx / l, dz = vz / l;
         const facing = -(Math.sin(t.heading) * dx + Math.cos(t.heading) * dz);
@@ -169,7 +169,7 @@ export function missileHit(w, ax, ay, az, vx, vy, vz, team, type, dmgMul) {
       if (d > t.radius + 0.1) continue;
       const topH = t.kind === K_ELE ? 5.2 : t.kind === K_CAV ? (t.T.animal === 'camel' ? 3.2 : 2.5) : t.kind === K_DOG ? 0.8 : t.kind === K_ENG ? 3.2 : 2.4;
       if (hy < 0 || hy > topH) continue;
-      if (type === P_ROCK) return 'rock';
+      if (bursts(type)) return 'rock';
       if (t.kind === K_ENG) {
         if (rand() < 0.93) { if (w.fx) w.fx.sparks(ax, ay, az, 1); return 'shield'; }
         const alive = t.crew.map((c, i) => (c.alive ? i : -1)).filter(i => i >= 0);
@@ -191,8 +191,8 @@ export function missileHit(w, ax, ay, az, vx, vy, vz, team, type, dmgMul) {
     }
     return null;
   }
-export function rockImpact(w, x, y, z, vx, vz) {
-    const R = PROJ[P_ROCK].splash;
+export function rockImpact(w, x, y, z, vx, vz, team, type = P_ROCK) {
+    const P = PROJ[type], R = P.splash, rock = type === P_ROCK;
     const n = w.query(x, z, R + 1);
     const A = w.agents, q = w.qbuf;
     const hit = [];
@@ -204,21 +204,22 @@ export function rockImpact(w, x, y, z, vx, vz) {
       const f = 1 - d / R;
       const nx = d > 0.01 ? dx / d : 0, nz = d > 0.01 ? dz / d : 0;
       if (t.kind === K_INF) {
-        t.hp -= randRange(60, 150) * f;
+        t.hp -= (rock ? randRange(60, 150) : randRange(P.dmg[0], P.dmg[1])) * f;
         const bvx = nx * 7 * f + vx * 0.08, bvz = nz * 7 * f + vz * 0.08;
         if (t.hp <= 0) { w.killInf(t, bvx, 3 * f + 1, bvz, 0, 0, 0, -0.3); w.emit('death', t); }
         else w.knockDown(t, bvx, 3 * f + 1, bvz, -0.3);
-      } else w.damageMount(t, randRange(60, 160) * f, nx, nz);
+      } else w.damageMount(t, (rock ? randRange(60, 160) : randRange(P.dmg[0], P.dmg[1])) * f, nx, nz);
     }
     const st = w.stage;
     for (const g of st.gates) {
-      if (!g.alive) continue;
+      if (!g.alive || type === P_DROP) continue;
       if (x > g.x0 - 3 && x < g.x1 + 3 && z > g.z0 - 3 && z < g.z1 + 3) {
-        g.hp -= randRange(80, 160);
+        g.hp -= rock ? randRange(80, 160) : randRange(40, 80);
         if (g.hp <= 0 && w.engineering) w.engineering.breakGate(g);
       }
     }
-    if (w.fire && rand() < 0.45) w.fire.ignite(x, z, 5);
+    if (w.fire && type !== P_DROP && (type === P_POT || !w.fire.incendiaryOnly) && rand() < (type === P_POT ? 0.8 : 0.45)) w.fire.ignite(x, z, 5);
+    if (type === P_POT) { if (w.fx) w.fx.fireBurst(x, y + 0.3, z, 22); w.emit('firepot', { x, z }); return; }
     if (w.fx) { w.fx.dustBurst(x, y + 0.3, z, 16, 2.2); if (st.hasWater && st.WL > y - 0.2) w.fx.splash(x, st.WL, z, 12); }
     w.spawnDebris(x, y + 0.4, z, 5, 0.25, st.floorAt(x, z) > 3 ? 0x8a8478 : 0x6a5a40);
     w.emit('rock', { x, z });

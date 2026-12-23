@@ -111,5 +111,5 @@ export const japan = {
   id: 'japan', name: L('戦国日本', "Sengoku Japan"),
   factions: [{ name: L('織田軍', "Oda Army"), names: 'japan0' }, { name: L('武田軍', "Takeda Army"), names: 'japan1' }],
   types: TYPES, weapons: WEAPONS, shields: SHIELDS, look,
-  scenario: deploy, arch: 'japan', reskin: { siege: 'castle' }, track: 'japan',
+  scenario: deploy, arch: 'japan', paddies: true, reskin: { siege: 'castle' }, track: 'japan',
 };

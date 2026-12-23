@@ -8,10 +8,10 @@
 //   china-late (Song–Ming): gunpowder — fire lances, rocket arrows,
 //     hand cannon, counterweight trebuchets; presets vs the Mongols.
 import { W_SWORD, W_SPEAR, W_PIKE, W_XBOW, W_FIRELANCE, W_CANNON, W_FIREBOW, SH_SMALL, SH_ROUND, SH_NONE } from '../anim/human.js';
-import { K_INF, K_CAV, K_CHR, K_ENG, P_BULLET, P_FIREARROW, registerNameSet } from '../sim/defs.js';
+import { K_INF, K_CAV, K_CHR, K_ENG, P_BULLET, P_FIREARROW, P_POT, registerNameSet } from '../sim/defs.js';
 import { FireSystem } from '../sim/fire.js';
 import { L } from '../i18n.js';
-import { fieldArmy } from './deploy.js';
+import { castleSiege, fieldArmy } from './deploy.js';
 import { eraLook, jit } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
@@ -75,7 +75,7 @@ export const chinaEarly = {
   id: 'china-early', name: L('中国・戦国〜漢', 'China (Warring States–Han)'),
   factions: [{ name: L('漢軍', 'Han'), names: 'china0' }, { name: L('楚軍', 'Chu'), names: 'china1' }],
   types: TYPES_EARLY, weapons: {}, shields: SHIELDS_CN, look,
-  scenario: deployEarly, arch: 'china', reskin: {}, track: 'china-early',
+  scenario: deployEarly, arch: 'china1', reskin: {}, track: 'china-early',
 };
 
 // ------------------------------------------------------------ CN2 mid (adds to early)
@@ -136,7 +136,7 @@ export const chinaMid = {
   id: 'china-mid', name: L('中国・三国〜唐', 'China (Three Kingdoms–Tang)'),
   factions: [{ name: L('魏軍', 'Wei'), names: 'china0' }, { name: L('呉軍', 'Wu'), names: 'china1' }],
   types: TYPES_MID, weapons: WEAPONS_MID, shields: SHIELDS_CN, look,
-  scenario: deployMid, stageHook: redCliffs, arch: 'china', reskin: {}, track: 'china-mid',
+  scenario: deployMid, stageHook: redCliffs, arch: 'china', paddies: true, reskin: {}, track: 'china-mid', incendiary: true,
 };
 
 // ------------------------------------------------------------ CN3 late (adds to mid)
@@ -144,7 +144,7 @@ const TYPES_LATE = {
   ...TYPES_MID,
   cn_firelance: { kind: K_INF, name: L('火槍兵', 'Fire-lancer'), weapon: W_FIRELANCE, hp: 100, run: 5.3, march: 1.8, mass: 74, chargeDist: 0, disc: 0.55, radius: 0.32 },
   cn_cannon: { kind: K_INF, name: L('火砲隊', 'Hand cannon'), weapon: W_CANNON, hp: 95, run: 4.6, march: 1.6, mass: 80, chargeDist: 0, disc: 0.6, radius: 0.32 },
-  cn_trebuchet: { kind: K_ENG, name: L('回回砲', 'Counterweight trebuchet'), sub: 'onager', hp: 700, max: 0.6, march: 0.6, accel: 0.5, turn: 0.5, radius: 1.5, ext: 1.1, mass: 3200, crew: 5, range: 320, disc: 1 },
+  cn_trebuchet: { kind: K_ENG, name: L('回回砲', 'Counterweight trebuchet'), sub: 'onager', hp: 700, max: 0.6, march: 0.6, accel: 0.5, turn: 0.5, radius: 1.5, ext: 1.1, mass: 3200, crew: 5, range: 320, disc: 1, model: 'trebuchet', shot: { proj: P_POT, mix: 0.45, reload: [11, 14], breach: true } },
 };
 const WEAPONS_LATE = {
   [W_FIRELANCE]: { name: L('火槍', 'Fire lance'), reach: 1.6, dmg: [16, 30], atk: [0.9, 1.1], knock: 0.03, cap: 2, gun: true, ranged: { proj: P_BULLET, range: 30, dur: 1.0, reload: 7 } },
@@ -165,16 +165,38 @@ const ROSTER_LATE = [
   ['cn_trebuchet', 2, 1, 0, -104, L('回回砲', 'Trebuchets'), { wing: WING.Res, role: 'reserve', fixed: true }],
   ['wagon', 1, 1, -34, -108, L('輜重車', 'Supply wagon'), { wing: WING.Res, role: 'reserve', fixed: true }],
 ];
+// Xiangyang: counterweight trebuchets throw stones and thunder-crash bombs at the
+// outer gate; the walls answer with crossbows, fire arrows and bombs of their own
 function deployLate(b, st, team) {
-  if (st.kind !== 'field') return false;
-  fieldArmy(b, team, ROSTER_LATE);
-  return true;
+  if (st.kind === 'field') { fieldArmy(b, team, ROSTER_LATE); return true; }
+  if (st.kind === 'siege') return castleSiege(b, st, team, {
+    reskin: 'castle-cn', keep: 'keep', keepH: 14,
+    wall: [['cn_rxbow', 18, -60, L('城壁連弩隊 西', 'Wall repeating crossbows west')], ['cn_firebow', 14, 0, L('城壁火箭隊', 'Wall rocket archers')], ['cn_rxbow', 18, 60, L('城壁連弩隊 東', 'Wall repeating crossbows east')], ['cn_ge', 16, -30, L('城壁戈兵 西', 'Wall dagger-axes west')], ['cn_ge', 16, 30, L('城壁戈兵 東', 'Wall dagger-axes east')]],
+    inside: [['cn_heavy', 12, 5, -6, 16, L('城内重装歩兵', 'Garrison heavy infantry'), { q: 0.7 }], ['cn_firelance', 14, 4, 14, 40, L('城内火槍隊', 'Garrison fire-lancers'), { q: 0.55 }]],
+    extra: {
+      wall2: [['cn_rxbow', 14, -30, L('内城連弩隊', 'Inner wall repeating crossbows')], ['cn_firebow', 12, 40, L('内城火箭隊', 'Inner wall rocket archers')]],
+      bailey: [['cn_heavy', 12, 4, 0, 16, L('内城歩兵', 'Inner city infantry'), { q: 0.65 }]],
+      citadelWall: [['cn_rxbow', 12, -18, L('宮城弩兵', 'Palace crossbows')]],
+      citadel: [['cn_heavy', 9, 4, 22, 14, L('親衛隊', 'Palace guard'), { q: 0.85 }]]
+    },
+    attack: [
+      ['cn_trebuchet', 3, 1, 0, -60, L('回回砲', 'Counterweight trebuchets'), { fixed: true }],
+      ['ram', 1, 1, 0, -4, L('破城槌', 'Battering ram'), { fixed: true }],
+      ['cn_heavy', 16, 6, -44, -16, L('重装歩兵 I', 'Heavy infantry I'), { q: 0.7 }], ['cn_heavy', 16, 6, 44, -16, L('重装歩兵 II', 'Heavy infantry II'), { q: 0.7 }],
+      ['cn_ge', 18, 6, 0, -22, L('戈兵', 'Dagger-axes'), { q: 0.55 }],
+      ['cn_firelance', 14, 3, -24, -40, L('火槍隊', 'Fire-lancers'), { q: 0.6 }],
+      ['cn_rxbow', 18, 3, -56, -4, L('連弩隊', 'Repeating crossbows'), { q: 0.55 }], ['cn_firebow', 16, 3, 56, -4, L('火箭隊', 'Rocket archers'), { q: 0.5 }],
+      ['engineer', 10, 2, -32, -32, L('雲梯隊 I', 'Cloud ladder crew I'), { q: 0.6 }], ['engineer', 10, 2, 32, -32, L('雲梯隊 II', 'Cloud ladder crew II'), { q: 0.6 }],
+      ['cn_hcav', 7, 3, -120, -46, L('重騎兵', 'Heavy cavalry'), { role: 'reserve', q: 0.75 }],
+    ],
+  });
+  return false;
 }
-deployLate.handles = st => st.kind === 'field';
+deployLate.handles = st => st.kind === 'field' || (st.kind === 'siege' && !!st.rings); // castle deploy needs the concentric rings (not wallpass)
 
 export const chinaLate = {
   id: 'china-late', name: L('中国・宋〜元明', 'China (Song–Ming)'), advancedArms: true,
   factions: [{ name: L('宋軍', 'Song'), names: 'china0' }, { name: L('明軍', 'Ming'), names: 'china1' }],
   types: TYPES_LATE, weapons: WEAPONS_LATE, shields: SHIELDS_CN, look,
-  scenario: deployLate, arch: 'china', reskin: {}, track: 'china-late',
+  scenario: deployLate, arch: 'china3', paddies: true, reskin: { siege: 'castle-cn' }, track: 'china-late', wallDrop: 'fire', incendiary: true,
 };

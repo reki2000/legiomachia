@@ -656,7 +656,7 @@ export class CameraRig extends CameraEvents {
       const th = st.terrain(x, z);
       const fh = st.floorAt ? st.floorAt(x, z) : th;
       const fl = st.flagAt ? st.flagAt(x, z) : 0;
-      const extra = (fl & STRUCT) ? 2.4 : 1.2;
+      const extra = (fl & F_TOWER) ? 5.5 : (fl & STRUCT) ? 2.4 : 1.2; // towers carry roofs above their floor
       return Math.max(th, fh) + extra;
     };
     // Keep the camera itself clear of walls, towers, merlons, and house roofs (2.2 m halo)

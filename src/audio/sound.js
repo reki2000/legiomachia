@@ -139,6 +139,11 @@ export class Sound {
       case 'reinforce': if (this.music) this.music.stinger('reinforce'); break;
       case 'bridge': this.noiseBurst(1.0, 2.0, 200, 0.5, 'lowpass'); break;
       case 'rock': if (this.allow('rock', 2)) this.noiseBurst(g * 1.4, 0.5, 90, 0.7, 'lowpass'); break;
+      case 'bombard': if (this.allow('bombard', 1)) { this.noiseBurst(g * 2.2, 1.6, 60, 0.6, 'lowpass'); this.noiseBurst(g, 0.25, 500, 0.7, 'lowpass'); } break;
+      case 'rocketvolley': if (this.allow('rockets', 1)) this.noiseBurst(g * 1.2, 1.8, 1900, 0.8, 'bandpass', 0.3); break;
+      case 'trebuchet': if (this.allow('onager', 1)) this.noiseBurst(g, 0.5, 180, 1, 'lowpass'); break;
+      case 'firepot': if (this.allow('firepot', 2)) { this.noiseBurst(g * 1.3, 0.6, 130, 0.7, 'lowpass'); this.noiseBurst(g * 0.5, 0.9, 1600, 0.6, 'bandpass'); } break;
+      case 'walldrop': if (data.kind === 'oil' && this.allow('oil', 1)) this.noiseBurst(g * 0.7, 1.2, 3200, 0.6, 'highpass', 0.2); break;
       case 'onager': if (this.allow('onager', 1)) this.noiseBurst(g * 0.8, 0.25, 250, 1.2); break;
       case 'sling': if (this.allow('sling', 2)) this.noiseBurst(g * 0.25, 0.15, 1800, 3); break;
       case 'javelin': if (this.allow('jav', 2)) this.noiseBurst(g * 0.3, 0.3, 900, 2, 'bandpass'); break;

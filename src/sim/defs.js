@@ -9,7 +9,9 @@ import { rand, randNormal, clamp } from '../util.js';
 import { EN, L } from '../i18n.js';
 
 export const K_INF = 0, K_CAV = 1, K_ELE = 2, K_CHR = 3, K_DOG = 4, K_ENG = 5;
-export const P_ARROW = 0, P_JAV = 1, P_STONE = 2, P_BOLT = 3, P_ROCK = 4, P_BULLET = 5, P_FIREARROW = 6;
+export const P_ARROW = 0, P_JAV = 1, P_STONE = 2, P_BOLT = 3, P_ROCK = 4, P_BULLET = 5, P_FIREARROW = 6, P_POT = 7, P_DROP = 8;
+// missiles that burst where they land (World.rockImpact)
+export const bursts = p => p === P_ROCK || p === P_POT || p === P_DROP;
 
 // reach in metres beyond body radii; dmg range; attack duration range
 export const WEAPONS = {

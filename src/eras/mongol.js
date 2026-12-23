@@ -3,12 +3,13 @@
 // strengthened, plus a new regiment-level FEIGNED RETREAT (defs flag
 // `feigned` -> Regiment.feigned -> Command.kiteRegiments): they keep
 // 48-70 m off the nearest enemy and fall back shooting, luring
-// pursuers out of formation. Siege engineers borrow the onager.
+// pursuers out of formation. Before a wall they bring the Muslim
+// engineers' counterweight trebuchets and fire pots.
 import { W_SPEAR, W_SWORD, W_BOW, SH_ROUND, SH_NONE } from '../anim/human.js';
-import { K_CAV, K_ENG, registerNameSet } from '../sim/defs.js';
+import { K_CAV, K_ENG, P_POT, registerNameSet } from '../sim/defs.js';
 import { rand } from '../util.js';
 import { L } from '../i18n.js';
-import { fieldArmy } from './deploy.js';
+import { castleSiege, fieldArmy } from './deploy.js';
 import { eraLook } from './look.js';
 import { WING } from '../scenario/scenario-builder.js';
 
@@ -32,7 +33,7 @@ const TYPES_MG = {
   mg_lightcav: { kind: K_CAV, name: L('軽騎兵', 'Light horse archer'), animal: 'horse', rider: W_BOW, hcav: true, hp: 150, riderHp: 95, max: 14, march: 3.8, accel: 4.8, turn: 2.4, radius: 0.6, ext: 0.6, mass: 540, chargeDist: 140, disc: 0.6, feigned: true },
   mg_lancer: { kind: K_CAV, name: L('槍騎兵', 'Mongol lancer'), animal: 'horse', rider: W_SPEAR, hp: 210, riderHp: 125, max: 12.5, march: 3.4, accel: 4.2, turn: 2.0, radius: 0.63, ext: 0.63, mass: 640, chargeDist: 150, disc: 0.7 },
   mg_heavy: { kind: K_CAV, name: L('重騎兵', 'Heavy cavalry'), animal: 'horse', rider: W_SWORD, barding: true, hp: 310, riderHp: 160, max: 11, march: 3.2, accel: 3.6, turn: 1.8, radius: 0.65, ext: 0.64, mass: 800, chargeDist: 130, disc: 0.8 },
-  mg_engineer: { kind: K_ENG, name: L('攻城技術者', 'Siege engine'), sub: 'onager', hp: 600, max: 0.7, march: 0.7, accel: 0.5, turn: 0.5, radius: 1.5, ext: 1.1, mass: 3000, crew: 5, range: 300, disc: 1 },
+  mg_engineer: { kind: K_ENG, name: L('攻城技術者', 'Siege engine'), sub: 'onager', hp: 600, max: 0.7, march: 0.7, accel: 0.5, turn: 0.5, radius: 1.5, ext: 1.1, mass: 3000, crew: 5, range: 300, disc: 1, model: 'trebuchet', shot: { proj: P_POT, mix: 0.4, reload: [11, 14], breach: true } },
 };
 const SH_MG = { mg_harcher: SH_NONE, mg_lightcav: SH_NONE, mg_lancer: SH_ROUND, mg_heavy: SH_ROUND };
 const ROSTER_MG = [
@@ -47,9 +48,28 @@ const ROSTER_MG = [
 ];
 function deployMongol(b, st, team) {
   if (st.kind === 'field') { fieldArmy(b, team, ROSTER_MG); return true; }
+  if (st.kind === 'siege') return castleSiege(b, st, team, {
+    keep: 'keep', keepH: 12,
+    wall: [['archer', 20, -60, L('城壁弓兵 西', 'Wall archers west')], ['spear', 16, 0, L('城壁守備隊', 'Wall garrison')], ['archer', 20, 60, L('城壁弓兵 東', 'Wall archers east')]],
+    inside: [['mg_lancer', 7, 3, -10, 18, L('城内槍騎兵', 'Garrison lancers'), { q: 0.7 }], ['sword', 14, 5, 16, 40, L('城内歩兵', 'Garrison infantry'), { q: 0.55 }]],
+    extra: {
+      wall2: [['archer', 14, -30, L('内城弓兵 西', 'Inner wall archers west')], ['archer', 14, 40, L('内城弓兵 東', 'Inner wall archers east')]],
+      bailey: [['sword', 12, 4, 0, 16, L('内城歩兵', 'Inner wall infantry'), { q: 0.55 }]],
+      citadelWall: [['archer', 12, -18, L('本営弓兵', 'Citadel archers')]],
+      citadel: [['spear', 9, 4, 22, 14, L('親衛隊', 'Keshig'), { q: 0.8 }]]
+    },
+    attack: [
+      ['mg_engineer', 3, 1, 0, -60, L('回回砲', 'Counterweight trebuchets'), { fixed: true }],
+      ['ram', 1, 1, 0, -4, L('破城槌', 'Battering ram'), { fixed: true }], ['ram', 1, 1, 26, -10, L('破城槌 II', 'Battering ram II'), { fixed: true }],
+      ['sword', 16, 6, -44, -16, L('徴募歩兵 I', 'Levied infantry I'), { q: 0.55 }], ['sword', 16, 6, 44, -16, L('徴募歩兵 II', 'Levied infantry II'), { q: 0.55 }], ['spear', 18, 6, 0, -24, L('徴募槍兵', 'Levied spearmen'), { q: 0.5 }],
+      ['archer', 20, 3, -54, -4, L('徒歩弓兵', 'Foot archers'), { q: 0.6 }], ['archer', 20, 3, 54, -4, L('徒歩弓兵 II', 'Foot archers II'), { q: 0.6 }],
+      ['engineer', 10, 2, -30, -32, L('梯子隊 I', 'Ladder crew I'), { q: 0.6 }], ['engineer', 10, 2, 30, -32, L('梯子隊 II', 'Ladder crew II'), { q: 0.6 }],
+      ['mg_harcher', 10, 3, -116, -44, L('弓騎兵', 'Horse archers'), { role: 'reserve', q: 0.7 }], ['mg_heavy', 7, 3, 116, -44, L('重騎兵', 'Heavy cavalry'), { role: 'reserve', q: 0.8 }],
+    ],
+  });
   return false;
 }
-deployMongol.handles = st => st.kind === 'field';
+deployMongol.handles = st => st.kind === 'field' || (st.kind === 'siege' && !!st.rings); // castle deploy needs the concentric rings (not wallpass)
 
 // The Genko (1274/1281): when a Mongol pack meets Japan on a landing
 // stage, a typhoon arrives late in the battle — missile accuracy
@@ -76,5 +96,5 @@ export const mongol = {
   id: 'mongol', name: L('モンゴル', 'Mongols'),
   factions: [{ name: L('モンゴル軍', 'Mongols'), names: 'mongol0' }, { name: L('草原連合', 'Steppe Coalition'), names: 'mongol0' }],
   types: TYPES_MG, weapons: {}, shields: SH_MG, look,
-  scenario: deployMongol, stageHook: kamikaze, arch: 'mongol', reskin: {}, track: 'mongol',
+  scenario: deployMongol, stageHook: kamikaze, arch: 'mongol', reskin: {}, track: 'mongol', incendiary: true,
 };
