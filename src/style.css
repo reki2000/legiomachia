@@ -235,3 +235,13 @@ label select { color: var(--ink); }
 #advFold summary { display: inline-block; list-style: none; padding: 6px; }
 #advFold summary::-webkit-details-marker { display: none; }
 #advFold[open] summary { color: var(--accent); }
+
+/* the GPU in use, bottom right at the end of the control bar; its menu opens upwards */
+#gpu { position: absolute; right: 8px; bottom: 0; z-index: 30; pointer-events: auto; text-align: right; }
+#gpu > button { max-width: min(320px, calc(100vw - 298px)); min-height: 40px; padding: 0 2px; border: 0; background: none; font-size: 10px; color: var(--ink); opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gpu > button:hover, #gpu > button[aria-expanded="true"] { opacity: 1; color: var(--accent); }
+#gpu > div { position: absolute; right: 0; bottom: 100%; width: min(290px, calc(100vw - 16px)); padding: 8px 12px; background: rgba(10, 9, 7, 0.94); border-radius: 6px; font-size: 12px; line-height: 1.5; text-align: left; }
+#gpu p { margin: 4px 0; opacity: 0.75; }
+#gpu p.on { opacity: 1; color: var(--accent); }
+#gpu > div button { display: block; width: 100%; min-height: 40px; margin: 4px 0; padding: 6px 8px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.08); text-align: left; white-space: normal; }
+@media (max-width: 700px) { #gpu > button { white-space: normal; line-height: 1.25; text-align: right; } }

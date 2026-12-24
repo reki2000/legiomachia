@@ -342,6 +342,17 @@ try {
       assertNoOverlap(boxes390, '390x844');
       await cdp2.shot(SHOT_LAYOUT_390);
       pass(`screenshot: ${SHOT_LAYOUT_390}`);
+      // the GPU label keeps clear of the bar's buttons, and its menu answers
+      const gpu = await p2.evaluate(async () => {
+        const b = document.querySelector('#gpu > button'), r = b.getBoundingClientRect();
+        const clear = [...document.querySelectorAll('#controls > *')].every(e => { const q = e.getBoundingClientRect(); return !q.width || q.right <= r.left + 1; });
+        b.click();
+        for (let i = 0; i < 100 && !document.querySelector('#gpu p.on'); i++) await new Promise(f => setTimeout(f, 50));
+        const menu = document.querySelector('#gpu > div').textContent; b.click();
+        return { name: b.textContent, w: r.width, clear, menu, closed: document.querySelector('#gpu > div').hidden };
+      });
+      if (/WebGL2/.test(gpu.name) && gpu.w > 40 && gpu.clear && /✓/.test(gpu.menu) && gpu.closed) pass(`(f) GPU label: "${gpu.name}"`);
+      else fail(`(f) GPU label: ${JSON.stringify(gpu)}`);
       // (f2) one-finger pan moves the camera target
       const rig0 = await p2.evaluate(() => { const r = window.__battle.rig; return { x: r.target.x, z: r.target.z, dist: r.dist, yaw: r.yaw }; });
       await touch('touchStart', [{ x: 300, y: 500, id: 2 }]);
