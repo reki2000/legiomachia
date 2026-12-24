@@ -1,3 +1,4 @@
+import { gpuPref, installGpu } from './ui/gpu.js';
 import { installPanels } from './ui/panels.js';
 import * as THREE from 'three';
 import { buildTerrain, setStage } from './terrain.js';
@@ -52,7 +53,7 @@ $('stageTitle').innerHTML = '<span class="appName">' + L('古代会戦シミュ�
 
 // ------------------------------------------------------------------ renderer
 const container = $('app');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: gpuPref() });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
@@ -302,6 +303,7 @@ function buildShareURL() {
 const reload = () => { location.href = buildShareURL(); };
 for (const id of ['sSize', 'sStage', 'sMode', 'sSeed', 'sEra', 'sEra0', 'sEra1']) $(id).onchange = reload;
 $('bReset').onclick = reload;
+installGpu($('gpu'), renderer.getContext(), reload);
 // tapping the battlefield's name opens the same stage list (a clear select lies over the name)
 $('sStageTop').innerHTML = $('sStage').innerHTML; $('sStageTop').value = stageKind;
 $('sStageTop').onchange = e => { $('sStage').value = e.target.value; reload(); };
