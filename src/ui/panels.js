@@ -1,40 +1,38 @@
-// Install at the original bootstrap point; no DOM access during import.
-import { L } from '../i18n.js';
+// The dock's toggles. One drawer (army list or settings) is open at a time and the map is on or off;
+// the same dock button, the drawer's own close button and Escape all close it.
+const KEY = 'legioHud', DRAWERS = { army: ['armyPanel', 'bArmy'], settings: ['settingsPanel', 'bMore'] };
 
 export function installPanels($) {
-  const PANEL_DEFS = L([['status', '状態'], ['controls', '操作'], ['tree', '編成'], ['selPanel', '選択'], ['soldier', '兵士'], ['minimapPanel', '地図'], ['perfHud', '性能']], [['status', 'Status'], ['controls', 'Controls'], ['tree', 'Army'], ['selPanel', 'Selection'], ['soldier', 'Soldier'], ['minimapPanel', 'Map'], ['perfHud', 'Perf']]);
-  let panelState = {};
-  try { panelState = JSON.parse(localStorage.getItem('legioPanels') || '{}'); } catch (e) { panelState = {}; }
-  if (!localStorage.getItem('legioPanels') && (window.innerWidth <= 700 || window.innerHeight <= 500)) panelState.tree = 1;
-  function applyPanels() {
-    const L = $('launcher');
-    L.innerHTML = '';
-    for (const [id, label] of PANEL_DEFS) {
-      const el = $(id);
-      const closed = !!panelState[id];
-      el.classList.toggle('pclosed', closed);
-      if (closed) {
-        const b = document.createElement('button');
-        b.textContent = label;
-        b.onclick = () => { delete panelState[id]; savePanels(); applyPanels(); };
-        L.appendChild(b);
-      }
+  const compact = window.matchMedia('(max-width: 900px), (max-height: 500px)');
+  let saved = {}, open = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* blocked or damaged: defaults */ }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* ignore */ } };
+  function show(name) {
+    open = name;
+    for (const [id, [panel, button]] of Object.entries(DRAWERS)) {
+      $(panel).hidden = id !== name;
+      $(button).setAttribute('aria-expanded', String(id === name));
     }
-    L.hidden = !L.children.length;
-    // a closed perf HUD must not leave the selection panel floating high
-    $('hud').classList.toggle('perf-on', $('cPerf').checked && !panelState.perfHud);
   }
-  function savePanels() { try { localStorage.setItem('legioPanels', JSON.stringify(panelState)); } catch (e) {} }
-  function ensurePanelButton(id) {
-    const el = $(id);
-    if (!el || el.querySelector(':scope > .pClose')) return;
-    const b = document.createElement('button');
-    b.className = 'pClose'; b.textContent = '×'; b.title = L('閉じる', 'Close');
-    b.onclick = () => { panelState[id] = 1; savePanels(); applyPanels(); };
-    el.appendChild(b);
-  }
-  for (const [id] of PANEL_DEFS) ensurePanelButton(id);
-  applyPanels();
-
-  return { ensurePanelButton };
+  // the army list is remembered on wide screens only: on a phone it would cover the field at every start
+  const toggle = name => {
+    const next = open === name ? null : name;
+    if (!compact.matches && name === 'army') { saved.army = next === 'army'; save(); }
+    show(next);
+  };
+  const showMap = () => { $('minimapPanel').hidden = saved.map === false; $('bMap').setAttribute('aria-pressed', String(saved.map !== false)); };
+  $('bArmy').onclick = () => toggle('army');
+  $('bMore').onclick = () => toggle('settings');
+  $('bMap').onclick = () => { saved.map = saved.map === false; save(); showMap(); };
+  for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => toggle(b.dataset.close);
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && open) toggle(open); });
+  show(!compact.matches && saved.army !== false ? 'army' : null);
+  showMap();
+  return {
+    compact: () => compact.matches,
+    // a touch on the battlefield puts away whatever covers it
+    clear() { if (open === 'settings' || (open && compact.matches)) show(null); },
+    // on a small screen the orders take the drawer's place
+    makeRoom() { if (compact.matches) show(null); },
+  };
 }

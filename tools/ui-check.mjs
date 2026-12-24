@@ -26,8 +26,8 @@
 //       panel visible
 //   (d) HUD layout: at 1280x720 and at 390x844 (perf HUD on, a regiment
 //       selected, soldier card shown) the bounding boxes of #controls,
-//       #minimapPanel, #tree, #perfHud, #selPanel, #soldier, #help (desktop
-//       only), #status and #ghLink must not intersect (>1 px), and the
+//       #minimapPanel, #armyPanel, #selPanel, #soldier, #status and #gpu
+//       must not intersect (>1 px), and the
 //       control bar must stay a single row (height <= 64/70 px)
 //   (e) adaptive quality: with the CPU throttled 4x via CDP, pumping frames
 //       must step the quality level down from its load-time value, the perf
@@ -259,13 +259,13 @@ try {
       await pumpUntil(cdp, page, () => !document.getElementById('soldier').hidden && !document.getElementById('selPanel').hidden && !document.getElementById('perfHud').hidden);
     }
     else warn('(d) no on-screen soldier found for the soldier-card click');
-    const boxes1280 = await measureBoxes(page, ['controls', 'minimapPanel', 'tree', 'perfHud', 'selPanel', 'soldier', 'help', 'status', 'ghLink']);
-    for (const id of ['selPanel', 'soldier', 'perfHud']) {
+    const boxes1280 = await measureBoxes(page, ['controls', 'minimapPanel', 'armyPanel', 'selPanel', 'soldier', 'status', 'gpu']);
+    for (const id of ['armyPanel', 'selPanel', 'soldier']) {
       if (boxes1280[id]) pass(`(d) 1280x720: #${id} visible for the layout check`);
       else fail(`(d) 1280x720: #${id} not visible, layout check incomplete`);
     }
-    if (boxes1280.controls && boxes1280.controls.h <= 64) pass(`(d) 1280x720: control bar is a single row (h=${boxes1280.controls.h.toFixed(0)}px)`);
-    else fail(`(d) 1280x720: control bar h=${boxes1280.controls ? boxes1280.controls.h.toFixed(0) : '?'}px, expected <= 64px (single row)`);
+    if (boxes1280.controls && boxes1280.controls.h <= 70) pass(`(d) 1280x720: control bar is a single row (h=${boxes1280.controls.h.toFixed(0)}px)`);
+    else fail(`(d) 1280x720: control bar h=${boxes1280.controls ? boxes1280.controls.h.toFixed(0) : '?'}px, expected <= 70px (single row)`);
     assertNoOverlap(boxes1280, '1280x720');
     await cdp.shot(SHOT_LAYOUT_1280);
     pass(`screenshot: ${SHOT_LAYOUT_1280}`);
@@ -336,20 +336,20 @@ try {
         else fail('(f) touch tap did not show the soldier card (#soldier still hidden)');
       }
       // (d) phone layout, with all panels the tap/selection produced still up
-      const boxes390 = await measureBoxes(p2, ['controls', 'minimapPanel', 'tree', 'perfHud', 'selPanel', 'soldier', 'status', 'ghLink']);
+      const boxes390 = await measureBoxes(p2, ['controls', 'minimapPanel', 'armyPanel', 'selPanel', 'soldier', 'status', 'gpu']);
       if (boxes390.controls && boxes390.controls.h <= 70) pass(`(d) 390x844: control bar is a single row (h=${boxes390.controls.h.toFixed(0)}px)`);
       else fail(`(d) 390x844: control bar h=${boxes390.controls ? boxes390.controls.h.toFixed(0) : '?'}px, expected <= 70px (single row)`);
       assertNoOverlap(boxes390, '390x844');
       await cdp2.shot(SHOT_LAYOUT_390);
       pass(`screenshot: ${SHOT_LAYOUT_390}`);
       // the GPU label keeps clear of the bar's buttons, and its menu answers
+      await clickEl(p2, '#bDeselect'); // the orders take the map's and the label's place
       const gpu = await p2.evaluate(async () => {
         const b = document.querySelector('#gpu > button'), r = b.getBoundingClientRect();
-        const clear = [...document.querySelectorAll('#controls > *')].every(e => { const q = e.getBoundingClientRect(); return !q.width || q.right <= r.left + 1; });
         b.click();
         for (let i = 0; i < 100 && !document.querySelector('#gpu p.on'); i++) await new Promise(f => setTimeout(f, 50));
         const menu = document.querySelector('#gpu > div').textContent; b.click();
-        return { name: b.textContent, w: r.width, clear, menu, closed: document.querySelector('#gpu > div').hidden };
+        return { name: b.textContent, w: r.width, clear: r.bottom <= document.getElementById('controls').getBoundingClientRect().top + 1, menu, closed: document.querySelector('#gpu > div').hidden };
       });
       if (/WebGL2/.test(gpu.name) && gpu.w > 40 && gpu.clear && /✓/.test(gpu.menu) && gpu.closed) pass(`(f) GPU label: "${gpu.name}"`);
       else fail(`(f) GPU label: ${JSON.stringify(gpu)}`);
@@ -449,7 +449,7 @@ try {
         hasAuto: !!document.getElementById('cAuto'), hasDiff: !!document.getElementById('sDiff'),
         hasFold: !!document.getElementById('advFold'), seedInFold: !!document.querySelector('#advFold #sSeed'),
         eraCount: document.getElementById('sEra').options.length,
-        helpMin: document.getElementById('help').classList.contains('min'),
+        help: document.getElementById('settingsPanel').contains(document.getElementById('help')),
       };
     });
     const gone = !vals.stage.includes('camp') && !vals.stage.includes('ford') && !vals.stage.includes('river')
@@ -462,8 +462,8 @@ try {
     else fail('(g) details fold / seed placement wrong');
     if (vals.eraCount >= 15) pass(`(g) era selector lists ${vals.eraCount} packs`);
     else fail(`(g) era selector lists only ${vals.eraCount} packs`);
-    if (vals.helpMin) pass('(g) help panel starts minimized');
-    else fail('(g) help panel does not start minimized');
+    if (vals.help) pass('(g) help is part of the settings');
+    else fail('(g) help is not in the settings');
 
     // old URLs land on their successor stages / modes
     for (const [url, id, want, label] of [
@@ -486,36 +486,39 @@ try {
     if (fn[0] === '織田軍' && fn[1] === '武田軍') pass('(g) ?era=japan renames the armies （織田軍/武田軍）');
     else fail(`(g) ?era=japan faction names: ${JSON.stringify(fn)}`);
 
-    // panel collapse on the phone viewport: close everything, reopen from the launcher
+    // phone: the start button is plain to see, and every panel opens and closes from the dock
     const p4 = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'ja-JP' })).newPage();
     p4.on('pageerror', e => pageErrors.push('panels: ' + e.message));
     await p4.goto(`${BASE}/?size=S&stage=field`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     const okP = await p4.waitForFunction(() => window.__battle, null, { timeout: 120000 }).then(() => true).catch(() => false);
     if (!okP) fail('(g) panel page did not load');
     else {
-      const closed = await p4.evaluate(() => {
-        for (const b of document.querySelectorAll('.pClose')) b.click();
-        const ids = ['status', 'controls', 'tree', 'selPanel', 'soldier', 'minimapPanel', 'perfHud'];
-        return { allClosed: ids.every(id => document.getElementById(id).classList.contains('pclosed')),
-                 launcherBtns: document.querySelectorAll('#launcher button').length,
-                 saved: !!localStorage.getItem('legioPanels') };
+      const dock = await p4.evaluate(() => {
+        const $ = id => document.getElementById(id), open = id => !$(id).hidden, out = {};
+        const at = el => { const r = el.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.width >= 40 && r.height >= 40 && el.contains(e); };
+        const items = () => [...document.querySelectorAll('#controls > *')].filter(e => e.offsetWidth);
+        out.named = items().every(e => e.querySelector('span').textContent.trim());
+        out.reach = items().every(at);
+        out.start = at($('bStart')) && !$('bPause').offsetWidth;
+        out.closedAtFirst = !open('armyPanel') && !open('settingsPanel');
+        $('bArmy').click(); const army = open('armyPanel');
+        $('bMore').click(); out.oneAtATime = army && open('settingsPanel') && !open('armyPanel');
+        out.closeSeen = at(document.querySelector('[data-close="settings"]'));
+        document.querySelector('[data-close="settings"]').click(); out.closeButton = !open('settingsPanel');
+        $('bArmy').click(); $('bArmy').click(); out.sameButton = !open('armyPanel');
+        $('bArmy').click(); document.querySelector('#tree .reg').click(); out.ordersReplace = open('selPanel') && !open('armyPanel');
+        out.deselectSeen = at($('bDeselect')); $('bDeselect').click(); out.deselect = !open('selPanel');
+        $('bMap').click(); out.mapOff = !open('minimapPanel');
+        $('bStart').click(); out.pauseReplaces = at($('bPause')) && !$('bStart').offsetWidth;
+        return out;
       });
-      if (closed.allClosed && closed.launcherBtns >= 5 && closed.saved) pass(`(g) all panels close; launcher shows ${closed.launcherBtns} reopen buttons; state saved`);
-      else fail(`(g) panel close failed: ${JSON.stringify(closed)}`);
-      const reopened = await p4.evaluate(() => {
-        for (const b of document.querySelectorAll('#launcher button')) b.click();
-        const ids = ['status', 'controls', 'tree', 'selPanel', 'soldier', 'minimapPanel', 'perfHud'];
-        return ids.every(id => !document.getElementById(id).classList.contains('pclosed'));
-      });
-      if (reopened) pass('(g) launcher reopens every panel');
-      else fail('(g) launcher did not reopen every panel');
-      // persistence: close the tree, reload, it stays closed
-      await p4.evaluate(() => { document.querySelector('#tree .pClose').click(); });
+      const bad = Object.keys(dock).filter(k => !dock[k]);
+      if (!bad.length) pass(`(g) dock: ${Object.keys(dock).join(', ')}`);
+      else fail(`(g) dock: ${bad.join(', ')}`);
       await p4.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
       await p4.waitForFunction(() => window.__battle, null, { timeout: 120000 }).catch(() => {});
-      const persisted = await p4.evaluate(() => document.getElementById('tree').classList.contains('pclosed'));
-      if (persisted) pass('(g) panel state persists across reload (localStorage)');
-      else fail('(g) panel state did not persist across reload');
+      if (await p4.evaluate(() => document.getElementById('minimapPanel').hidden)) pass('(g) the map stays off across a reload (localStorage)');
+      else fail('(g) the map came back after a reload');
     }
     await p4.close().catch(() => {});
   }
@@ -536,6 +539,7 @@ try {
     if (/平原の会戦/.test(ja)) pass('(h) ?lang=ja overrides an English browser');
     else fail(`(h) ?lang=ja ignored: ${ja}`);
     // the JP/EN switch reloads in English and puts lang=en in the URL; speed/cam menus land in the URL too
+    await clickEl(pe, '#bMore');
     await pe.click('#langSw button[data-lang="en"]');
     await pe.waitForFunction(() => window.__battle && document.documentElement.lang === 'en', null, { timeout: 120000 }).catch(() => {});
     const sw = await pe.evaluate(() => ({ url: location.search, stage: document.getElementById('stageTitle').textContent }));

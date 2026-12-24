@@ -262,15 +262,8 @@ for (const b of document.querySelectorAll('#langSw button')) {
 // menu choices that apply without a reload still go into the URL, so a copied
 // address reproduces what is on screen
 const setParam = (k, v) => { const u = new URL(location.href); u.searchParams.set(k, v); history.replaceState(null, '', u); };
-// small screens: the control bar keeps start/pause and speed; everything else folds into a sheet
-// that the gear opens above the bar (CSS hides .sec items unless #controls.open)
-$('bMore').onclick = () => {
-  const open = $('controls').classList.toggle('open');
-  $('bMore').setAttribute('aria-expanded', open ? 'true' : 'false');
-};
-$('app').addEventListener('pointerdown', () => { $('controls').classList.remove('open'); $('bMore').setAttribute('aria-expanded', 'false'); });
-$('sSpeed').onchange = e => { timeScale = Number(e.target.value); slowmo = false; setParam('speed', e.target.value); };
-if (['0.5', '1', '2', '4'].includes(params.get('speed'))) { $('sSpeed').value = params.get('speed'); timeScale = Number(params.get('speed')); }
+$('sSpeed').onchange = e => { timeScale = Number(e.target.value); slowmo = false; $('speedText').textContent = timeScale + 'x'; setParam('speed', e.target.value); };
+if (['0.5', '1', '2', '4'].includes(params.get('speed'))) { $('sSpeed').value = params.get('speed'); timeScale = Number(params.get('speed')); $('speedText').textContent = timeScale + 'x'; }
 $('sCam').onchange = e => { setCam(e.target.value); setParam('cam', e.target.value); };
 // background music: on by default, starts with the first click / key press (browsers block audio before that)
 {
@@ -307,16 +300,16 @@ installGpu($('gpu'), renderer.getContext(), reload);
 // tapping the battlefield's name opens the same stage list (a clear select lies over the name)
 $('sStageTop').innerHTML = $('sStage').innerHTML; $('sStageTop').value = stageKind;
 $('sStageTop').onchange = e => { $('sStage').value = e.target.value; reload(); };
-// icon-only controls: the tooltip doubles as the accessible name
-for (const el of document.querySelectorAll('#controls [title], #sStageTop')) (el.querySelector('select, input') || el).ariaLabel = el.title;
-$('cPerf').onchange = e => { $('perfHud').hidden = !e.target.checked; $('hud').classList.toggle('perf-on', e.target.checked); };
-// keep --bar equal to the control bar's real height: bottom-anchored panels
-// (minimap, help, selection, perf HUD) are positioned from it, so any change in
-// the bar's height (coarse-pointer padding, font metrics, wrapping) moves them
-// with it instead of letting the bar slide underneath them
-const syncBar = () => { if (!$('controls').classList.contains('open')) document.documentElement.style.setProperty('--bar', $('controls').offsetHeight + 'px'); };
-new ResizeObserver(syncBar).observe($('controls'));
-syncBar();
+$('sStageTop').ariaLabel = $('sStageTop').title;
+$('cPerf').onchange = e => { $('perfHud').hidden = !e.target.checked; };
+// the drawers and cards sit between the top card and the dock, whatever height those take
+const syncEdges = () => {
+  const s = document.documentElement.style;
+  s.setProperty('--top', $('status').getBoundingClientRect().bottom + 8 + 'px');
+  s.setProperty('--bar', window.innerHeight - $('controls').getBoundingClientRect().top + 8 + 'px');
+};
+{ const ro = new ResizeObserver(syncEdges); ro.observe($('status')); ro.observe($('controls')); ro.observe(document.body); }
+syncEdges();
 $('bCloseResults').onclick = () => { $('results').hidden = true; };
 $('bRematch').onclick = () => { location.href = buildShareURL(); };
 $('bCopy').onclick = async () => {
@@ -331,31 +324,18 @@ $('bCopy').onclick = async () => {
   $('bCopy').textContent = L('コピー済み', 'Copied');
   setTimeout(() => { $('bCopy').textContent = L('この戦いのURLをコピー', 'Copy link to this battle'); }, 2000);
 };
-$('help').dataset.full = $('help').innerHTML;
-{
-  const toggle = () => {
-    const h = $('help');
-    const min = h.classList.toggle('min');
-    h.innerHTML = min ? '<span id="helpToggle">' + L('[操作説明]', '[controls]') + '</span>' : h.dataset.full;
-    $('helpToggle').onclick = toggle;
-  };
-  $('helpToggle').onclick = toggle;
-  toggle();   // the help panel starts minimized: only the [操作説明] toggle shows
-}
-
-// ------------------------------------------------------------------ collapsible HUD panels
-// Every panel can be closed with its x button; closed panels leave a
-// slim launcher button on the left edge. State persists in
-// localStorage. On a first run in a narrow/portrait viewport the army
-// tree starts closed (help starts minimized via its own toggle above)
-// so the battlefield stays visible.
-const { ensurePanelButton } = installPanels($);
+const panels = installPanels($);
+$('app').addEventListener('pointerdown', () => panels.clear());
+$('bDeselect').onclick = () => { selectRegs([]); soldier = null; renderSoldier(); };
+// small screens show only the soldier's name until it is pressed; the card then covers the orders
+$('soldierName').onclick = () => { $('soldierName').setAttribute('aria-expanded', String($('hud').classList.toggle('soldier-open'))); };
+$('bCloseSoldier').onclick = () => { soldier = null; renderSoldier(); };
 
 // engineer task buttons auto-collapse while the camera is cinematic
 // or overhead (a small toggle reopens them); free camera keeps them open
 let engOpen = false;
 function engAuto() {
-  const auto = (rig.mode === 'cine' || rig.mode === 'overview') && !engOpen;
+  const auto = (rig.mode === 'cine' || rig.mode === 'overview' || panels.compact()) && !engOpen;
   $('engOrders').classList.toggle('collapsed', auto);
   $('engToggle').textContent = auto ? L('工兵タスク ▸', 'Engineer tasks ▸') : L('工兵タスク ▾', 'Engineer tasks ▾');
 }
@@ -371,7 +351,7 @@ function startBattle() {
   if (world.phase === 'deploy' && battleCam !== 'overview') rig.setMode(battleCam, world);
   if (!startCounts) { startCounts = world.counts(); startRegInitial = world.regs.map(r => r.initial); }
   world.start();
-  $('bStart').disabled = true;
+  $('hud').classList.remove('deploy');   // the start button gives its place to pause
 }
 
 const fmtTime = s => { s = Math.max(0, Math.floor(s)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
@@ -421,7 +401,7 @@ function showResults(res) {
   $('resTimeline').innerHTML = th + '</table>';
   $('results').hidden = false;
 }
-function togglePause() { paused = !paused; $('bPause').classList.toggle('paused', paused); $('bPause').title = $('bPause').ariaLabel = (paused ? L('再開', 'Resume') : L('一時停止', 'Pause')) + ' (Space)'; }
+function togglePause() { paused = !paused; $('bPause').classList.toggle('paused', paused); $('pauseText').textContent = paused ? L('再開', 'Resume') : L('一時停止', 'Pause'); $('bPause').title = $('pauseText').textContent + ' (Space)'; }
 
 const KEY_CAM = { Digit1: 'free', Digit2: 'follow', Digit3: 'cine', Digit4: 'overview', Digit5: 'pov' };
 const KEY_ORDER = { KeyH: 'hold', KeyC: 'charge', KeyV: 'advance', KeyX: 'fire', KeyB: 'retreat' };
@@ -650,6 +630,7 @@ const ORDER_JP = L({ hold: '待機', move: '移動中', charge: '突撃', fire: 
 function updateSelPanel() {
   const p = $('selPanel');
   if (!selection.size) { p.hidden = true; return; }
+  if (p.hidden) panels.makeRoom();
   p.hidden = false;
   const regs = [...selection];
   if (regs.length === 1) {
@@ -663,23 +644,21 @@ function updateSelPanel() {
     $('selInfo').textContent = regs.map(r => `${r.name}(${r.alive})`).join(' / ');
   }
   const mine = regs.some(r => r.team === 0);
-  p.querySelectorAll('button').forEach(b => { b.disabled = !mine; });
+  p.querySelectorAll('.orders button').forEach(b => { b.disabled = !mine; });
   $('engOrders').hidden = !regs.some(r => r.team === 0 && (r.type === 'engineer' || r.type === 'ram'));
   engAuto();
 }
 
 // ------------------------------------------------------------------ army tree
-let treeDirty = true, treeTeam = 0;
+let treeDirty = true, treeTeam = 0, treeHtml = '';
 function bar(v, cls = '') { return `<span class="bar ${cls}"><i style="width:${Math.max(0, Math.min(1, v)) * 100}%"></i></span>`; }
 function renderTree() {
   const el = $('tree');
-  const hadBtn = !!el.querySelector(':scope > .pClose');
-  if (hadBtn) el.dataset.keepBtn = '1';
-  el.style.top = ($('top').getBoundingClientRect().bottom + 4) + 'px';
   const army = world.armies[treeTeam];
   if (!army) return;
   const fn = world.factionNames || L(['軍団', '東方王国'], ['Legion', 'Eastern Kingdom']);
-  let h = `<div class="tabs"><button data-team="0">${treeTeam === 0 ? '▶' : ''}${fn[0]}</button><button data-team="1">${treeTeam === 1 ? '▶' : ''}${fn[1]}</button></div>`;
+  let h = `<div class="tabs seg">${[0, 1].map(t => `<button data-team="${t}" class="${treeTeam === t ? 'on' : ''}">${fn[t]}</button>`).join('')}</div>`
+    + `<div class="legend"><span>${L('兵数', 'men')}</span><span>${L('兵力', 'strength')}</span><span>${L('士気', 'morale')}</span></div>`;
   const g = army.general;
   const gAlive = world.commanderAlive(g);
   h += `<div class="army" data-army="1">${L('総大将', 'General')} ${g ? g.crew[0].name : ''} ${gAlive ? bar(g.crew[0].hp / g.crew[0].maxHp) : '<span style="color:#c66">' + L('討死', 'slain') + '</span>'}</div>`;
@@ -695,8 +674,7 @@ function renderTree() {
       h += `<div class="reg ${cls} ${selection.has(r) ? 'sel' : ''}" data-reg="${r.id}"><span class="n">${r.name}</span><span>${sea ? `${r.alive}<span class="small">+${L('船', 'afloat ')}${sea}</span>` : r.alive}</span>${bar((r.alive + sea) / r.initial)}${bar(r.morale, 'm')}</div>`;
     }
   }
-  el.innerHTML = h;
-  ensurePanelButton('tree');   // the rewrite above drops the panel close button
+  if (h !== treeHtml) el.innerHTML = treeHtml = h;   // untouched rows stay clickable between ticks
 }
 $('tree').addEventListener('click', e => {
   const t = e.target.closest('[data-team],[data-army],[data-wing],[data-reg]');
@@ -715,7 +693,7 @@ $('tree').addEventListener('click', e => {
 function renderSoldier() {
   const el = $('soldier');
   const a = soldier;
-  if (!a) { el.hidden = true; return; }
+  if (!a) { el.hidden = true; $('hud').classList.remove('soldier-open'); $('soldierName').setAttribute('aria-expanded', 'false'); return; }
   el.hidden = false;
   const human = a.kind === K_INF ? a : null;
   const rider = a.crew && a.crew[0];
@@ -726,17 +704,18 @@ function renderSoldier() {
   const state = a.state === 3 ? L('戦死', 'dead') : a.state === 1 ? L('転倒', 'knocked down') : a.fleeing ? L('逃走中', 'fleeing') : a.swimming ? L('泳いでいる', 'swimming') : a.climbing ? L('梯子を登攀中', 'climbing a ladder') : a.target ? L('交戦中', 'fighting') : L('健在', 'unhurt');
   const hp = human ? a.hp / a.maxHp : rider ? rider.hp / rider.maxHp : a.hp / a.maxHp;
   const row = (k, v, cls = '') => `<div class="row"><span>${k}</span>${bar(v, cls)}<span>${typeof v === 'number' ? Math.round(v * 100) : ''}</span></div>`;
-  let h = `<div class="nm">${name}</div><div class="small">${a.reg.name} ・ ${TYPES[a.type].name} ・ ${role} ・ ${W}</div><div class="small">${L('状態', 'State')}: ${state}</div>`;
+  $('soldierName').textContent = name;
+  let h = `<div class="small">${a.reg.name} ・ ${TYPES[a.type].name} ・ ${role} ・ ${W}</div><div class="small">${L('状態', 'State')}: ${state}</div>`;
   if (st) {
     if (st.trait && TRAIT_NAMES[st.trait]) h += `<div class="small">${L('特性', 'Trait')}: ${TRAIT_NAMES[st.trait]}</div>`;
     const bd = human ? a.buddy : null;
     if (bd) h += `<div class="small">${L('相棒', 'Buddy')}: ${bd.name}${bd.alive ? '' : L(' (戦死)', ' (dead)')}</div>`;
   }
   h += row(L('体格', 'Build'), (st.size - 0.8) / 0.4) + row(L('攻撃力', 'Strength'), st.str / 100) + row(L('走力', 'Speed'), st.spd / 100) + row(L('体力', 'Vigour'), st.vit / 100) + row(L('守備', 'Defence'), st.def / 100) + row(L('胆力', 'Nerve'), st.mor / 100);
-  h += '<hr style="border-color:#4a3c28">';
+  h += '<hr>';
   h += row('HP', Math.max(0, hp)) + row(L('スタミナ', 'Stamina'), a.stamina) + row(L('士気', 'Morale'), Math.max(0, Math.min(1, a.morale)), 'm');
   if (!human && a.kind !== K_ENG) h += row(a.kind === 1 ? (a.T.animal === 'camel' ? L('駱駝', 'Camel') : L('馬', 'Horse')) : L('本体', 'Body'), Math.max(0, a.hp / a.maxHp));
-  el.innerHTML = h;
+  $('soldierBody').innerHTML = h;
 }
 
 // ------------------------------------------------------------------ loop
@@ -817,12 +796,12 @@ function frame(now) {
     uiT = 0.3;
     const c = world.counts();
     $('c0').textContent = c[0]; $('c1').textContent = c[1];
-    $('stats').textContent = `FPS ${fps.toFixed(0)} ・ sim ${simMs.toFixed(1)}ms ・ draw ${renMs.toFixed(1)}ms ・ ${L('表示', 'drawn')} ${bodies.visibleCount}/${world.agents.length} ・ ${L('飛翔体', 'missiles')} ${world.proj.flying} ・ t=${world.time.toFixed(0)}s${slowmo ? L(' ・ スロー', ' · slow') : ''}`;
+    $('balance').firstChild.style.width = 100 * c[0] / Math.max(1, c[0] + c[1]) + '%';
     if (selection.size) updateSelPanel();
     renderTree(); renderSoldier();
-    $('objective').textContent = world.objective.status();
+    $('objective').textContent = world.phase === 'deploy' ? L('配置中 ― 「開戦」を押すと戦いが始まる', 'Deploying — press Start to begin the battle') : world.objective.status();
     if (!$('perfHud').hidden) {
-      $('perfHud').textContent = `FPS ${fps.toFixed(0)} (EMA ${fpsEMA.toFixed(0)})\nsim ${simMs.toFixed(1)}ms ・ draw ${renMs.toFixed(1)}ms\n${L('生存', 'alive')} ${c[0] + c[1]} ・ ${L('画質', 'quality')} Q${quality} ・ pixelRatio ${renderer.getPixelRatio().toFixed(2)}`;
+      $('perfHud').textContent = `FPS ${fps.toFixed(0)} (EMA ${fpsEMA.toFixed(0)})\nsim ${simMs.toFixed(1)}ms ・ draw ${renMs.toFixed(1)}ms\n${L('生存', 'alive')} ${c[0] + c[1]} ・ ${L('画質', 'quality')} Q${quality} ・ pixelRatio ${renderer.getPixelRatio().toFixed(2)}\n${L('表示', 'drawn')} ${bodies.visibleCount}/${world.agents.length} ・ t=${world.time.toFixed(0)}s${slowmo ? L(' ・ スロー', ' · slow') : ''}`;
     }
     if (world.phase === 'battle' && !world.ended) {
       const res = world.objective.check(c);

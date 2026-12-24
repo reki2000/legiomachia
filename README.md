@@ -141,10 +141,18 @@ General → wing commanders → captains / standard bearers. Commanders support 
 | Minimap click / drag | Jump the free camera there |
 | Touch | 1-finger drag pulls the ground along, pinch zooms/twists about the fingers, tap selects |
 | Battlefield name (top left) | Pick a stage |
-| Gear | Settings as icon tiles |
+| Dock (bottom) | Start (then pause), speed, camera, army list, map, settings |
+| Close button, the same dock button, Esc | Close a panel |
 | GPU name (bottom right) | GPU drawing the page (WebGL2); click to switch to another one where the browser offers it (high-performance / low-power, kept in localStorage) |
 
-HUD panels (status, controls, army tree, selection, soldier card, minimap, perf HUD, help) each close with a × button and reopen from the slim launcher on the left edge; state persists in localStorage. The HUD is frameless: text over soft edge fades, plain text controls. The control bar keeps only start/pause, speed and 設定, which opens the setup and display options (stage, weather, mode, size, camera, era, BGM, perf) as a sheet. A small JP / EN switch sits top right, next to the GitHub link. Every menu choice is written into the URL (setup choices reload with it; camera, speed, weather and language update it in place), so the address bar always reproduces what is on screen. Help starts minimized; on phones (width ≤ 700 px or height ≤ 500 px) the tree starts closed and the status, log, banner and minimap shrink.
+| HUD part | Holds |
+|---|---|
+| Top card | Stage, strengths, objective or what to do next, perf overlay |
+| Drawer: army 編成 | Commanders and regiments of either side; click to select |
+| Drawer: settings 設定 | Stage, era, size, mode, per-side eras, seed, restart; weather, BGM, perf overlay, language, help, GitHub |
+| Selection card, soldier card | Orders and formation; one man's stats |
+
+One drawer is open at a time. On small screens (width ≤ 900 px or height ≤ 500 px) drawers and orders are sheets above the dock and the army list starts closed; the army list (wide screens) and map on/off persist in localStorage. Every menu choice is written into the URL (setup choices reload with it; camera, speed, weather and language update it in place), so the address bar always reproduces what is on screen.
 
 Japanese and English: strings are `L(ja, en)` pairs (`src/i18n.js`); name pools carry index-parallel `aEn` / `bEn` / `nickEn`, so the language never changes the seeded simulation (`node tools/i18n-check.mjs`; `LEGIO_LANG=en npm test`). Engineer task buttons auto-collapse while the camera is cinematic/overview. A perf overlay （性能表示） shows FPS, step/draw time and the adaptive quality level (Q0–Q3). The results panel shows outcome, per-army losses, 殊勲者， per-regiment survivors, a timeline (including buddy events), and rematch / share-URL buttons.
 
