@@ -1,247 +1,219 @@
 :root {
-  --panel: rgba(20, 16, 12, 0.72);
-  --ink: #efe6d2;
-  --muted: #b7aa90;
-  --accent: #d8b040;
-  --red: #e0524a;
-  --blue: #5b8ae0;
-  --bar: 46px; /* height of the control bar along the bottom edge; main.js keeps this in sync with the bar's real height */
-  --mm: 194px; /* outer size of the minimap panel (184 canvas + padding + border) */
-  --soldier-w: 250px; /* width of the soldier card, which sits in the right column above the minimap */
-  --perf-h: 68px; /* fixed height of the perf HUD (3 pre lines + padding + border) */
+  --card: rgba(19, 17, 15, 0.9);
+  --line: rgba(255, 255, 255, 0.1);
+  --fill: rgba(255, 255, 255, 0.08);
+  --ink: #f4efe4;
+  --muted: #b9b0a0;
+  --accent: #e8c870;
+  --red: #ee6a5f;
+  --blue: #7ba4f2;
+  --go: #c23f2b;
+  --gap: 8px;
+  --top: 100px; /* bottom edge of the top card, and --bar the dock's top edge from below; main.js keeps both true */
+  --bar: 72px;
+  --mm: 168px;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); font-family: "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink); font: 14px/1.5 "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; font-feature-settings: "tnum"; -webkit-text-size-adjust: 100%; }
 #app { position: fixed; inset: 0; }
 #app canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 #hud { position: fixed; inset: 0; pointer-events: none; }
-.panel { pointer-events: auto; background: var(--panel); border: 1px solid rgba(216, 176, 64, 0.35); border-radius: 4px; padding: 8px 10px; }
-#top { display: flex; gap: 8px; padding: 8px; align-items: flex-start; flex-wrap: wrap; }
-.title { font-weight: 700; letter-spacing: 0.08em; color: var(--accent); }
-.armies { display: flex; gap: 14px; margin: 4px 0; font-size: 14px; }
-.red { color: var(--red); } .blue { color: var(--blue); }
+
+/* ---- parts ---- */
+.card { position: absolute; z-index: 1; pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
 .small { font-size: 12px; color: var(--muted); }
-/* single row, horizontally scrollable: wrapping to two rows used to grow the bar past
-   --bar and under the bottom-anchored panels (minimap, help, selection, perf HUD) */
-#controls { position: absolute; left: 0; right: 0; bottom: 0; min-height: var(--bar); display: flex; gap: 8px; align-items: center; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; white-space: nowrap; scrollbar-width: thin; font-size: 13px; border-radius: 0; border-width: 1px 0 0; }
-#controls > * { flex: 0 0 auto; }
-button, select { font: inherit; font-size: 13px; background: #2e261c; color: var(--ink); border: 1px solid #6a5838; border-radius: 3px; padding: 4px 8px; cursor: pointer; }
-button:hover { border-color: var(--accent); }
-button.primary { background: #7a2a1e; border-color: #c05040; }
-button:disabled { opacity: 0.45; cursor: default; }
-#selPanel { position: absolute; left: 8px; bottom: calc(var(--bar) + 8px); min-width: 280px; }
-/* with the perf HUD shown, the selection panel stacks directly above it (same left corner) */
-#hud.perf-on #selPanel { bottom: calc(var(--bar) + var(--perf-h) + 16px); }
-#selName { font-weight: 700; margin-bottom: 2px; }
-.orders { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-/* right edge clears the soldier card (right column, --soldier-w wide), not just the minimap */
-#help { position: absolute; right: calc(var(--soldier-w) + 16px); bottom: calc(var(--bar) + 8px); line-height: 1.6; max-width: 420px; }
-#helpToggle { cursor: pointer; color: var(--accent); }
-#help.min { max-width: none; }
-#banner { position: absolute; top: 30%; width: 100%; text-align: center; font-size: 42px; font-weight: 800; letter-spacing: 0.2em; color: #f4e2b0; text-shadow: 0 2px 12px #000; opacity: 0; transition: opacity 0.6s; }
-#dragBox { position: absolute; border: 1px solid #8f8; background: rgba(120, 255, 120, 0.08); }
-@media (max-width: 700px) { #help { display: none; } }
-#tree { position: absolute; left: 8px; top: 96px; width: 290px; max-height: calc(100% - 360px - var(--bar)); overflow-y: auto; font-size: 12px; padding: 6px 8px; }
-#tree .army { font-weight: 700; margin: 4px 0 2px; cursor: pointer; }
-#tree .wing { margin: 4px 0 1px 4px; cursor: pointer; color: var(--accent); }
-#tree .wing.dead { color: #886; text-decoration: line-through; }
-#tree .reg { margin-left: 14px; cursor: pointer; display: flex; gap: 6px; align-items: center; line-height: 1.5; }
-#tree .reg:hover, #tree .wing:hover, #tree .army:hover { background: rgba(255, 255, 255, 0.07); }
-#tree .reg.sel { background: rgba(120, 255, 120, 0.14); }
-#tree .reg .n { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#tree .reg.rout .n { color: #c88; }
-#tree .reg.dead { opacity: 0.35; }
-.bar { display: inline-block; width: 44px; height: 5px; background: #3a3024; position: relative; vertical-align: middle; }
-.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #8c6; }
-.bar.m i { background: #d8b040; }
-#tree .tabs { display: flex; gap: 4px; margin-bottom: 4px; }
-#tree .tabs button { font-size: 11px; padding: 2px 6px; }
-#soldier { position: absolute; right: 8px; bottom: calc(var(--bar) + var(--mm) + 16px); width: var(--soldier-w); font-size: 12px; }
-#soldier .nm { font-weight: 700; color: var(--accent); }
-#soldier .row { display: flex; align-items: center; gap: 6px; }
-#soldier .row span:first-child { width: 58px; color: var(--muted); }
-#soldier .bar { width: 120px; }
-#log { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar) + 16px); text-align: center; font-size: 15px; color: #f4e6c0; text-shadow: 0 1px 6px #000, 0 0 2px #000; pointer-events: none; line-height: 1.5; }
+.red { color: var(--red); } .blue { color: var(--blue); }
+.ic { width: 24px; height: 24px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+button, select, input { font: inherit; color: inherit; }
+button { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 8px; background: var(--fill); cursor: pointer; }
+button:hover { background: rgba(255, 255, 255, 0.16); }
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--go); color: #fff; font-weight: 700; }
+button.primary:hover { background: #d9503a; }
+select option { background: #1b1712; color: #f4efe4; }
+h2, h3, p { margin: 0; }
+h2 { font-size: 15px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+header h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x { flex: none; font-size: 13px; margin-right: -4px; }
+kbd { font: inherit; font-size: 11px; color: var(--muted); }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--fill); }
+.seg button { flex: 1; min-height: 32px; background: none; color: var(--muted); }
+.seg button.on { background: rgba(255, 255, 255, 0.16); color: var(--ink); font-weight: 600; }
+.bar { display: inline-block; width: 44px; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.14); position: relative; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: #8fce6a; }
+.bar.m i { background: var(--accent); }
+
+/* ---- top card ---- */
+#status { left: var(--gap); top: var(--gap); width: 320px; padding: 8px 14px 10px; }
+#stagePick { position: relative; display: inline-block; }
+#stagePick .title { font-size: 16px; font-weight: 700; line-height: 1.6; }
+#stagePick .title::after { content: ""; display: inline-block; margin: 0 0 3px 8px; border: solid var(--accent); border-width: 0 2px 2px 0; padding: 3px; transform: rotate(45deg); }
+#stagePick:hover .title, #stagePick:focus-within .title { color: var(--accent); }
+#stagePick .appName { display: none; }
+/* a clear native select covers the name (16px keeps iOS from zooming in) */
+#sStageTop { position: absolute; inset: -8px -14px; width: calc(100% + 28px); height: calc(100% + 14px); opacity: 0; font-size: 16px; cursor: pointer; }
+.armies { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.armies b { font-size: 16px; color: var(--ink); }
+#balance { height: 5px; margin: 2px 0 6px; border-radius: 3px; overflow: hidden; background: var(--blue); }
+#balance i { display: block; height: 100%; background: var(--red); border-right: 2px solid #14110f; transition: width 0.4s; }
+#objective { font-size: 13px; color: var(--muted); }
+.deploy #objective { color: var(--accent); }
+#perfHud { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); font: 11px/1.5 ui-monospace, monospace; white-space: pre-wrap; color: var(--muted); }
+
+/* ---- dock ---- */
+#controls { position: absolute; left: 50%; bottom: var(--gap); transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+#controls > * { position: relative; flex: 1 1 0; width: 74px; min-width: 0; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border-radius: 11px; background: none; font-size: 11px; line-height: 16px; white-space: nowrap; cursor: pointer; }
+#controls > *:hover { background: var(--fill); }
+#controls > [aria-expanded="true"], #controls > [aria-pressed="true"] { color: var(--accent); }
+#controls > [aria-expanded="true"] { background: var(--fill); }
+#controls label:focus-within { outline: 2px solid var(--accent); }
+#controls select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+#controls b { font-size: 17px; line-height: 24px; }
+#controls > .primary { flex-grow: 1.5; background: var(--go); font-size: 14px; }
+#controls > .primary:hover { background: #d9503a; }
+#hud:not(.deploy) #bStart, .deploy #bPause { display: none; }
+#bPause { flex-grow: 1.5; }
+#bPause .ic + .ic, #bPause.paused .ic { display: none; }
+#bPause.paused .ic + .ic { display: block; }
+#bPause.paused { background: var(--accent); color: #1b1712; }
+
+/* ---- drawers ---- */
+.drawer { left: var(--gap); top: var(--top); width: 320px; max-height: calc(100% - var(--top) - var(--bar)); display: flex; flex-direction: column; padding: 8px 0 0 14px; }
+.drawer header { padding: 0 14px 8px 0; }
+.drawer > :last-child { overflow-y: auto; overscroll-behavior: contain; padding: 0 14px 12px 0; }
+#tree .tabs { margin-bottom: 6px; }
+#tree .legend, #tree .reg { display: grid; grid-template-columns: 1fr 44px 44px 44px; gap: 8px; align-items: center; }
+#tree .legend { font-size: 11px; color: var(--muted); }
+#tree .legend span:first-child { grid-column: 2; }
+#tree .legend span, #tree .reg > :nth-child(2) { text-align: right; }
+#tree .army, #tree .wing, #tree .reg { padding: 3px 6px; margin: 0 -6px; border-radius: 6px; cursor: pointer; }
+#tree .army { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+#tree .wing { margin-top: 6px; font-size: 13px; color: var(--accent); }
+#tree .wing.dead { color: #9a8f7c; text-decoration: line-through; }
+#tree .reg { font-size: 13px; }
+#tree .reg:hover, #tree .wing:hover, #tree .army:hover { background: var(--fill); }
+#tree .reg.sel { background: rgba(232, 200, 112, 0.2); }
+#tree .reg .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tree .reg.rout .n { color: #e09a90; }
+#tree .reg.dead { opacity: 0.4; }
+
+#settingsPanel h3 { margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--accent); }
+#settingsPanel h3:first-child { margin-top: 0; }
+#settingsPanel .note { font-size: 12px; color: var(--muted); }
+.row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+.row > .ic { width: 20px; height: 20px; color: var(--muted); }
+.row > span { flex: none; }
+.row > :last-child:not(span) { margin-left: auto; }
+label.row { cursor: pointer; }
+.row select { min-width: 0; flex: 1; height: 44px; padding: 0 18px 0 8px; border: 0; appearance: none; -webkit-appearance: none; text-align: right; text-align-last: right; text-overflow: ellipsis; cursor: pointer; background: linear-gradient(45deg, transparent 50%, var(--accent) 50%) right 5px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--accent) 50%) right 0 center / 5px 5px no-repeat; }
+.row select:hover { color: var(--accent); }
+.row input[type="number"] { width: 110px; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--fill); text-align: right; }
+.switch { appearance: none; -webkit-appearance: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: rgba(255, 255, 255, 0.2); cursor: pointer; transition: background 0.15s; }
+.switch::after { content: ""; display: block; width: 20px; height: 20px; margin: 3px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+.switch:checked { background: #6fa84c; }
+.switch:checked::after { transform: translateX(18px); }
+details { border-bottom: 1px solid var(--line); }
+details summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+details .row { padding-left: 14px; }
+details .row:last-child { border: 0; }
+#help p { margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+.wide { width: 100%; min-height: 44px; margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+#ghLink { border: 0; }
+#ghLink svg { width: 20px; height: 20px; }
+#ghLink:hover { color: var(--accent); }
+
+/* ---- selected regiment, soldier ---- */
+#selPanel { left: 50%; bottom: var(--bar); transform: translateX(-50%); width: 440px; max-height: calc(100% - var(--bar) - 8px); overflow-y: auto; }
+.orders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.orders button { min-height: 40px; padding: 2px 4px; }
+.orders.form { grid-template-columns: auto repeat(3, 1fr); align-items: center; }
+#engToggle, #engOrders > span { grid-column: 1 / -1; }
+#engOrders > span { display: none; }
+#engOrders.collapsed .engBody { display: none; }
+#soldier { right: var(--gap); top: var(--gap); width: 260px; max-height: calc(100% - var(--mm) - var(--gap) * 6); overflow-y: auto; }
+#soldierName { display: block; width: 100%; padding: 0; overflow: hidden; text-overflow: ellipsis; background: none; text-align: left; font-weight: 700; white-space: nowrap; pointer-events: none; }
+#soldier .row { min-height: 0; gap: 8px; border: 0; font-size: 12px; }
+#soldier .row span:first-child { width: 64px; color: var(--muted); }
+#soldier .row .bar { flex: 1; }
+#soldier .row > :last-child { width: 26px; margin: 0; text-align: right; }
+#soldier hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+
+/* ---- map, GPU, messages ---- */
+#minimapPanel { position: absolute; right: var(--gap); bottom: 28px; width: var(--mm); height: var(--mm); pointer-events: auto; border-radius: 50%; border: 1px solid var(--line); overflow: hidden; }
+#minimap { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; opacity: 0.9; }
+#gpu { position: absolute; right: var(--gap); bottom: 2px; pointer-events: auto; z-index: 3; text-align: right; }
+#gpu > button { display: block; max-width: 300px; min-height: 24px; padding: 0 4px; background: none; font-size: 10px; line-height: 24px; color: #fff; opacity: 0.75; text-shadow: 0 0 3px #000, 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gpu > button:hover, #gpu > button[aria-expanded="true"] { opacity: 1; color: var(--accent); }
+#gpu > div { position: absolute; right: 0; bottom: 100%; width: min(290px, calc(100vw - 16px)); padding: 10px 14px; background: rgba(19, 17, 15, 0.97); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; text-align: left; }
+#gpu p { margin: 4px 0; color: var(--muted); }
+#gpu p.on { color: var(--accent); }
+#gpu > div button { width: 100%; min-height: 44px; margin: 4px 0; text-align: left; }
+#log { position: absolute; left: 50%; top: 12px; width: 420px; max-width: calc(100% - 2 * 336px); transform: translateX(-50%); text-align: center; font-size: 14px; text-shadow: 0 1px 6px #000, 0 0 2px #000; }
 #log div { transition: opacity 1s; }
-[hidden] { display: none !important; }
+#log div:nth-last-child(n+4) { display: none; }
+#banner { position: absolute; top: 30%; width: 100%; text-align: center; font-size: 42px; font-weight: 800; letter-spacing: 0.15em; color: #f4e2b0; text-shadow: 0 2px 12px #000; opacity: 0; transition: opacity 0.6s; }
+#dragBox { position: absolute; border: 1px solid #8f8; background: rgba(120, 255, 120, 0.08); }
 
-#ghLink { position: absolute; top: 8px; right: 8px; display: flex; pointer-events: auto; color: #f4e6c0; opacity: 0.7; filter: drop-shadow(0 1px 3px #000); }
-#ghLink:hover { opacity: 1; color: var(--accent); }
-
-#minimapPanel { position: absolute; right: 8px; bottom: calc(var(--bar) + 8px); padding: 4px; line-height: 0; }
-#minimap { width: 184px; height: 184px; cursor: crosshair; touch-action: none; }
-#perfHud { position: absolute; left: 8px; bottom: calc(var(--bar) + 8px); height: var(--perf-h); font-family: ui-monospace, monospace; white-space: pre; z-index: 5; }
-#results { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 94vw); max-height: 86vh; overflow-y: auto; z-index: 20; padding: 16px 20px; background: rgba(20, 16, 12, 0.94); box-shadow: 0 4px 40px #000; }
-#results .title { font-size: 22px; text-align: center; margin-bottom: 6px; }
+/* ---- results ---- */
+#results { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, calc(100% - 16px)); max-height: calc(100% - 16px); overflow-y: auto; z-index: 20; padding: 16px 20px; background: rgba(19, 17, 15, 0.97); }
+#results .title { font-size: 22px; font-weight: 700; text-align: center; color: var(--accent); margin-bottom: 6px; }
 #resMeta { text-align: center; margin-bottom: 8px; }
-#resArmies { font-size: 14px; line-height: 1.7; margin-bottom: 6px; }
+#resArmies { margin-bottom: 6px; }
 #resMvp { color: var(--accent); margin-bottom: 8px; }
 #resRegs { max-height: 220px; overflow-y: auto; margin-bottom: 8px; }
 #resRegs table, #resTimeline table { width: 100%; border-collapse: collapse; font-size: 12px; }
-#resRegs td, #resRegs th, #resTimeline td { padding: 2px 6px; border-bottom: 1px solid rgba(216, 176, 64, 0.15); text-align: left; }
+#resRegs td, #resRegs th, #resTimeline td { padding: 2px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 #resRegs td.n, #resRegs th.n { text-align: right; }
-#resTimeline { max-height: 160px; overflow-y: auto; margin-bottom: 10px; }
-#results .orders { justify-content: center; }
+#resRegs table { white-space: nowrap; }
+#resTimeline { max-height: 160px; overflow-y: auto; }
+
 @media (pointer: coarse) {
-  .panel { overflow-y: auto; -webkit-overflow-scrolling: touch; }
-  #tree { max-height: 46vh; }
-  button, select { padding: 7px 10px; }
+  .x { min-height: 44px; }
+  .orders button { min-height: 44px; }
+  .seg button { min-height: 40px; }
+  #tree .reg, #tree .wing, #tree .army { padding-block: 8px; }
+  kbd { display: none; }
 }
 
-/* narrow screens (phones): shrink and stack the HUD so no two panels share space.
-   Bottom row above the control bar: perf HUD left, minimap right, selection panel
-   between them; soldier card moves to the top-right, under the status panel. */
-@media (max-width: 700px) {
-  :root { --mm: 130px; --soldier-w: 160px; }
-  #status { max-width: calc(100vw - 52px); } /* keep the GitHub link clear of the panel */
-  #minimap { width: 120px; height: 120px; }
-  #tree { width: 210px; max-height: 30vh; }
-  #selPanel { left: 8px; right: calc(var(--mm) + 16px); min-width: 0; max-height: 34vh; }
-  #perfHud { font-size: 10px; max-width: calc(100vw - var(--mm) - 32px); overflow: hidden; }
-  #soldier { top: 148px; bottom: auto; width: var(--soldier-w); max-height: 26vh; font-size: 11px; }
-  #soldier .row span:first-child { width: 44px; }
-  #soldier .bar { width: 56px; }
-}
-
-/* ---- collapsible HUD panels (steer: portrait phones) ----
-   Every panel can be closed with its × button; closed panels get a
-   slim launcher button on the left edge. State persists in
-   localStorage. .pclosed wins over the panels' own hidden logic. */
-.pclosed { display: none !important; }
-.pClose { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; padding: 0; font-size: 12px; line-height: 1; opacity: 0.55; z-index: 5; }
-.pClose:hover { opacity: 1; }
-#status .pClose, #controls .pClose { position: static; float: right; }
-#launcher { position: absolute; left: 0; top: 110px; display: flex; flex-direction: column; gap: 4px; z-index: 40; }
-#launcher button { writing-mode: vertical-rl; padding: 8px 3px; font-size: 11px; border-radius: 0 6px 6px 0; opacity: 0.85; }
-#advFold { display: inline-block; }
-#advFold summary { cursor: pointer; display: inline; }
-#advFold .advInner { display: inline-flex; gap: 8px; align-items: center; margin-left: 8px; }
-#engOrders.collapsed .engBody { display: none; }
-#engToggle { font-size: 11px; padding: 2px 6px; }
-
-/* ---- phones (narrow portrait or short landscape) ----
-   The control bar keeps only start/pause, speed and the gear; the setup and display
-   options (.sec) open as a sheet above the bar. Status, log, banner and minimap
-   shrink so the battlefield stays visible. */
-#bMore { display: none; }
-@media (max-width: 700px), (max-height: 500px) {
-  #controls { gap: 6px; padding: 4px 6px; }
-  #bMore { display: inline-block; }
-  #controls > .sec { display: none; }
-  /* open: the bar grows upward into a sheet; setup rows first, the primary buttons stay at the bottom */
-  #controls.open { flex-wrap: wrap; white-space: normal; overflow-x: hidden; overflow-y: auto; max-height: 70vh; align-content: flex-end; }
-  #controls.open > .sec { display: flex; order: -1; flex: 1 1 100%; justify-content: space-between; align-items: center; gap: 8px; }
-  #controls.open > .sec select { max-width: 62%; }
-  #controls.open > #advFold { display: block; }
-  #advFold .advInner { display: flex; flex-wrap: wrap; margin: 6px 0 0; }
-  #status { padding: 4px 8px; font-size: 12px; }
-  #status .title { font-size: 13px; letter-spacing: 0.02em; }
-  #status .appName { display: none; }
-  #status .armies { font-size: 13px; gap: 10px; margin: 2px 0; }
-  #status #stats { display: none; }
-  #log { font-size: 12px; line-height: 1.35; left: 8px; right: calc(var(--mm) + 16px); width: auto; transform: none; text-align: left; bottom: calc(var(--bar) + 8px); }
+/* ---- small screens (panels.js uses the same condition) ----
+   Cards become sheets that rise from the dock, one at a time, and take the map's place. */
+@media (max-width: 900px), (max-height: 500px) {
+  :root { --mm: 120px; }
+  #controls { left: 0; right: 0; bottom: 0; transform: none; border-width: 1px 0 0; border-radius: 0; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); gap: 2px; }
+  .drawer, #selPanel { left: var(--gap); right: var(--gap); top: auto; bottom: var(--bar); width: auto; transform: none; }
+  .drawer { max-height: min(62%, calc(100% - var(--top) - var(--bar))); }
+  #selPanel { max-height: 50%; }
+  #soldier { top: var(--top); width: 240px; max-height: calc(100% - var(--top) - var(--bar)); padding: 4px 10px; z-index: 2; }
+  #soldierName { pointer-events: auto; min-height: 44px; }
+  #soldierName::before { content: "▸ "; color: var(--accent); }
+  .soldier-open #soldierName::before { content: "▾ "; }
+  #hud:not(.soldier-open) #soldierBody { display: none; }
+  #soldierBody { padding-bottom: 6px; }
+  #soldier .row span:first-child { width: 54px; }
+  #minimapPanel { bottom: calc(var(--bar) + 18px); }
+  #gpu { bottom: calc(var(--bar) - 8px); }
+  #gpu > button { max-width: 250px; }
+  #hud:has(.drawer:not([hidden]), #selPanel:not([hidden])) :is(#minimapPanel, #gpu, #log) { display: none; }
+  #log { left: 14px; top: auto; bottom: var(--bar); transform: none; width: auto; max-width: calc(100% - var(--mm) - 32px); text-align: left; font-size: 12px; line-height: 1.4; }
   #log div:nth-last-child(n+3) { display: none; }
-  #banner { font-size: 26px; letter-spacing: 0.1em; }
+  #resRegs td, #resRegs th { padding: 2px 3px; }
+  #resRegs table { font-size: 11px; }
+  #banner { font-size: 26px; letter-spacing: 0.08em; }
 }
+@media (max-width: 600px) { #status { right: var(--gap); width: auto; } .soldier-open #selPanel { display: none; } }
+/* short landscape: the sheets take the top card's place on the left, the field stays in view */
 @media (max-height: 500px) {
-  :root { --mm: 104px; --soldier-w: 170px; }
-  #minimap { width: 96px; height: 96px; }
-  #tree { top: 64px; width: 220px; max-height: calc(100vh - 64px - var(--bar) - 12px); font-size: 11px; }
-  #selPanel { max-height: 46vh; overflow-y: auto; font-size: 12px; }
-  #soldier { top: 64px; bottom: auto; max-height: 48vh; font-size: 11px; }
-  #launcher { top: 64px; }
+  :root { --mm: 100px; }
+  #status { padding-block: 4px 6px; }
+  #status .armies { margin-top: -2px; }
+  #controls > * { height: 46px; }
+  .drawer, #selPanel { right: auto; width: 340px; }
+  .drawer { max-height: calc(100% - var(--bar) - 8px); z-index: 2; }
+  #selPanel { max-height: calc(100% - var(--bar) - 8px); z-index: 2; }
+  #soldier { top: var(--gap); max-height: calc(100% - var(--bar) - 8px); }
+  #hud.soldier-open #minimapPanel { display: none; }
+  #hud:has(.drawer:not([hidden]), #selPanel:not([hidden])) #status { display: none; }
 }
-
-/* ---- frameless HUD ----
-   No boxed windows: text sits straight on the battlefield over soft edge
-   fades, controls are plain text with an underline for hover/active state,
-   and colour is kept for the two armies and the one primary action. */
-:root { --fade: rgba(8, 7, 6, 0.62); --ink: #f2ede2; --muted: #c9c0ae; --accent: #e8c870; }
-html, body { font-feature-settings: "tnum"; }
-.panel { background: none; border: 0; border-radius: 0; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55); }
-#status { background: radial-gradient(farthest-side at 0 0, var(--fade), rgba(8, 7, 6, 0.3) 55%, transparent); padding: 12px 56px 26px 16px; }
-#status .title { color: var(--ink); font-weight: 600; letter-spacing: 0.02em; font-size: 15px; }
-#status .appName { display: none; }
-#status #stats { display: none; }
-#hud.perf-on #status #stats { display: block; }
-#objective { color: var(--accent); font-size: 13px; }
-#controls { background: linear-gradient(to top, var(--fade), rgba(8, 7, 6, 0.3) 70%, transparent); border: 0; padding: 0 12px; gap: 14px; }
-button, select { background: transparent; border: 0; border-bottom: 1px solid transparent; border-radius: 0; color: var(--ink); padding: 4px 2px; text-shadow: inherit; }
-select { appearance: none; -webkit-appearance: none; background: transparent; border-bottom: 1px dotted rgba(255, 255, 255, 0.35); }
-select option { background: #1b1712; color: var(--ink); }
-button:hover, select:hover, button:focus-visible, select:focus-visible { border-color: var(--accent); outline: none; }
-button.primary { background: none; color: #f08a6a; font-weight: 600; }
-button.primary:disabled { display: none; }
-label { color: var(--muted); }
-label select { color: var(--ink); }
-.orders button { border-bottom-color: rgba(255, 255, 255, 0.12); }
-#tree, #selPanel { background: linear-gradient(to right, var(--fade), rgba(8, 7, 6, 0.25) 80%, transparent); }
-#soldier { background: linear-gradient(to left, var(--fade), rgba(8, 7, 6, 0.25) 80%, transparent); }
-#tree .reg.sel { background: none; color: var(--accent); }
-#tree .reg:hover, #tree .wing:hover, #tree .army:hover { background: none; text-decoration: underline; }
-#minimapPanel { background: none; }
-#minimap { border-radius: 50%; opacity: 0.85; }
-#results { background: rgba(10, 9, 7, 0.86); border: 0; }
-#help { background: linear-gradient(to left, var(--fade), transparent); }
-#help.min { background: none; }
-#launcher button { writing-mode: horizontal-tb; border: 0; background: none; font-size: 12px; padding: 2px 6px; opacity: 0.7; text-align: left; }
-#launcher button:hover { opacity: 1; }
-/* close buttons only appear where a pointer can hover the panel */
-.pClose { opacity: 0; border: 0; transition: opacity 0.2s; }
-.panel:hover > .pClose { opacity: 0.6; }
-@media (pointer: coarse) { .pClose { opacity: 0.45; } }
-#log { font-size: 14px; }
-#log div:nth-last-child(n+4) { display: none; }
-/* every screen size: the bar keeps start/pause, speed and the gear; setup and display
-   options open as a sheet above it (left column on wide screens) */
-#bMore { display: inline-block; }
-#controls > .sec { display: none; }
-#controls.open { z-index: 60; flex-wrap: wrap; white-space: normal; overflow-x: hidden; overflow-y: auto; max-height: 75vh; align-content: flex-end; padding-top: 14px; background: rgba(10, 9, 7, 0.92); }
-#controls.open > .sec { display: flex; order: -1; flex: 1 1 100%; justify-content: space-between; align-items: center; gap: 8px; }
-#controls.open > #advFold { display: block; }
-@media (min-width: 701px) and (min-height: 501px) { #controls.open { right: auto; width: 400px; } }
-
-/* JP / EN switch: small text toggle left of the GitHub link */
-#langSw { position: absolute; top: 12px; right: 50px; display: flex; gap: 2px; pointer-events: auto; font-size: 11px; letter-spacing: 0.06em; }
-#langSw button { padding: 2px 4px; color: var(--muted); opacity: 0.7; border-bottom: 1px solid transparent; }
-#langSw button.on { color: var(--ink); opacity: 1; border-bottom-color: var(--accent); cursor: default; }
-#langSw button:hover { opacity: 1; }
-
-/* the battlefield's name is a menu: a clear native select covers it (16px keeps iOS from zooming in) */
-#stagePick { position: relative; display: inline-block; pointer-events: auto; }
-#stagePick .title::after { content: ''; display: inline-block; margin: 0 0 3px 7px; border: solid var(--accent); border-width: 0 1.5px 1.5px 0; padding: 2.5px; transform: rotate(45deg); }
-#sStageTop { position: absolute; inset: -8px -10px; width: calc(100% + 20px); height: calc(100% + 16px); opacity: 0; font-size: 16px; }
-#stagePick:hover .title, #stagePick:focus-within .title { color: var(--accent); }
-
-/* icon controls */
-.ic { width: 22px; height: 22px; display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px #000); }
-#controls > button { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0; }
-#controls > button:hover, #controls > label:hover, #bMore[aria-expanded="true"] { color: var(--accent); }
-#bPause .ic + .ic, #bPause.paused .ic { display: none; }
-#bPause.paused .ic + .ic { display: block; }
-#speedPick { position: relative; display: inline-flex; align-items: center; min-height: 40px; color: var(--ink); }
-#speedPick select { padding: 11px 6px 11px 28px; margin-left: -24px; border: 0; }
-/* the sheet is a grid of tiles, icon over current value; the select fills its whole tile */
-#controls.open { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 6px; padding: 12px 10px 4px; }
-#controls.open > .tile { justify-self: stretch; position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; gap: 5px; height: 60px; min-width: 0; padding: 8px 2px; font-size: 12px; line-height: 1.3; color: var(--ink); cursor: pointer; background: rgba(255, 255, 255, 0.05); border-radius: 6px; }
-#controls.open > .tile .ic { pointer-events: none; color: var(--accent); }
-#controls.open > .tile select { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; padding: 32px 4px 6px; border: 0; border-radius: 6px; font-size: 12px; text-align: center; text-align-last: center; text-overflow: ellipsis; }
-.tile input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-#controls.open > .tile:focus-within, #controls.open > .tile:hover { background: rgba(232, 200, 112, 0.16); }
-#controls.open > .tile input:not(:checked) ~ * { opacity: 0.4; }
-#controls.open > #advFold { grid-column: 1 / -1; justify-self: stretch; padding: 2px 4px; }
-#controls.open > .pClose { align-self: center; }
-@media (max-height: 500px) { #controls.open { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
-#advFold summary { display: inline-block; list-style: none; padding: 6px; }
-#advFold summary::-webkit-details-marker { display: none; }
-#advFold[open] summary { color: var(--accent); }
-
-/* the GPU in use, bottom right at the end of the control bar; its menu opens upwards */
-#gpu { position: absolute; right: 8px; bottom: 0; z-index: 30; pointer-events: auto; text-align: right; }
-#gpu > button { max-width: min(320px, calc(100vw - 298px)); min-height: 40px; padding: 0 2px; border: 0; background: none; font-size: 10px; color: var(--ink); opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#gpu > button:hover, #gpu > button[aria-expanded="true"] { opacity: 1; color: var(--accent); }
-#gpu > div { position: absolute; right: 0; bottom: 100%; width: min(290px, calc(100vw - 16px)); padding: 8px 12px; background: rgba(10, 9, 7, 0.94); border-radius: 6px; font-size: 12px; line-height: 1.5; text-align: left; }
-#gpu p { margin: 4px 0; opacity: 0.75; }
-#gpu p.on { opacity: 1; color: var(--accent); }
-#gpu > div button { display: block; width: 100%; min-height: 40px; margin: 4px 0; padding: 6px 8px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.08); text-align: left; white-space: normal; }
-@media (max-width: 700px) { #gpu > button { white-space: normal; line-height: 1.25; text-align: right; } }
